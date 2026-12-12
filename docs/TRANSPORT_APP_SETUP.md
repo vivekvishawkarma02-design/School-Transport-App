@@ -1,0 +1,86 @@
+# School Transport App Setup Guide (Owner Steps — Hinglish)
+
+Yeh guide owner (`vivekvishwakarma0050@gmail.com`) ke liye step-by-step checklist hai taaki **School Transport** (`com.vivek.schooltransport`) existing Firebase project aur named Firestore database ke saath cleanly kaam kare.
+
+> **Important:** Koi naya Firebase project mat banana. Yahi project aur database use karna hai jo baaki do apps use kar rahe hain.
+
+---
+
+## 1. Existing Firebase Project Check Karein
+- **Firebase Project ID:** `gen-lang-client-0165558103`
+- **Named Firestore Database ID:** `ai-studio-android-cpirepor-c096c7ab-e70c-4a6e-a857-45480b7c6954`
+- **Android Package Name (`applicationId`):** `com.vivek.schooltransport`
+
+---
+
+## 2. Firebase Console Mein Android App Register Karein
+1. [Firebase Console](https://console.firebase.google.com/) open karein aur project **`gen-lang-client-0165558103`** select karein.
+2. **Project Settings (gear icon) -> General -> Your apps -> Add app -> Android** par click karein.
+3. **Android package name:** `com.vivek.schooltransport` daalein.
+4. **App nickname:** `School Transport` daalein.
+5. **Debug SHA-1** add karein:
+   - Is AI Studio / repo ke default debug keystore ka SHA-1:
+     `2C:58:95:E5:9A:C2:80:B0:1B:55:4D:8E:76:50:91:60:06:B8:7F:7D`
+   - Iske alawa apna local machine debug SHA-1 bhi add kar sakte hain (`./gradlew signingReport` ya `keytool -list -v`).
+6. **Register app** par click karein aur `google-services.json` download karein.
+7. **SHA-256 aur Play Console SHA-1/SHA-256 bhi add karein:**
+   - Debug SHA-256: `4B:F9:85:6A:01:02:3A:B5:4D:2E:51:4C:40:1F:FC:2D:B3:53:91:2E:47:31:03:8A:E0:0F:B8:04:E9:53:5F:8E`
+   - Apne **Upload Keystore** ka SHA-1 aur SHA-256 (`keytool -list -v -keystore my-upload-key.jks -alias upload`).
+   - **Google Play Console -> App integrity -> Play App Signing** se Play App Signing certificate ka **SHA-1** aur **SHA-256** copy karke Firebase Android App settings mein **Add fingerprint** se add karein (warna Play Store se download karne par Google Sign-In fail ho jayega!).
+8. Sab fingerprints add karne ke baad **fresh `google-services.json` dobara download** karein.
+
+---
+
+## 3. Authentication (Google Sign-In) Verify Karein
+1. Firebase Console -> **Authentication -> Sign-in method** mein jaayein.
+2. Confirm karein ki **Google** provider **Enabled** hai (already baaki apps ke liye enabled hoga).
+3. Wahin **Web SDK configuration** expand karke **Web client ID** copy karein (format: `xxxx.apps.googleusercontent.com`).
+4. Ye value `google-services.json` ke `oauth_client` (`client_type: 3`) mein bhi hoti hai — GitHub secret **`GOOGLE_WEB_CLIENT_ID`** mein yahi Web Client ID daalna hai.
+
+---
+
+## 4. GitHub Repository Secrets Set Karein
+GitHub repo -> **Settings -> Secrets and variables -> Actions -> New repository secret**:
+
+| Secret Name | Kya Daalna Hai |
+|---|---|
+| `GOOGLE_SERVICES_JSON` | Fresh downloaded `google-services.json` ka pura JSON content (ya base64) |
+| `GOOGLE_WEB_CLIENT_ID` | Firebase Auth Google provider ka Web Client ID (`...apps.googleusercontent.com`) |
+| `UPLOAD_KEYSTORE_BASE64` | Upload keystore `.jks` file ka base64 (`base64 -w 0 upload-keystore.jks`) |
+| `STORE_PASSWORD` | Upload keystore ka store password |
+| `KEY_PASSWORD` | Upload key ka password |
+| `KEY_ALIAS` *(optional)* | Agar alias `"upload"` se alag hai toh daalein; warna default `"upload"` use hoga |
+
+> Agar `release-aab.yml` run karte waqt koi required secret missing hoga toh workflow turant clear error dekar fail ho jayega.
+
+---
+
+## 5. Firebase Remote Config Keys Setup Karein
+Firebase Console -> **Engage -> Remote Config** mein ye parameters add/verify karein:
+
+| Parameter Key | Default / Recommended Value | Purpose |
+|---|---|---|
+| `use_firestore_data_source` | `false` (rollout ke time `true` karein) | `false` par app **Demo data** dikhata hai; `true` par real named Firestore DB use hota hai |
+| `app_check_enabled` | `false` | Default OFF; Play Integrity App Check rollout ke time `true` karein |
+| `privacy_policy_url` | `""` *(optional `https://...`)* | About & Legal screen par Privacy Policy link |
+| `terms_url` | `""` *(optional `https://...`)* | About & Legal screen par Terms link |
+| `support_email` | `""` *(optional email)* | Support contact email |
+
+Publish changes par click karna na bhulein.
+
+---
+
+## 6. Phone Par Kya Test Karna Hai
+1. **Demo Mode Check (`use_firestore_data_source = false`):**
+   - App open karein -> **Preview Demo Bus** ya Google Sign-In tap karein.
+   - Top par **"Demo data"** badge dikhna chahiye.
+   - Home par Bus 07, Vehicle Documents (Valid / Expiring soon / Expired), Morning/Evening shifts aur Stops dikhne chahiye.
+   - Stop par tap karke students list + search check karein (confirm karein koi phone number ya call button nahi hai).
+2. **Live Firestore Check (`use_firestore_data_source = true`):**
+   - **Sign in with Google** tap karein -> account choose karein.
+   - Main app (M10) se generate kiya hua WhatsApp message paste karein (`<orgId>~<CODE>`).
+   - Confirm karein bare code (bina `orgId~` ke) paste karne par clear error message aata hai.
+   - Valid code se link karne ke baad **Home -> Stop Detail -> Students** verify karein.
+   - **Settings -> Link check** kholkar UID tail, bus count, payload bytes, IST timestamp, App Check aur Remote Config state verify karein.
+   - **Self-unlink** aur **Delete my account** (test account par) test karein.
+   - Airplane mode ON karke offline cached data aur "Offline · Saved data" chip verify karein.

@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">School Transport</string>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-cpirepor-c096c7ab-e70c-4a6e-a857-45480b7c6954</string>
+
+    <!-- Auth & Splash -->
+    <string name="loading_routes">Loading your routes…</string>
+    <string name="sign_in_title">School Transport</string>
+    <string name="sign_in_subtitle">Driver Companion · Read-Only Route Viewer</string>
+    <string name="sign_in_explanation">Your school gives you a link code to view today\'s bus routes, stops, and assigned students.</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="continue_demo_mode">Preview Demo Bus</string>
+    <string name="demo_mode_notice">Demo mode is active. Sample bus data is shown until live school sync is enabled.</string>
+
+    <!-- Navigation -->
+    <string name="nav_routes">Routes</string>
+    <string name="nav_students">Students</string>
+    <string name="nav_settings">Settings</string>
+    <string name="action_back">Back</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_close">Close</string>
+
+    <!-- Demo & Status Banners -->
+    <string name="demo_data_badge">Demo data</string>
+    <string name="offline_cached_badge">Offline · Saved data</string>
+    <string name="stale_48h_badge">Not updated in 48h+</string>
+    <string name="last_updated_prefix">Last updated:</string>
+    <string name="status_active">Active</string>
+    <string name="status_inactive">Inactive</string>
+    <string name="status_unknown">Status unknown</string>
+
+    <!-- Home Screen -->
+    <string name="no_bus_title">No bus linked yet</string>
+    <string name="no_bus_subtitle">Ask your school transport office for your bus link code, then paste it here.</string>
+    <string name="add_bus_button">Add Bus</string>
+    <string name="add_another_bus">Add Bus</string>
+    <string name="vehicle_checks_title">Vehicle Documents</string>
+    <string name="doc_insurance">Insurance</string>
+    <string name="doc_fitness">Fitness</string>
+    <string name="doc_puc">PUC</string>
+    <string name="doc_permit">Permit</string>
+    <string name="expiry_valid">Valid</string>
+    <string name="expiry_today">Expires today</string>
+    <string name="expiry_soon_days">Expiring in %1$d days</string>
+    <string name="expiry_expired">Expired</string>
+    <string name="todays_routes_title">Today\'s Routes</string>
+    <string name="shift_morning">Morning</string>
+    <string name="shift_evening">Evening</string>
+    <string name="shift_both">All Shifts</string>
+    <string name="stops_count_label">%1$d stops</string>
+    <string name="students_count_label">%1$d students</string>
+    <string name="no_stops_in_route">No stops listed for this route.</string>
+    <string name="bus_removed_banner">Unlinked from %1$s</string>
+
+    <!-- Add Bus Screen -->
+    <string name="add_bus_screen_title">Link a Bus</string>
+    <string name="add_bus_instruction">Paste the WhatsApp message or full code from your school (format: schoolId~CODE).</string>
+    <string name="add_bus_input_label">School link code</string>
+    <string name="add_bus_input_placeholder">Example: school01~ABCD2345</string>
+    <string name="action_paste">Paste</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_link_bus">Link Bus</string>
+    <string name="detected_token_label">Detected code:</string>
+    <string name="bus_linked_success">Bus linked successfully</string>
+    <string name="bus_unlinked_success">Unlinked from bus</string>
+
+    <!-- Stop Detail & Students -->
+    <string name="stop_detail_title">Stop Details</string>
+    <string name="all_students_title">All Students</string>
+    <string name="search_students_hint">Search by name, class, or roll no</string>
+    <string name="no_students_at_stop">No students assigned to this stop.</string>
+    <string name="no_matching_students">No matching students found.</string>
+    <string name="roll_no_prefix">Roll %1$s</string>
+    <string name="privacy_notice_students">Student list is read-only. Phone numbers and addresses are intentionally hidden.</string>
+
+    <!-- Settings & Profile -->
+    <string name="settings_title">Profile &amp; Settings</string>
+    <string name="driver_account_label">Driver Account</string>
+    <string name="uid_tail_label">User ID tail: %1$s</string>
+    <string name="language_label">Language</string>
+    <string name="lang_system">System</string>
+    <string name="lang_english">English</string>
+    <string name="lang_hindi">हिन्दी</string>
+    <string name="theme_label">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="app_lock_label">App Lock (PIN / Biometric)</string>
+    <string name="app_lock_subtitle">Require device unlock before viewing student lists</string>
+    <string name="app_lock_unavailable">Set up a screen lock or fingerprint in device Settings to enable App Lock.</string>
+    <string name="app_lock_prompt_title">Unlock School Transport</string>
+    <string name="app_lock_prompt_subtitle">Verify your identity to continue</string>
+    <string name="app_lock_locked_title">App Locked</string>
+    <string name="app_lock_unlock_button">Unlock</string>
+    <string name="bus_management_title">Bus Management</string>
+    <string name="unlink_bus_action">Unlink from current bus</string>
+    <string name="unlink_confirm_title">Unlink from bus?</string>
+    <string name="unlink_confirm_message">You will no longer see routes or students for %1$s unless your school sends a new code.</string>
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="link_check_action">Link check &amp; sync status</string>
+    <string name="about_legal_title">About &amp; Legal</string>
+    <string name="version_label">Version</string>
+    <string name="privacy_policy_label">Privacy Policy</string>
+    <string name="terms_label">Terms of Use</string>
+    <string name="support_email_label">Support Email</string>
+    <string name="link_not_set_yet">Link not set yet</string>
+    <string name="open_source_licenses">Open-Source Licenses</string>
+    <string name="sign_out_action">Sign out</string>
+    <string name="sign_out_confirm_title">Sign out?</string>
+    <string name="sign_out_confirm_message">Signing out clears cached routes and preferences on this phone.</string>
+    <string name="delete_account_action">Delete my account</string>
+    <string name="delete_account_confirm_title">Delete your account?</string>
+    <string name="delete_account_confirm_message">This will unlink you from all assigned buses, delete your School Transport account, and wipe local app data. You must be online.</string>
+    <string name="delete_reauth_title">Verify with Google</string>
+    <string name="delete_reauth_message">For your security, Google requires a quick re-verification before deleting your account.</string>
+    <string name="delete_reauth_button">Verify &amp; Delete</string>
+
+    <!-- Link Check -->
+    <string name="link_check_title">Link Check</string>
+</resources>

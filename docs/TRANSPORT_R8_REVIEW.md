@@ -1,0 +1,19 @@
+# R8 / ProGuard Review (`app/proguard-rules.pro`)
+
+Release builds (`bundleRelease`) enable `isMinifyEnabled = true` and `isShrinkResources = true`, producing `app/build/outputs/mapping/release/mapping.txt`.
+
+## Reflection & Keep-Rule Audit
+
+| Category | Rules Applied | Why Needed |
+|---|---|---|
+| Stack Traces & Deobfuscation | `-keepattributes SourceFile,LineNumberTable`, `-renamesourcefileattribute SourceFile` | Ensures Crashlytics and Play Console decode obfuscated stack traces using `mapping.txt`. |
+| Domain & Firestore Models | `-keep @androidx.annotation.Keep class * { *; }`, `-keepclassmembers class com.example.model.** { <init>(...); <fields>; }`, `@DocumentId` / `@PropertyName` / `@ServerTimestamp` | Protects Kotlin data classes and default constructors from R8 shrinking/renaming. |
+| Firebase SDKs | Keep rules for `com.google.firebase.auth.**`, `remoteconfig.**`, `crashlytics.**`, `appcheck.**`, `-dontwarn com.google.firebase.firestore.**` | Prevents stripping of dynamically loaded Firebase provider/service classes. |
+| Credential Manager & Google ID | `-keep class androidx.credentials.** { *; }`, `-keep class com.google.android.libraries.identity.googleid.** { *; }` | Required because Play Services Credential Manager instantiates providers via reflection. |
+| Biometric | `-keep class androidx.biometric.** { *; }` | Preserves `BiometricPrompt` callbacks and Fragment lifecycle hooks. |
+| Kotlin Coroutines | `MainDispatcherFactory`, `CoroutineExceptionHandler` | Preserves `ServiceLoader` discovery in `META-INF/services`. |
+
+## Release Verification Checklist
+- Confirm `BuildConfig.ALLOW_TEST_TAGS == false` in `release` buildType (zero test tags compiled into release UI).
+- Confirm `app/build/outputs/mapping/release/mapping.txt` is uploaded alongside `app-release.aab` in `.github/workflows/release-aab.yml`.
+- Upload `mapping.txt` to Google Play Console (App bundle explorer -> Deobfuscation file) for crash symbolication.

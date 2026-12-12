@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">School Transport</string>
+
+    <!-- Auth & Splash -->
+    <string name="loading_routes">रूट लोड हो रहे हैं…</string>
+    <string name="sign_in_title">School Transport</string>
+    <string name="sign_in_subtitle">ड्राइवर ऐप · केवल देखने के लिए</string>
+    <string name="sign_in_explanation">आपका स्कूल आपको आज के बस रूट, स्टॉप और छात्रों की सूची देखने के लिए एक लिंक कोड देता है।</string>
+    <string name="sign_in_with_google">Google से साइन इन करें</string>
+    <string name="continue_demo_mode">डेमो बस देखें</string>
+    <string name="demo_mode_notice">डेमो मोड चालू है। लाइव स्कूल सिंक चालू होने तक सैंपल बस डेटा दिखाया जा रहा है।</string>
+
+    <!-- Navigation -->
+    <string name="nav_routes">रूट</string>
+    <string name="nav_students">छात्र</string>
+    <string name="nav_settings">सेटिंग्स</string>
+    <string name="action_back">वापस</string>
+    <string name="action_retry">पुनः प्रयास</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="action_confirm">पुष्टि करें</string>
+    <string name="action_close">बंद करें</string>
+
+    <!-- Demo & Status Banners -->
+    <string name="demo_data_badge">डेमो डेटा</string>
+    <string name="offline_cached_badge">ऑफ़लाइन · सहेजा डेटा</string>
+    <string name="stale_48h_badge">48 घंटे+ से अपडेट नहीं</string>
+    <string name="last_updated_prefix">अंतिम अपडेट:</string>
+    <string name="status_active">सक्रिय</string>
+    <string name="status_inactive">निष्क्रिय</string>
+    <string name="status_unknown">स्थिति अज्ञात</string>
+
+    <!-- Home Screen -->
+    <string name="no_bus_title">अभी कोई बस नहीं जुड़ी है</string>
+    <string name="no_bus_subtitle">अपने स्कूल ट्रांसपोर्ट कार्यालय से बस लिंक कोड मांगें और यहां पेस्ट करें।</string>
+    <string name="add_bus_button">बस जोड़ें</string>
+    <string name="add_another_bus">बस जोड़ें</string>
+    <string name="vehicle_checks_title">वाहन दस्तावेज़</string>
+    <string name="doc_insurance">बीमा (Insurance)</string>
+    <string name="doc_fitness">फिटनेस</string>
+    <string name="doc_puc">पीयूसी (PUC)</string>
+    <string name="doc_permit">परमिट</string>
+    <string name="expiry_valid">वैध</string>
+    <string name="expiry_today">आज समाप्त</string>
+    <string name="expiry_soon_days">%1$d दिन में समाप्त</string>
+    <string name="expiry_expired">समाप्त</string>
+    <string name="todays_routes_title">आज के रूट</string>
+    <string name="shift_morning">सुबह</string>
+    <string name="shift_evening">दोपहर/शाम</string>
+    <string name="shift_both">सभी शिफ्ट</string>
+    <string name="stops_count_label">%1$d स्टॉप</string>
+    <string name="students_count_label">%1$d छात्र</string>
+    <string name="no_stops_in_route">इस रूट में कोई स्टॉप नहीं है।</string>
+    <string name="bus_removed_banner">%1$s से लिंक हटा दिया गया</string>
+
+    <!-- Add Bus Screen -->
+    <string name="add_bus_screen_title">बस जोड़ें</string>
+    <string name="add_bus_instruction">स्कूल द्वारा भेजा गया WhatsApp संदेश या पूरा कोड पेस्ट करें (प्रारूप: schoolId~CODE)।</string>
+    <string name="add_bus_input_label">स्कूल लिंक कोड</string>
+    <string name="add_bus_input_placeholder">उदाहरण: school01~ABCD2345</string>
+    <string name="action_paste">पेस्ट</string>
+    <string name="action_clear">साफ़ करें</string>
+    <string name="action_link_bus">बस जोड़ें</string>
+    <string name="detected_token_label">पहचाना गया कोड:</string>
+    <string name="bus_linked_success">बस सफलतापूर्वक जुड़ गई</string>
+    <string name="bus_unlinked_success">बस से लिंक हट गया</string>
+
+    <!-- Stop Detail & Students -->
+    <string name="stop_detail_title">स्टॉप विवरण</string>
+    <string name="all_students_title">सभी छात्र</string>
+    <string name="search_students_hint">नाम, कक्षा या रोल नंबर से खोजें</string>
+    <string name="no_students_at_stop">इस स्टॉप पर कोई छात्र नहीं है।</string>
+    <string name="no_matching_students">कोई मिलता-जुलता छात्र नहीं मिला।</string>
+    <string name="roll_no_prefix">रोल %1$s</string>
+    <string name="privacy_notice_students">छात्र सूची केवल देखने के लिए है। फ़ोन नंबर और पते गोपनीय रखे गए हैं।</string>
+
+    <!-- Settings & Profile -->
+    <string name="settings_title">प्रोफ़ाइल और सेटिंग्स</string>
+    <string name="driver_account_label">ड्राइवर खाता</string>
+    <string name="uid_tail_label">यूज़र ID अंतिम अक्षर: %1$s</string>
+    <string name="language_label">भाषा</string>
+    <string name="lang_system">सिस्टम</string>
+    <string name="lang_english">English</string>
+    <string name="lang_hindi">हिन्दी</string>
+    <string name="theme_label">थीम</string>
+    <string name="theme_system">सिस्टम</string>
+    <string name="theme_light">लाइट</string>
+    <string name="theme_dark">डार्क</string>
+    <string name="app_lock_label">ऐप लॉक (PIN / बायोमेट्रिक)</string>
+    <string name="app_lock_subtitle">छात्र सूची देखने से पहले फ़ोन अनलॉक मांगें</string>
+    <string name="app_lock_unavailable">ऐप लॉक चालू करने के लिए पहले फ़ोन सेटिंग्स में स्क्रीन लॉक या फिंगरप्रिंट सेट करें।</string>
+    <string name="app_lock_prompt_title">School Transport अनलॉक करें</string>
+    <string name="app_lock_prompt_subtitle">आगे बढ़ने के लिए पहचान सत्यापित करें</string>
+    <string name="app_lock_locked_title">ऐप लॉक है</string>
+    <string name="app_lock_unlock_button">अनलॉक करें</string>
+    <string name="bus_management_title">बस प्रबंधन</string>
+    <string name="unlink_bus_action">वर्तमान बस से अनलिंक करें</string>
+    <string name="unlink_confirm_title">बस से अनलिंक करें?</string>
+    <string name="unlink_confirm_message">जब तक स्कूल नया कोड न भेजे, आप %1$s के रूट या छात्र नहीं देख पाएंगे।</string>
+    <string name="diagnostics_title">डायग्नोस्टिक्स</string>
+    <string name="link_check_action">लिंक जांच और सिंक स्थिति</string>
+    <string name="about_legal_title">ऐप जानकारी और कानूनी</string>
+    <string name="version_label">संस्करण</string>
+    <string name="privacy_policy_label">गोपनीयता नीति</string>
+    <string name="terms_label">उपयोग की शर्तें</string>
+    <string name="support_email_label">सहायता ईमेल</string>
+    <string name="link_not_set_yet">लिंक अभी सेट नहीं है</string>
+    <string name="open_source_licenses">ओपन-सोर्स लाइसेंस</string>
+    <string name="sign_out_action">साइन आउट</string>
+    <string name="sign_out_confirm_title">साइन आउट करें?</string>
+    <string name="sign_out_confirm_message">साइन आउट करने से इस फ़ोन से सहेजे गए रूट और प्राथमिकताएं साफ़ हो जाएंगी।</string>
+    <string name="delete_account_action">मेरा खाता डिलीट करें</string>
+    <string name="delete_account_confirm_title">खाता डिलीट करें?</string>
+    <string name="delete_account_confirm_message">इससे आपकी सभी बसें अनलिंक होंगी, आपका School Transport खाता हटेगा और स्थानीय डेटा मिट जाएगा। इंटरनेट आवश्यक है।</string>
+    <string name="delete_reauth_title">Google से पुनः सत्यापन</string>
+    <string name="delete_reauth_message">सुरक्षा के लिए खाता डिलीट करने से पहले Google द्वारा पुनः सत्यापन आवश्यक है।</string>
+    <string name="delete_reauth_button">सत्यापित करें और डिलीट करें</string>
+
+    <!-- Link Check -->
+    <string name="link_check_title">लिंक जांच</string>
+</resources>

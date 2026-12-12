@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "orgId": "org_minimal_01",
+  "schoolId": "sch_01",
+  "schoolDisplayName": "Sunrise Academy",
+  "busKey": "bus_min_1",
+  "busName": "Bus 1",
+  "busNumber": "DL1P 1001",
+  "driverUids": ["uid_driver_a"],
+  "status": "ACTIVE",
+  "updatedAtMs": 1765500000000,
+  "routes": [
+    {
+      "routeName": "Main Road",
+      "shift": "MORNING",
+      "stops": [
+        {
+          "order": 1,
+          "stopName": "Gate 1",
+          "students": [
+            {
+              "childKey": "c_1",
+              "childName": "Riya Sen",
+              "className": "Class 3",
+              "section": "A"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

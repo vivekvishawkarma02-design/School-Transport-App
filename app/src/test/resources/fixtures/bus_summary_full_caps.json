@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "orgId": "org_full_caps",
+  "schoolId": "sch_caps",
+  "schoolDisplayName": "National Public School",
+  "busKey": "bus_caps_09",
+  "busName": "Bus 09",
+  "busNumber": "MH12 TR 9090",
+  "driverUids": ["uid_1", "uid_2"],
+  "status": "ACTIVE",
+  "updatedAtMs": 1765512345000,
+  "publishedAtMs": 1765512000000,
+  "summaryHash": "sha256_abc123",
+  "truncated": false,
+  "lastLinkCode": "ABCD2345",
+  "vehicleChecks": {
+    "insuranceExpiry": "2027-06-15",
+    "fitnessExpiry": "2027-01-20",
+    "pucExpiry": "2026-12-28",
+    "permitExpiry": "2028-03-01"
+  },
+  "routes": [
+    {
+      "routeName": "North Loop",
+      "shift": "MORNING",
+      "stops": [
+        {"order": 1, "stopName": "Stop 01", "plannedTime": "07:00", "students": [{"childKey": "s01", "childName": "Student 01", "className": "1", "section": "A", "rollNo": "1", "photoUrl": "https://cdn.example.com/p1.jpg", "guardianCount": 2}, {"childKey": "s02", "childName": "Student 02", "className": "1", "section": "A", "rollNo": "2"}, {"childKey": "s03", "childName": "Student 03", "className": "1", "section": "B", "rollNo": "3"}]},
+        {"order": 2, "stopName": "Stop 02", "plannedTime": "07:05", "students": [{"childKey": "s04", "childName": "Student 04", "className": "2", "section": "A"}, {"childKey": "s05", "childName": "Student 05", "className": "2", "section": "A"}, {"childKey": "s06", "childName": "Student 06", "className": "2", "section": "B"}]},
+        {"order": 3, "stopName": "Stop 03", "plannedTime": "07:10", "students": [{"childKey": "s07", "childName": "Student 07", "className": "3", "section": "A"}, {"childKey": "s08", "childName": "Student 08", "className": "3", "section": "A"}, {"childKey": "s09", "childName": "Student 09", "className": "3", "section": "B"}]},
+        {"order": 4, "stopName": "Stop 04", "plannedTime": "07:15", "students": [{"childKey": "s10", "childName": "Student 10", "className": "4", "section": "A"}, {"childKey": "s11", "childName": "Student 11", "className": "4", "section": "A"}, {"childKey": "s12", "childName": "Student 12", "className": "4", "section": "B"}]},
+        {"order": 5, "stopName": "Stop 05", "plannedTime": "07:20", "students": [{"childKey": "s13", "childName": "Student 13", "className": "5", "section": "A"}, {"childKey": "s14", "childName": "Student 14", "className": "5", "section": "A"}, {"childKey": "s15", "childName": "Student 15", "className": "5", "section": "B"}]},
+        {"order": 6, "stopName": "Stop 06", "plannedTime": "07:25", "students": [{"childKey": "s16", "childName": "Student 16", "className": "6", "section": "A"}, {"childKey": "s17", "childName": "Student 17", "className": "6", "section": "A"}, {"childKey": "s18", "childName": "Student 18", "className": "6", "section": "B"}]},
+        {"order": 7, "stopName": "Stop 07", "plannedTime": "07:30", "students": [{"childKey": "s19", "childName": "Student 19", "className": "7", "section": "A"}, {"childKey": "s20", "childName": "Student 20", "className": "7", "section": "A"}, {"childKey": "s21", "childName": "Student 21", "className": "7", "section": "B"}]},
+        {"order": 8, "stopName": "Stop 08", "plannedTime": "07:35", "students": [{"childKey": "s22", "childName": "Student 22", "className": "8", "section": "A"}, {"childKey": "s23", "childName": "Student 23", "className": "8", "section": "A"}, {"childKey": "s24", "childName": "Student 24", "className": "8", "section": "B"}]},
+        {"order": 9, "stopName": "Stop 09", "plannedTime": "07:40", "students": [{"childKey": "s25", "childName": "Student 25", "className": "9", "section": "A"}, {"childKey": "s26", "childName": "Student 26", "className": "9", "section": "A"}, {"childKey": "s27", "childName": "Student 27", "className": "9", "section": "B"}]},
+        {"order": 10, "stopName": "Stop 10", "plannedTime": "07:45", "students": [{"childKey": "s28", "childName": "Student 28", "className": "10", "section": "A"}, {"childKey": "s29", "childName": "Student 29", "className": "10", "section": "A"}, {"childKey": "s30", "childName": "Student 30", "className": "10", "section": "B"}]},
+        {"order": 11, "stopName": "Stop 11", "plannedTime": "07:50", "students": [{"childKey": "s31", "childName": "Student 31", "className": "1", "section": "C"}]},
+        {"order": 12, "stopName": "Stop 12", "plannedTime": "07:52", "students": [{"childKey": "s32", "childName": "Student 32", "className": "2", "section": "C"}]},
+        {"order": 13, "stopName": "Stop 13", "plannedTime": "07:54", "students": [{"childKey": "s33", "childName": "Student 33", "className": "3", "section": "C"}]},
+        {"order": 14, "stopName": "Stop 14", "plannedTime": "07:56", "students": [{"childKey": "s34", "childName": "Student 34", "className": "4", "section": "C"}]},
+        {"order": 15, "stopName": "Stop 15", "plannedTime": "07:58", "students": [{"childKey": "s35", "childName": "Student 35", "className": "5", "section": "C"}]},
+        {"order": 16, "stopName": "Stop 16", "plannedTime": "08:00", "students": [{"childKey": "s36", "childName": "Student 36", "className": "6", "section": "C"}]},
+        {"order": 17, "stopName": "Stop 17", "plannedTime": "08:02", "students": [{"childKey": "s37", "childName": "Student 37", "className": "7", "section": "C"}]},
+        {"order": 18, "stopName": "Stop 18", "plannedTime": "08:04", "students": [{"childKey": "s38", "childName": "Student 38", "className": "8", "section": "C"}]},
+        {"order": 19, "stopName": "Stop 19", "plannedTime": "08:06", "students": [{"childKey": "s39", "childName": "Student 39", "className": "9", "section": "C"}]},
+        {"order": 20, "stopName": "Stop 20", "plannedTime": "08:08", "students": [{"childKey": "s40", "childName": "Student 40", "className": "10", "section": "C"}]}
+      ]
+    },
+    {
+      "routeName": "South Return",
+      "shift": "EVENING",
+      "stops": [
+        {"order": 1, "stopName": "Return 01", "plannedTime": "14:00", "students": [{"childKey": "s41", "childName": "Student 41", "className": "1", "section": "A"}]},
+        {"order": 2, "stopName": "Return 02", "plannedTime": "14:04", "students": [{"childKey": "s42", "childName": "Student 42", "className": "2", "section": "A"}]},
+        {"order": 3, "stopName": "Return 03", "plannedTime": "14:08", "students": [{"childKey": "s43", "childName": "Student 43", "className": "3", "section": "A"}]},
+        {"order": 4, "stopName": "Return 04", "plannedTime": "14:12", "students": [{"childKey": "s44", "childName": "Student 44", "className": "4", "section": "A"}]},
+        {"order": 5, "stopName": "Return 05", "plannedTime": "14:16", "students": [{"childKey": "s45", "childName": "Student 45", "className": "5", "section": "A"}]},
+        {"order": 6, "stopName": "Return 06", "plannedTime": "14:20", "students": [{"childKey": "s46", "childName": "Student 46", "className": "6", "section": "A"}]},
+        {"order": 7, "stopName": "Return 07", "plannedTime": "14:24", "students": [{"childKey": "s47", "childName": "Student 47", "className": "7", "section": "A"}]},
+        {"order": 8, "stopName": "Return 08", "plannedTime": "14:28", "students": [{"childKey": "s48", "childName": "Student 48", "className": "8", "section": "A"}]},
+        {"order": 9, "stopName": "Return 09", "plannedTime": "14:32", "students": [{"childKey": "s49", "childName": "Student 49", "className": "9", "section": "A"}]},
+        {"order": 10, "stopName": "Return 10", "plannedTime": "14:36", "students": [{"childKey": "s50", "childName": "Student 50", "className": "10", "section": "A"}]},
+        {"order": 11, "stopName": "Return 11", "plannedTime": "14:40", "students": [{"childKey": "s51", "childName": "Student 51", "className": "1", "section": "B"}]},
+        {"order": 12, "stopName": "Return 12", "plannedTime": "14:44", "students": [{"childKey": "s52", "childName": "Student 52", "className": "2", "section": "B"}]},
+        {"order": 13, "stopName": "Return 13", "plannedTime": "14:48", "students": [{"childKey": "s53", "childName": "Student 53", "className": "3", "section": "B"}]},
+        {"order": 14, "stopName": "Return 14", "plannedTime": "14:52", "students": [{"childKey": "s54", "childName": "Student 54", "className": "4", "section": "B"}]},
+        {"order": 15, "stopName": "Return 15", "plannedTime": "14:56", "students": [{"childKey": "s55", "childName": "Student 55", "className": "5", "section": "B"}]},
+        {"order": 16, "stopName": "Return 16", "plannedTime": "15:00", "students": [{"childKey": "s56", "childName": "Student 56", "className": "6", "section": "B"}]},
+        {"order": 17, "stopName": "Return 17", "plannedTime": "15:04", "students": [{"childKey": "s57", "childName": "Student 57", "className": "7", "section": "B"}]},
+        {"order": 18, "stopName": "Return 18", "plannedTime": "15:08", "students": [{"childKey": "s58", "childName": "Student 58", "className": "8", "section": "B"}]},
+        {"order": 19, "stopName": "Return 19", "plannedTime": "15:12", "students": [{"childKey": "s59", "childName": "Student 59", "className": "9", "section": "B"}]},
+        {"order": 20, "stopName": "Return 20", "plannedTime": "15:16", "students": [{"childKey": "s60", "childName": "Student 60", "className": "10", "section": "B"}]}
+      ]
+    }
+  ]
+}

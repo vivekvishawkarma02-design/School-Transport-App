@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "invalid_ver",
+  "orgId": 12345,
+  "schoolId": null,
+  "schoolDisplayName": "Test School",
+  "busKey": "",
+  "busName": "Broken Bus",
+  "busNumber": null,
+  "driverUids": ["u1", "u2", "u3", "u4"],
+  "status": 999,
+  "updatedAtMs": -900,
+  "publishedAtMs": "not-a-number",
+  "truncated": "yes",
+  "phone": "9999999999",
+  "address": "Forbidden Address",
+  "vehicleChecks": {
+    "insuranceExpiry": "2026-02-30",
+    "fitnessExpiry": "not-a-date",
+    "pucExpiry": "2027-01-15",
+    "permitExpiry": 42
+  },
+  "routes": [
+    {
+      "routeName": "Route A",
+      "shift": "NIGHT_INVALID",
+      "stops": [
+        {
+          "order": -5,
+          "stopName": "Weird Stop",
+          "plannedTime": "29:99",
+          "students": [
+            {
+              "childKey": "c1",
+              "childName": "Insecure Photo",
+              "className": "5",
+              "section": "A",
+              "rollNo": 42,
+              "photoUrl": "http://insecure.example.com/pic.jpg",
+              "guardianCount": -3
+            },
+            {
+              "childKey": "c2",
+              "childName": "JS Photo",
+              "className": "5",
+              "section": "B",
+              "photoUrl": "javascript:alert(1)"
+            },
+            "not-an-object"
+          ]
+        },
+        "bad-stop-entry"
+      ]
+    },
+    {"routeName": "Route B", "shift": "EVENING", "stops": []},
+    {"routeName": "Route C Over Cap", "shift": "MORNING", "stops": []},
+    {"routeName": "Route D Over Cap", "shift": "BOTH", "stops": []}
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "School Transport",
+  "description": "Driver companion app to link with a school bus and view today's routes, stops, and assigned students.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
