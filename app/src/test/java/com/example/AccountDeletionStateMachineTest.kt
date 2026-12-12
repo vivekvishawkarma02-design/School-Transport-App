@@ -2,6 +2,7 @@ package com.example
 
 import com.example.data.AccountDeletionState
 import com.example.data.AccountDeletionStateMachine
+import com.example.data.ActiveTripEnder
 import com.example.data.AuthDeleteResult
 import com.example.data.AuthDeletionRunner
 import com.example.data.BusUnlinkRunner
@@ -111,5 +112,62 @@ class AccountDeletionStateMachineTest {
         assertEquals(2, attempts)
         assertTrue(wiped)
         assertEquals(AccountDeletionState.Completed, sm.state.value)
+    }
+
+    @Test
+    fun `active trip is ended before unlinking buses and deleting auth user`() = runTest {
+        val timeline = mutableListOf<String>()
+        val sm = AccountDeletionStateMachine(
+            busUnlinker = BusUnlinkRunner { _, busKey, _ ->
+                timeline += "unlink:$busKey"
+                Result.success(Unit)
+            },
+            authDeletionRunner = object : AuthDeletionRunner {
+                override suspend fun deleteCurrentUser(): AuthDeleteResult {
+                    timeline += "delete_auth"
+                    return AuthDeleteResult.Deleted
+                }
+
+                override suspend fun reauthenticateWithGoogleIdToken(idToken: String) = Result.success(Unit)
+            },
+            localDataWiper = LocalDataWiper { timeline += "wipe" },
+            connectivityChecker = ConnectivityChecker { true },
+            activeTripEnder = ActiveTripEnder {
+                timeline += "end_trip"
+                Result.success(Unit)
+            }
+        )
+
+        sm.startDeletion("uid_1", testBuses())
+        assertEquals(
+            listOf("end_trip", "unlink:bus1", "unlink:bus2", "delete_auth", "wipe"),
+            timeline
+        )
+        assertEquals(AccountDeletionState.Completed, sm.state.value)
+    }
+
+    @Test
+    fun `active trip end failure aborts deletion before unlinking or auth delete`() = runTest {
+        var unlinked = false
+        var deleted = false
+        val sm = AccountDeletionStateMachine(
+            busUnlinker = BusUnlinkRunner { _, _, _ -> unlinked = true; Result.success(Unit) },
+            authDeletionRunner = object : AuthDeletionRunner {
+                override suspend fun deleteCurrentUser(): AuthDeleteResult {
+                    deleted = true
+                    return AuthDeleteResult.Deleted
+                }
+
+                override suspend fun reauthenticateWithGoogleIdToken(idToken: String) = Result.success(Unit)
+            },
+            localDataWiper = LocalDataWiper { },
+            connectivityChecker = ConnectivityChecker { true },
+            activeTripEnder = ActiveTripEnder { Result.failure(IllegalStateException("Trip end failed")) }
+        )
+
+        sm.startDeletion("uid_1", testBuses())
+        assertTrue(sm.state.value is AccountDeletionState.Failed)
+        assertFalse(unlinked)
+        assertFalse(deleted)
     }
 }

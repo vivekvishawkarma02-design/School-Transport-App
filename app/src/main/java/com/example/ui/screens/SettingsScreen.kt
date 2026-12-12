@@ -500,11 +500,13 @@ fun SettingsScreen(
     // Account Deletion Progress / Re-auth / Error Dialog
     when (deletionState) {
         is AccountDeletionState.CheckingConnectivity,
+        is AccountDeletionState.EndingActiveTrip,
         is AccountDeletionState.UnlinkingBuses,
         is AccountDeletionState.DeletingAuthUser,
         is AccountDeletionState.WipingLocalData -> {
             val statusText = when (deletionState) {
                 is AccountDeletionState.CheckingConnectivity -> "Checking connection…"
+                is AccountDeletionState.EndingActiveTrip -> "Ending active trip…"
                 is AccountDeletionState.UnlinkingBuses ->
                     "Unlinking buses (${deletionState.completed}/${deletionState.total})…"
                 is AccountDeletionState.DeletingAuthUser -> "Deleting account…"

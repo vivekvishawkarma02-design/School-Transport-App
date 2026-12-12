@@ -67,7 +67,9 @@ class DemoBusDataSource(
                                 BusStudent("st_01", "Aarav Sharma", "Class 4", "A", "12"),
                                 BusStudent("st_02", "Ananya Verma", "Class 6", "B", "04"),
                                 BusStudent("st_03", "Kabir Nair", "Class 2", "A", "19")
-                            )
+                            ),
+                            lat = 28.6279,
+                            lng = 77.3649
                         ),
                         BusStop(
                             order = 2,
@@ -77,7 +79,9 @@ class DemoBusDataSource(
                                 BusStudent("st_04", "Diya Gupta", "Class 5", "C", "08"),
                                 BusStudent("st_05", "Rohan Yadav", "Class 8", "A", "21"),
                                 BusStudent("st_06", "Meera Joshi", "Class 3", "B", "15")
-                            )
+                            ),
+                            lat = 28.6422,
+                            lng = 77.3595
                         ),
                         BusStop(
                             order = 3,
@@ -86,7 +90,9 @@ class DemoBusDataSource(
                             students = listOf(
                                 BusStudent("st_07", "Vihaan Mishra", "Class 7", "A", "11"),
                                 BusStudent("st_08", "Saanvi Patel", "Class 1", "B", "02")
-                            )
+                            ),
+                            lat = 28.6594,
+                            lng = 77.3632
                         ),
                         BusStop(
                             order = 4,
@@ -95,13 +101,17 @@ class DemoBusDataSource(
                             students = listOf(
                                 BusStudent("st_09", "Aditya Singh", "Class 9", "B", "27"),
                                 BusStudent("st_10", "Priya Chauhan", "Class 6", "A", "14")
-                            )
+                            ),
+                            lat = 28.6499,
+                            lng = 77.3398
                         ),
                         BusStop(
                             order = 5,
                             stopName = "Greenfield School Gate",
                             plannedTime = "08:05",
-                            students = emptyList()
+                            students = emptyList(),
+                            lat = 28.6368,
+                            lng = 77.3320
                         )
                     )
                 ),
@@ -117,7 +127,9 @@ class DemoBusDataSource(
                                 BusStudent("st_01", "Aarav Sharma", "Class 4", "A", "12"),
                                 BusStudent("st_02", "Ananya Verma", "Class 6", "B", "04"),
                                 BusStudent("st_04", "Diya Gupta", "Class 5", "C", "08")
-                            )
+                            ),
+                            lat = 28.6368,
+                            lng = 77.3320
                         ),
                         BusStop(
                             order = 2,
@@ -126,7 +138,9 @@ class DemoBusDataSource(
                             students = listOf(
                                 BusStudent("st_09", "Aditya Singh", "Class 9", "B", "27"),
                                 BusStudent("st_10", "Priya Chauhan", "Class 6", "A", "14")
-                            )
+                            ),
+                            lat = 28.6499,
+                            lng = 77.3398
                         ),
                         BusStop(
                             order = 3,
@@ -134,12 +148,44 @@ class DemoBusDataSource(
                             plannedTime = "14:55",
                             students = listOf(
                                 BusStudent("st_03", "Kabir Nair", "Class 2", "A", "19")
-                            )
+                            ),
+                            lat = 28.6279,
+                            lng = 77.3649
                         )
                     )
                 )
             )
         )
+    }
+
+    val demoLiveStore: BusLiveStore = object : BusLiveStore {
+        private val docs = LinkedHashMap<String, MutableMap<String, Any?>>()
+
+        override suspend fun getLiveDoc(orgId: String, busKey: String): Map<String, Any?>? {
+            return docs["$orgId/$busKey"]?.toMap()
+        }
+
+        override suspend fun setStartDoc(orgId: String, busKey: String, fields: Map<String, Any>) {
+            docs["$orgId/$busKey"] = LinkedHashMap<String, Any?>(fields)
+        }
+
+        override suspend fun updatePingDoc(orgId: String, busKey: String, fields: Map<String, Any>) {
+            val current = docs.getOrPut("$orgId/$busKey") { LinkedHashMap() }
+            for ((k, v) in fields) {
+                current[k] = v
+            }
+        }
+
+        override suspend fun updateEndDoc(orgId: String, busKey: String, fields: Map<String, Any>) {
+            val current = docs.getOrPut("$orgId/$busKey") { LinkedHashMap() }
+            for ((k, v) in fields) {
+                if (v is String || v is Number || v is Boolean) {
+                    current[k] = v
+                } else {
+                    current.remove(k)
+                }
+            }
+        }
     }
 
     override fun observeDriverBuses(uid: String): Flow<BusSyncEvent> {

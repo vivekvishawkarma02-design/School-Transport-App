@@ -27,12 +27,14 @@ android {
     val privacyPolicyUrl = project.findProperty("PRIVACY_POLICY_URL")?.toString() ?: ""
     val termsUrl = project.findProperty("TERMS_URL")?.toString() ?: ""
     val supportEmail = project.findProperty("SUPPORT_EMAIL")?.toString() ?: ""
+    val locationNoticeUrl = project.findProperty("LOCATION_NOTICE_URL")?.toString() ?: ""
 
     buildConfigField("Boolean", "USE_FIRESTORE_DATA_SOURCE", "false")
     buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId.replace("\"", "\\\"")}\"")
     buildConfigField("String", "PRIVACY_POLICY_URL", "\"${privacyPolicyUrl.replace("\"", "\\\"")}\"")
     buildConfigField("String", "TERMS_URL", "\"${termsUrl.replace("\"", "\\\"")}\"")
     buildConfigField("String", "SUPPORT_EMAIL", "\"${supportEmail.replace("\"", "\\\"")}\"")
+    buildConfigField("String", "LOCATION_NOTICE_URL", "\"${locationNoticeUrl.replace("\"", "\\\"")}\"")
 
     if (!file("google-services.json").exists()) {
       resValue("string", "default_web_client_id", googleWebClientId)
@@ -159,7 +161,7 @@ dependencies {
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
   // implementation(libs.okhttp)
-  // implementation(libs.play.services.location)
+  implementation(libs.play.services.location)
   // implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)

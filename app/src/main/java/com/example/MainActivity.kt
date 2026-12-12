@@ -1,5 +1,6 @@
 package com.example
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -50,6 +51,8 @@ import androidx.navigation.navArgument
 import com.example.data.DataSourceKind
 import com.example.data.FirebaseRuntime
 import com.example.data.GoogleAuthHelper
+import com.example.data.TripLifecyclePhase
+import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
 import com.example.ui.ProvideAppLanguage
 import com.example.ui.TransportViewModel
@@ -63,8 +66,10 @@ import com.example.ui.screens.AllStudentsScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LinkCheckScreen
+import com.example.ui.screens.RunningTripScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StopDetailScreen
+import com.example.ui.screens.TripConsentFlowScreen
 import com.example.ui.theme.SchoolTransportTheme
 
 object AppRoutes {
@@ -74,9 +79,14 @@ object AppRoutes {
     const val ADD_BUS = "add_bus"
     const val LINK_CHECK = "link_check"
     const val STOP_DETAIL = "stop_detail/{routeIndex}/{stopOrder}"
+    const val TRIP_CONSENT = "trip_consent/{busKey}/{shift}"
+    const val TRIP_RUNNING = "trip_running"
 
     fun stopDetail(routeIndex: Int, stopOrder: Int): String =
         "stop_detail/$routeIndex/$stopOrder"
+
+    fun tripConsent(busKey: String, shift: RouteShift): String =
+        "trip_consent/${Uri.encode(busKey)}/${shift.name}"
 }
 
 class MainActivity : FragmentActivity() {
@@ -111,6 +121,10 @@ private fun SchoolTransportRoot(
     val bannerMessage by viewModel.bannerMessage.collectAsStateWithLifecycle()
     val isUnlinking by viewModel.isUnlinking.collectAsStateWithLifecycle()
     val deletionState by viewModel.deletionState.collectAsStateWithLifecycle()
+    val tripState by viewModel.tripState.collectAsStateWithLifecycle()
+    val otherDriverRunningTrip by viewModel.otherDriverRunningTrip.collectAsStateWithLifecycle()
+    val isCheckingLiveConflict by viewModel.isCheckingLiveConflict.collectAsStateWithLifecycle()
+    val isNetworkOnline by viewModel.isNetworkOnline.collectAsStateWithLifecycle()
 
     // Foreground-only listener lifecycle
     DisposableEffect(lifecycleOwner) {
@@ -229,7 +243,26 @@ private fun SchoolTransportRoot(
                                         },
                                         onRetry = { viewModel.retrySync() },
                                         onOpenLinkCheck = { navController.navigate(AppRoutes.LINK_CHECK) },
-                                        onDismissRemovedNotice = { viewModel.dismissRemovedBusNotice() }
+                                        onDismissRemovedNotice = { viewModel.dismissRemovedBusNotice() },
+                                        currentUid = session.uid,
+                                        tripState = tripState,
+                                        otherDriverRunningTrip = otherDriverRunningTrip,
+                                        isCheckingLiveConflict = isCheckingLiveConflict,
+                                        isNetworkOnline = isNetworkOnline,
+                                        onStartTripClick = { bus, shift ->
+                                            viewModel.prepareStartTrip(bus) {
+                                                navController.navigate(AppRoutes.tripConsent(bus.busKey, shift))
+                                            }
+                                        },
+                                        onViewRunningTrip = {
+                                            navController.navigate(AppRoutes.TRIP_RUNNING)
+                                        },
+                                        onRecoverInterruptedTrip = {
+                                            viewModel.recoverInterruptedTrip(
+                                                onlineMessage = strings.str(R.string.trip_ended_banner),
+                                                offlineQueuedMessage = strings.str(R.string.trip_ended_offline_banner)
+                                            )
+                                        }
                                     )
                                 }
 
@@ -313,6 +346,60 @@ private fun SchoolTransportRoot(
                                         dataState = dataState,
                                         selectedBus = selectedBus,
                                         config = config,
+                                        onBack = { navController.popBackStack() },
+                                        tripState = tripState,
+                                        isIgnoringBatteryOptimizations = viewModel.isIgnoringBatteryOptimizations()
+                                    )
+                                }
+
+                                composable(
+                                    route = AppRoutes.TRIP_CONSENT,
+                                    arguments = listOf(
+                                        navArgument("busKey") { type = NavType.StringType },
+                                        navArgument("shift") { type = NavType.StringType }
+                                    )
+                                ) { entry ->
+                                    val busKey = entry.arguments?.getString("busKey").orEmpty()
+                                    val shiftName = entry.arguments?.getString("shift").orEmpty()
+                                    val shift = enumValues<RouteShift>().firstOrNull { it.name == shiftName }
+                                        ?: RouteShift.MORNING
+                                    val bus = dataState.buses.firstOrNull { it.busKey == busKey } ?: selectedBus
+                                    if (bus == null) {
+                                        LaunchedEffect(Unit) { navController.popBackStack() }
+                                    } else {
+                                        TripConsentFlowScreen(
+                                            bus = bus,
+                                            shift = shift,
+                                            locationNoticeUrl = config.locationNoticeUrl,
+                                            isDemoMode = !config.useFirestoreDataSource ||
+                                                dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO,
+                                            onAllReadyStartTrip = {
+                                                viewModel.startConfirmedTrip(bus, shift) {
+                                                    navController.navigate(AppRoutes.TRIP_RUNNING) {
+                                                        popUpTo(AppRoutes.TRIP_CONSENT) { inclusive = true }
+                                                    }
+                                                }
+                                            },
+                                            onBack = { navController.popBackStack() }
+                                        )
+                                    }
+                                }
+
+                                composable(AppRoutes.TRIP_RUNNING) {
+                                    LaunchedEffect(tripState.phase) {
+                                        if (tripState.phase == TripLifecyclePhase.IDLE) {
+                                            navController.popBackStack()
+                                        }
+                                    }
+                                    RunningTripScreen(
+                                        tripState = tripState,
+                                        onEndTripConfirmed = {
+                                            viewModel.endRunningTrip(
+                                                onlineMessage = strings.str(R.string.trip_ended_banner),
+                                                offlineQueuedMessage = strings.str(R.string.trip_ended_offline_banner),
+                                                onFinished = { navController.popBackStack() }
+                                            )
+                                        },
                                         onBack = { navController.popBackStack() }
                                     )
                                 }

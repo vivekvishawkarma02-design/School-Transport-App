@@ -16,12 +16,17 @@ import kotlinx.coroutines.tasks.await
 sealed interface AccountDeletionState {
     data object Idle : AccountDeletionState
     data object CheckingConnectivity : AccountDeletionState
+    data object EndingActiveTrip : AccountDeletionState
     data class UnlinkingBuses(val completed: Int, val total: Int) : AccountDeletionState
     data object DeletingAuthUser : AccountDeletionState
     data object NeedsReauthentication : AccountDeletionState
     data object WipingLocalData : AccountDeletionState
     data object Completed : AccountDeletionState
     data class Failed(val failure: LinkFailure, val isOffline: Boolean = false) : AccountDeletionState
+}
+
+fun interface ActiveTripEnder {
+    suspend fun endActiveTripIfRunning(): Result<Unit>
 }
 
 fun interface BusUnlinkRunner {
@@ -84,7 +89,8 @@ class AccountDeletionStateMachine(
     private val busUnlinker: BusUnlinkRunner,
     private val authDeletionRunner: AuthDeletionRunner,
     private val localDataWiper: LocalDataWiper,
-    private val connectivityChecker: ConnectivityChecker
+    private val connectivityChecker: ConnectivityChecker,
+    private val activeTripEnder: ActiveTripEnder = ActiveTripEnder { Result.success(Unit) }
 ) {
     private val _state = MutableStateFlow<AccountDeletionState>(AccountDeletionState.Idle)
     val state: StateFlow<AccountDeletionState> = _state.asStateFlow()
@@ -112,6 +118,21 @@ class AccountDeletionStateMachine(
                     messageHi = "आप ऑफ़लाइन हैं। कृपया इंटरनेट से जुड़ें ताकि आपकी बसें हटाई जा सकें और खाता सुरक्षित रूप से डिलीट हो सके।"
                 ),
                 isOffline = true
+            )
+            return
+        }
+
+        // Step 0: End active trip first so busLive never stays RUNNING after account deletion
+        _state.value = AccountDeletionState.EndingActiveTrip
+        val tripEndResult = activeTripEnder.endActiveTripIfRunning()
+        if (tripEndResult.isFailure) {
+            val err = tripEndResult.exceptionOrNull()
+            val failure = (err as? DriverLinkRepository.LinkFailureException)?.failure
+                ?: err?.let { FirestoreThrowableMapper.fromThrowable(it) }
+                ?: LinkErrorMapper.fromLinkStatus(LinkErrorCode.UNKNOWN)
+            _state.value = AccountDeletionState.Failed(
+                failure = failure,
+                isOffline = failure.code == LinkErrorCode.OFFLINE
             )
             return
         }

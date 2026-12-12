@@ -40,8 +40,43 @@ data class AppConfigState(
     val remoteConfigStatus: RemoteConfigFetchStatus = RemoteConfigFetchStatus.DEFAULT_ONLY,
     val privacyPolicyUrl: String = BuildConfig.PRIVACY_POLICY_URL,
     val termsUrl: String = BuildConfig.TERMS_URL,
-    val supportEmail: String = BuildConfig.SUPPORT_EMAIL
-)
+    val supportEmail: String = BuildConfig.SUPPORT_EMAIL,
+    val locationNoticeUrl: String = BuildConfig.LOCATION_NOTICE_URL,
+    val pingNearSeconds: Int = DEFAULT_PING_NEAR_SECONDS,
+    val pingFarSeconds: Int = DEFAULT_PING_FAR_SECONDS,
+    val nearRadiusM: Int = DEFAULT_NEAR_RADIUS_M,
+    val tripMaxMinutes: Int = DEFAULT_TRIP_MAX_MINUTES
+) {
+    companion object {
+        const val DEFAULT_PING_NEAR_SECONDS = 60
+        const val MIN_PING_NEAR_SECONDS = 20
+        const val MAX_PING_NEAR_SECONDS = 300
+
+        const val DEFAULT_PING_FAR_SECONDS = 120
+        const val MIN_PING_FAR_SECONDS = 60
+        const val MAX_PING_FAR_SECONDS = 600
+
+        const val DEFAULT_NEAR_RADIUS_M = 1000
+        const val MIN_NEAR_RADIUS_M = 200
+        const val MAX_NEAR_RADIUS_M = 3000
+
+        const val DEFAULT_TRIP_MAX_MINUTES = 240
+        const val MIN_TRIP_MAX_MINUTES = 30
+        const val MAX_TRIP_MAX_MINUTES = 720
+
+        fun clampPingNearSeconds(raw: Long): Int =
+            raw.coerceIn(MIN_PING_NEAR_SECONDS.toLong(), MAX_PING_NEAR_SECONDS.toLong()).toInt()
+
+        fun clampPingFarSeconds(raw: Long): Int =
+            raw.coerceIn(MIN_PING_FAR_SECONDS.toLong(), MAX_PING_FAR_SECONDS.toLong()).toInt()
+
+        fun clampNearRadiusM(raw: Long): Int =
+            raw.coerceIn(MIN_NEAR_RADIUS_M.toLong(), MAX_NEAR_RADIUS_M.toLong()).toInt()
+
+        fun clampTripMaxMinutes(raw: Long): Int =
+            raw.coerceIn(MIN_TRIP_MAX_MINUTES.toLong(), MAX_TRIP_MAX_MINUTES.toLong()).toInt()
+    }
+}
 
 class AppConfigManager(context: Context) {
     private val appContext = context.applicationContext
@@ -94,7 +129,12 @@ class AppConfigManager(context: Context) {
                     KEY_APP_CHECK_ENABLED to false,
                     KEY_PRIVACY_POLICY_URL to BuildConfig.PRIVACY_POLICY_URL,
                     KEY_TERMS_URL to BuildConfig.TERMS_URL,
-                    KEY_SUPPORT_EMAIL to BuildConfig.SUPPORT_EMAIL
+                    KEY_SUPPORT_EMAIL to BuildConfig.SUPPORT_EMAIL,
+                    KEY_LOCATION_NOTICE_URL to BuildConfig.LOCATION_NOTICE_URL,
+                    KEY_PING_NEAR_SECONDS to AppConfigState.DEFAULT_PING_NEAR_SECONDS.toLong(),
+                    KEY_PING_FAR_SECONDS to AppConfigState.DEFAULT_PING_FAR_SECONDS.toLong(),
+                    KEY_NEAR_RADIUS_M to AppConfigState.DEFAULT_NEAR_RADIUS_M.toLong(),
+                    KEY_TRIP_MAX_MINUTES to AppConfigState.DEFAULT_TRIP_MAX_MINUTES.toLong()
                 )
                 rc.setDefaultsAsync(defaults).await()
 
@@ -128,6 +168,11 @@ class AppConfigManager(context: Context) {
         val privacyUrl = rc.getString(KEY_PRIVACY_POLICY_URL).trim().ifEmpty { BuildConfig.PRIVACY_POLICY_URL }
         val termsUrl = rc.getString(KEY_TERMS_URL).trim().ifEmpty { BuildConfig.TERMS_URL }
         val supportEmail = rc.getString(KEY_SUPPORT_EMAIL).trim().ifEmpty { BuildConfig.SUPPORT_EMAIL }
+        val locationNoticeUrl = rc.getString(KEY_LOCATION_NOTICE_URL).trim().ifEmpty { BuildConfig.LOCATION_NOTICE_URL }
+        val pingNearSeconds = AppConfigState.clampPingNearSeconds(rc.getLong(KEY_PING_NEAR_SECONDS))
+        val pingFarSeconds = AppConfigState.clampPingFarSeconds(rc.getLong(KEY_PING_FAR_SECONDS))
+        val nearRadiusM = AppConfigState.clampNearRadiusM(rc.getLong(KEY_NEAR_RADIUS_M))
+        val tripMaxMinutes = AppConfigState.clampTripMaxMinutes(rc.getLong(KEY_TRIP_MAX_MINUTES))
 
         val appCheckState = if (appCheckFlag) {
             installAppCheckIfNeeded()
@@ -138,6 +183,9 @@ class AppConfigManager(context: Context) {
         FirebaseRuntime.crashlyticsOrNull(appContext)?.let { crashlytics ->
             crashlytics.setCustomKey("use_firestore_data_source", useFirestore)
             crashlytics.setCustomKey("app_check_enabled", appCheckFlag)
+            crashlytics.setCustomKey("ping_near_seconds", pingNearSeconds)
+            crashlytics.setCustomKey("ping_far_seconds", pingFarSeconds)
+            crashlytics.setCustomKey("trip_max_minutes", tripMaxMinutes)
         }
 
         _configState.value = AppConfigState(
@@ -147,7 +195,12 @@ class AppConfigManager(context: Context) {
             remoteConfigStatus = status,
             privacyPolicyUrl = privacyUrl,
             termsUrl = termsUrl,
-            supportEmail = supportEmail
+            supportEmail = supportEmail,
+            locationNoticeUrl = locationNoticeUrl,
+            pingNearSeconds = pingNearSeconds,
+            pingFarSeconds = pingFarSeconds,
+            nearRadiusM = nearRadiusM,
+            tripMaxMinutes = tripMaxMinutes
         )
     }
 
@@ -181,5 +234,10 @@ class AppConfigManager(context: Context) {
         const val KEY_PRIVACY_POLICY_URL = "privacy_policy_url"
         const val KEY_TERMS_URL = "terms_url"
         const val KEY_SUPPORT_EMAIL = "support_email"
+        const val KEY_LOCATION_NOTICE_URL = "location_notice_url"
+        const val KEY_PING_NEAR_SECONDS = "ping_near_seconds"
+        const val KEY_PING_FAR_SECONDS = "ping_far_seconds"
+        const val KEY_NEAR_RADIUS_M = "near_radius_m"
+        const val KEY_TRIP_MAX_MINUTES = "trip_max_minutes"
     }
 }

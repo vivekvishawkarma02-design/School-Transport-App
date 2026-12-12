@@ -32,8 +32,15 @@ data class BusStop(
     val order: Int = 0,
     val stopName: String = "",
     val plannedTime: String? = null,
-    val students: List<BusStudent> = emptyList()
-)
+    val students: List<BusStudent> = emptyList(),
+    val lat: Double? = null,
+    val lng: Double? = null
+) {
+    val hasCoordinates: Boolean
+        get() = lat != null && lng != null &&
+            lat.isFinite() && lng.isFinite() &&
+            lat in -90.0..90.0 && lng in -180.0..180.0
+}
 
 @Keep
 data class BusRoute(
@@ -74,6 +81,36 @@ data class BusSummary(
 
     val totalStudents: Int
         get() = routes.flatMap { it.stops }.sumOf { it.students.size }
+
+    val hasAnyStops: Boolean
+        get() = routes.any { it.stops.isNotEmpty() }
+}
+
+@Keep
+enum class LiveTripStatus {
+    RUNNING,
+    ENDED,
+    UNKNOWN
+}
+
+@Keep
+data class BusLiveSnapshot(
+    val busKey: String = "",
+    val orgId: String = "",
+    val driverUid: String = "",
+    val tripId: String = "",
+    val shift: RouteShift = RouteShift.BOTH,
+    val status: LiveTripStatus = LiveTripStatus.UNKNOWN,
+    val updatedAtMs: Long? = null,
+    val startedAtMs: Long? = null,
+    val nextStopOrder: Int? = null,
+    val atStop: Boolean? = null
+) {
+    fun isActivelyRunning(nowMs: Long): Boolean {
+        if (status != LiveTripStatus.RUNNING) return false
+        val updated = updatedAtMs ?: return false
+        return (nowMs - updated) <= BusContractCaps.LIVE_TRIP_STALE_MS
+    }
 }
 
 data class MappedBusResult(
@@ -87,4 +124,5 @@ object BusContractCaps {
     const val MAX_ROUTES = 2
     const val MAX_STOPS_PER_BUS = 40
     const val MAX_STUDENTS_PER_BUS = 60
+    const val LIVE_TRIP_STALE_MS = 10L * 60L * 1000L
 }

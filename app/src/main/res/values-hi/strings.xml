@@ -118,4 +118,72 @@
 
     <!-- Link Check -->
     <string name="link_check_title">लिंक जांच</string>
+
+    <!-- Trip Foreground Notification -->
+    <string name="trip_notification_channel_name">लाइव बस ट्रिप</string>
+    <string name="trip_notification_channel_desc">ट्रिप चलने के दौरान लाइव बस लोकेशन साझा करने की सूचना दिखाता है।</string>
+    <string name="trip_notification_title">बस ट्रिप चल रही है</string>
+    <string name="trip_notification_title_with_bus">ट्रिप चल रही है · %1$s</string>
+    <string name="trip_notification_body">अभिभावकों व स्कूल के साथ बस लोकेशन साझा हो रही है। बंद करने के लिए Stop दबाएं।</string>
+    <string name="trip_notification_stop_action">ट्रिप चल रही है — रोकें</string>
+
+    <!-- Home Trip Controls & Recovery -->
+    <string name="start_trip_button">ट्रिप शुरू करें</string>
+    <string name="view_running_trip_button">चल रही ट्रिप देखें</string>
+    <string name="choose_trip_shift_label">शिफ्ट चुनें</string>
+    <string name="trip_disabled_inactive">बस निष्क्रिय होने पर ट्रिप शुरू नहीं हो सकती।</string>
+    <string name="trip_disabled_no_stops">इस रूट में कोई स्टॉप उपलब्ध नहीं है।</string>
+    <string name="trip_disabled_offline">लाइव ट्रिप शुरू करने के लिए इंटरनेट चालू करें।</string>
+    <string name="trip_disabled_other_driver">इस बस पर पहले से किसी दूसरे ड्राइवर की ट्रिप चल रही है।</string>
+    <string name="trip_checking_status">जांच हो रही है कि कोई अन्य ट्रिप चल रही है या नहीं…</string>
+    <string name="trip_recovery_title">पिछली ट्रिप ठीक से बंद नहीं हुई</string>
+    <string name="trip_recovery_subtitle">कृपया पिछली ट्रिप अभी समाप्त करें ताकि स्कूल और अभिभावकों को सही स्थिति दिखे।</string>
+    <string name="trip_recovery_end_now">अभी समाप्त करें</string>
+    <string name="trip_ended_banner">ट्रिप सुरक्षित रूप से समाप्त हो गई</string>
+    <string name="trip_ended_offline_banner">ट्रिप ऑफ़लाइन रोकी गई। इंटरनेट आने पर अपडेट भेजा जाएगा।</string>
+    <string name="trip_auto_ended_banner">अधिकतम समय पूरा होने पर ट्रिप अपने-आप समाप्त हो गई</string>
+
+    <!-- Trip Consent & Prominent Disclosure -->
+    <string name="trip_consent_title">ट्रिप शुरू करने से पहले</string>
+    <string name="trip_consent_subtitle">सरल लोकेशन जानकारी · %1$s</string>
+    <string name="trip_consent_shared_heading">क्या साझा होता है</string>
+    <string name="trip_consent_shared_body">केवल ट्रिप चलने के दौरान इस बस की लाइव GPS लोकेशन, रफ़्तार और अगला स्टॉप। यह केवल स्कूल और इस बस के छात्रों के अभिभावकों को दिखती है।</string>
+    <string name="trip_consent_not_shared_heading">क्या साझा नहीं होता</string>
+    <string name="trip_consent_not_shared_body">ट्रिप शुरू करने से पहले या \"ट्रिप ख़त्म करें\" दबाने के बाद कोई लोकेशन नहीं भेजी जाती। बैकग्राउंड ट्रैकिंग, फ़ोन संपर्क या व्यक्तिगत फ़ाइलें नहीं ली जातीं।</string>
+    <string name="trip_consent_stop_heading">कभी भी कैसे रोकें</string>
+    <string name="trip_consent_stop_body">ऐप के अंदर \"ट्रिप ख़त्म करें\" दबाएं या नोटिफिकेशन बार पर \"रोकें\" बटन दबाएं।</string>
+    <string name="trip_consent_school_notice_label">स्कूल ट्रांसपोर्ट सूचना</string>
+    <string name="trip_consent_agree_button">मैं सहमत हूँ — ट्रिप शुरू करें</string>
+
+    <!-- Location & Notification Permissions -->
+    <string name="perm_location_title">सटीक लोकेशन की अनुमति दें</string>
+    <string name="perm_location_rationale">अभिभावकों को सही स्टॉप समय दिखाने के लिए स्कूल ट्रांसपोर्ट को केवल ट्रिप चलते समय सटीक GPS लोकेशन चाहिए।</string>
+    <string name="perm_grant_location_button">सटीक लोकेशन अनुमति दें</string>
+    <string name="perm_notification_title">ट्रिप नोटिफिकेशन की अनुमति दें</string>
+    <string name="perm_notification_rationale">ट्रिप चलते समय एक स्थायी नोटिफिकेशन दिखाना जरूरी है ताकि आप कभी भी लोकेशन रोक सकें।</string>
+    <string name="perm_grant_notification_button">नोटिफिकेशन अनुमति दें</string>
+    <string name="perm_denied_title">ट्रिप शुरू करने के लिए अनुमति आवश्यक है</string>
+    <string name="perm_denied_body">सटीक लोकेशन (या Android 13+ नोटिफिकेशन) की अनुमति नहीं मिली। ऐप सेटिंग्स खोलकर \"ऐप उपयोग के दौरान\" लोकेशन अनुमति दें और वापस आएं।</string>
+    <string name="perm_open_settings_button">ऐप सेटिंग्स खोलें</string>
+    <string name="gps_off_title">फ़ोन की लोकेशन (GPS) चालू करें</string>
+    <string name="gps_off_body">इस फ़ोन में लोकेशन सेवा बंद है। सेटिंग्स से GPS चालू करें और दोबारा प्रयास करें।</string>
+    <string name="gps_open_settings_button">लोकेशन चालू करें</string>
+
+    <!-- Running Trip Screen -->
+    <string name="trip_running_title">ट्रिप चल रही है</string>
+    <string name="trip_acquiring_gps">GPS सिग्नल खोजा जा रहा है…</string>
+    <string name="trip_elapsed_label">बिता समय</string>
+    <string name="trip_last_sent_label">अंतिम भेजा समय:</string>
+    <string name="trip_last_sent_pending">पहली लोकेशन की प्रतीक्षा है…</string>
+    <string name="trip_chip_sending">भेजा जा रहा है ✓</string>
+    <string name="trip_chip_waiting_network">नेटवर्क की प्रतीक्षा</string>
+    <string name="trip_chip_gps_weak">GPS कमज़ोर है</string>
+    <string name="trip_chip_budget_reached">दैनिक सुरक्षा सीमा पूरी</string>
+    <string name="trip_budget_notice">दैनिक सीमा पूरी हो गई (%1$d/%2$d पिंग)। बैटरी और डेटा बचाने के लिए अपडेट रोके गए हैं; ट्रिप पूरी होने पर ख़त्म करें दबाएं।</string>
+    <string name="trip_next_stop_label">अगला स्टॉप</string>
+    <string name="trip_nearest_stop_badge">नज़दीकी</string>
+    <string name="trip_time_only_fallback_note">स्कूल द्वारा स्टॉप निर्देशांक सेट नहीं हैं — समय-आधारित लोकेशन अपडेट सुरक्षित रूप से भेजे जा रहे हैं।</string>
+    <string name="end_trip_button">ट्रिप ख़त्म करें</string>
+    <string name="end_trip_confirm_title">ट्रिप ख़त्म करें?</string>
+    <string name="end_trip_confirm_message">लाइव बस लोकेशन साझा करना तुरंत बंद हो जाएगा और अभिभावकों को ट्रिप समाप्त दिखेगी।</string>
 </resources>

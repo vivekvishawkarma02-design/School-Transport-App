@@ -43,6 +43,11 @@
 # Biometric prompt callbacks
 -keep class androidx.biometric.** { *; }
 
+# Play Services Location (FusedLocationProviderClient) & Foreground Service
+-keep class com.google.android.gms.location.** { *; }
+-dontwarn com.google.android.gms.location.**
+-keep class com.example.location.BusTripForegroundService { *; }
+
 # Kotlin Coroutines reflection/ServiceLoader
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}

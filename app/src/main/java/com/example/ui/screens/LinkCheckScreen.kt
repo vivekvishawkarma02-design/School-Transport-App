@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,9 +33,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.AppConfigState
 import com.example.data.DriverUiDataState
+import com.example.data.SharedWriteBudget
+import com.example.data.TripSessionState
 import com.example.domain.IstDateClassifier
 import com.example.domain.SystemTimeProvider
 import com.example.domain.TimeProvider
@@ -51,6 +57,8 @@ fun LinkCheckScreen(
     selectedBus: BusSummary?,
     config: AppConfigState,
     onBack: () -> Unit,
+    tripState: TripSessionState = TripSessionState(),
+    isIgnoringBatteryOptimizations: Boolean = false,
     timeProvider: TimeProvider = SystemTimeProvider,
     modifier: Modifier = Modifier
 ) {
@@ -62,6 +70,19 @@ fun LinkCheckScreen(
     val nowMs = timeProvider.nowMs()
     val lastSync = IstDateClassifier.formatLastUpdated(diag.lastUpdatedMs, nowMs)
     val dbId = context.getString(R.string.firestore_database_id)
+    val hasFineLoc = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.ACCESS_FINE_LOCATION
+    ) == PackageManager.PERMISSION_GRANTED
+    val notifStatus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        ) "Granted" else "Not granted"
+    } else {
+        "Granted (API < 33)"
+    }
 
     TransportBackdrop(modifier = modifier.fillMaxSize()) {
         Scaffold(
@@ -134,6 +155,68 @@ fun LinkCheckScreen(
                         DiagRow("app_check_enabled", config.appCheckEnabled.toString())
                         DiagRow("App Check state", config.appCheckState.name)
                         DiagRow("Remote Config status", config.remoteConfigStatus.name)
+                    }
+                }
+
+                item {
+                    TransportCard(modifier = Modifier.appTestTag("link_check_trip_card")) {
+                        Text(
+                            text = "Trip Diagnostics",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        val lastPingText = tripState.lastPingAtMs?.let {
+                            IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn
+                        } ?: "—"
+                        val coordsStatus = when {
+                            selectedBus == null -> "N/A"
+                            selectedBus.routes.any { r -> r.stops.any { it.hasCoordinates } } ->
+                                "Stop coordinates present"
+                            else -> "Time-only fallback"
+                        }
+                        DiagRow("Trip state", tripState.phase.name)
+                        DiagRow("Trip ID", tripState.tripId.ifBlank { "—" })
+                        DiagRow("Last ping (IST)", lastPingText)
+                        DiagRow("Pings sent", tripState.counters.pingsSent.toString())
+                        DiagRow(
+                            "Pings skipped",
+                            "offline=${tripState.counters.skippedOffline}, " +
+                                "interval=${tripState.counters.skippedInterval}, " +
+                                "stationary=${tripState.counters.suppressedStationary}, " +
+                                "rate=${tripState.counters.skippedRateLimit}"
+                        )
+                        DiagRow(
+                            "Samples dropped",
+                            "accuracy=${tripState.counters.droppedPoorAccuracy}, " +
+                                "jump=${tripState.counters.droppedSpeedJump}"
+                        )
+                        DiagRow(
+                            "Trip ping budget",
+                            "${tripState.budgetSnapshot.tripPingsSent} / ${SharedWriteBudget.MAX_PINGS_PER_TRIP}"
+                        )
+                        DiagRow(
+                            "Daily bus budget",
+                            "${tripState.budgetSnapshot.busDailyPingsSent} / ${SharedWriteBudget.MAX_PINGS_PER_BUS_PER_DAY}"
+                        )
+                        DiagRow("Stop coordinate mode", coordsStatus)
+                        DiagRow("Precise location perm", if (hasFineLoc) "Granted" else "Not granted")
+                        DiagRow("Notification perm", notifStatus)
+                        DiagRow(
+                            "Battery optimization",
+                            if (isIgnoringBatteryOptimizations) "Unrestricted (Exempt)" else "Optimized (Standard)"
+                        )
+                        DiagRow(
+                            "Ping Remote Config",
+                            "near=${config.pingNearSeconds}s, far=${config.pingFarSeconds}s, " +
+                                "radius=${config.nearRadiusM}m, max=${config.tripMaxMinutes}m"
+                        )
+                        DiagRow("Last trip error", tripState.lastErrorCode ?: "None")
+                        if (!tripState.lastErrorMessage.isNullOrBlank()) {
+                            Text(
+                                text = tripState.lastErrorMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
 

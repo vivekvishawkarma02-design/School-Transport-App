@@ -1,6 +1,7 @@
 package com.example
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -11,6 +12,11 @@ class ManifestPermissionAllowListTest {
     private val allowedPermissions = setOf(
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.POST_NOTIFICATIONS",
         "android.permission.USE_BIOMETRIC"
     )
 
@@ -24,7 +30,7 @@ class ManifestPermissionAllowListTest {
     }
 
     @Test
-    fun `manifest declares only allowlisted permissions and hardened security flags`() {
+    fun `manifest declares only allowlisted permissions foreground location service and hardened flags`() {
         val manifestFile = locateManifest()
         val doc = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
@@ -50,10 +56,26 @@ class ManifestPermissionAllowListTest {
             )
         }
 
+        assertFalse(
+            "ACCESS_BACKGROUND_LOCATION must NEVER be declared in School Transport",
+            "android.permission.ACCESS_BACKGROUND_LOCATION" in activePermissions
+        )
         assertTrue("INTERNET must be declared", "android.permission.INTERNET" in activePermissions)
         assertTrue(
             "ACCESS_NETWORK_STATE must be declared",
             "android.permission.ACCESS_NETWORK_STATE" in activePermissions
+        )
+        assertTrue(
+            "ACCESS_FINE_LOCATION must be declared",
+            "android.permission.ACCESS_FINE_LOCATION" in activePermissions
+        )
+        assertTrue(
+            "FOREGROUND_SERVICE_LOCATION must be declared",
+            "android.permission.FOREGROUND_SERVICE_LOCATION" in activePermissions
+        )
+        assertTrue(
+            "POST_NOTIFICATIONS must be declared",
+            "android.permission.POST_NOTIFICATIONS" in activePermissions
         )
 
         val appNodes = doc.getElementsByTagName("application")
@@ -63,5 +85,22 @@ class ManifestPermissionAllowListTest {
         val usesCleartext = appAttrs.getNamedItemNS("http://schemas.android.com/apk/res/android", "usesCleartextTraffic")?.nodeValue
         assertEquals("false", allowBackup)
         assertEquals("false", usesCleartext)
+
+        val serviceNodes = doc.getElementsByTagName("service")
+        var foundLocationService = false
+        for (i in 0 until serviceNodes.length) {
+            val attrs = serviceNodes.item(i).attributes
+            val svcName = attrs.getNamedItemNS("http://schemas.android.com/apk/res/android", "name")?.nodeValue
+                ?: attrs.getNamedItem("android:name")?.nodeValue
+                ?: ""
+            if (svcName.endsWith("BusTripForegroundService")) {
+                val exported = attrs.getNamedItemNS("http://schemas.android.com/apk/res/android", "exported")?.nodeValue
+                val fgsType = attrs.getNamedItemNS("http://schemas.android.com/apk/res/android", "foregroundServiceType")?.nodeValue
+                assertEquals("false", exported)
+                assertEquals("location", fgsType)
+                foundLocationService = true
+            }
+        }
+        assertTrue("BusTripForegroundService must be declared with foregroundServiceType=location", foundLocationService)
     }
 }

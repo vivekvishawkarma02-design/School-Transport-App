@@ -11,6 +11,7 @@ Release builds (`bundleRelease`) enable `isMinifyEnabled = true` and `isShrinkRe
 | Firebase SDKs | Keep rules for `com.google.firebase.auth.**`, `remoteconfig.**`, `crashlytics.**`, `appcheck.**`, `-dontwarn com.google.firebase.firestore.**` | Prevents stripping of dynamically loaded Firebase provider/service classes. |
 | Credential Manager & Google ID | `-keep class androidx.credentials.** { *; }`, `-keep class com.google.android.libraries.identity.googleid.** { *; }` | Required because Play Services Credential Manager instantiates providers via reflection. |
 | Biometric | `-keep class androidx.biometric.** { *; }` | Preserves `BiometricPrompt` callbacks and Fragment lifecycle hooks. |
+| Play Services Location & Service | `-keep class com.google.android.gms.location.** { *; }`, `-dontwarn com.google.android.gms.location.**`, `-keep class com.example.location.BusTripForegroundService { *; }` | Keeps `FusedLocationProviderClient` callbacks and manifest-registered foreground `Service` intact under R8. |
 | Kotlin Coroutines | `MainDispatcherFactory`, `CoroutineExceptionHandler` | Preserves `ServiceLoader` discovery in `META-INF/services`. |
 
 ## Release Verification Checklist

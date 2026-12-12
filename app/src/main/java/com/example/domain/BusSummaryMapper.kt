@@ -157,6 +157,17 @@ object BusSummaryMapper {
                 val stopName = coerceString(stopMap["stopName"])?.takeIf { it.isNotEmpty() }
                     ?: "Stop $order"
                 val plannedTime = sanitizePlannedTime(coerceString(stopMap["plannedTime"]), warnings)
+                val rawLat = coerceFiniteDouble(stopMap["lat"])
+                val rawLng = coerceFiniteDouble(stopMap["lng"])
+                val (stopLat, stopLng) = when {
+                    rawLat == null && rawLng == null -> null to null
+                    rawLat != null && rawLng != null && rawLat in -90.0..90.0 && rawLng in -180.0..180.0 ->
+                        rawLat to rawLng
+                    else -> {
+                        warnings += "Invalid coordinates on stop $order ignored"
+                        null to null
+                    }
+                }
 
                 val rawStudents = coerceList(stopMap["students"])
                 val parsedStudents = mutableListOf<BusStudent>()
@@ -213,7 +224,9 @@ object BusSummaryMapper {
                     order = order,
                     stopName = stopName,
                     plannedTime = plannedTime,
-                    students = parsedStudents
+                    students = parsedStudents,
+                    lat = stopLat,
+                    lng = stopLng
                 )
                 remainingStops--
             }
@@ -328,6 +341,12 @@ object BusSummaryMapper {
             if (d.isFinite() && d >= Int.MIN_VALUE && d <= Int.MAX_VALUE) value.toInt() else null
         }
         is String -> value.trim().toIntOrNull()
+        else -> null
+    }
+
+    private fun coerceFiniteDouble(value: Any?): Double? = when (value) {
+        is Number -> value.toDouble().takeIf { it.isFinite() }
+        is String -> value.trim().toDoubleOrNull()?.takeIf { it.isFinite() }
         else -> null
     }
 

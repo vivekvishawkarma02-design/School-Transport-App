@@ -34,11 +34,13 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PauseCircle
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -49,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.DataSourceKind
 import com.example.data.DriverUiDataState
+import com.example.data.TripSessionState
 import com.example.domain.ExpirySeverity
 import com.example.domain.IstDateClassifier
 import com.example.domain.SystemTimeProvider
@@ -67,6 +71,7 @@ import com.example.domain.TimeProvider
 import com.example.domain.VehicleCheckDisplay
 import com.example.domain.VehicleCheckType
 import com.example.domain.VehicleExpiryClassifier
+import com.example.model.BusLiveSnapshot
 import com.example.model.BusRoute
 import com.example.model.BusStatus
 import com.example.model.BusStop
@@ -93,6 +98,14 @@ fun HomeScreen(
     onRetry: () -> Unit,
     onOpenLinkCheck: () -> Unit,
     onDismissRemovedNotice: () -> Unit,
+    currentUid: String = "",
+    tripState: TripSessionState = TripSessionState(),
+    otherDriverRunningTrip: BusLiveSnapshot? = null,
+    isCheckingLiveConflict: Boolean = false,
+    isNetworkOnline: Boolean = true,
+    onStartTripClick: (BusSummary, RouteShift) -> Unit = { _, _ -> },
+    onViewRunningTrip: () -> Unit = {},
+    onRecoverInterruptedTrip: () -> Unit = {},
     timeProvider: TimeProvider = SystemTimeProvider,
     modifier: Modifier = Modifier
 ) {
@@ -140,6 +153,52 @@ fun HomeScreen(
                 if (isDemoSource || dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO) {
                     Spacer(modifier = Modifier.width(8.dp))
                     DemoDataChip()
+                }
+            }
+        }
+
+        if (tripState.unclosedTripRecovery != null) {
+            item {
+                TransportCard(modifier = Modifier.appTestTag("trip_recovery_card")) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WarningAmber,
+                            contentDescription = null,
+                            tint = transportColors.warningContainer
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = strings.str(R.string.trip_recovery_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = strings.str(R.string.trip_recovery_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = onRecoverInterruptedTrip,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .appTestTag("recover_end_trip_button")
+                    ) {
+                        Text(strings.str(R.string.trip_recovery_end_now))
+                    }
                 }
             }
         }
@@ -289,9 +348,17 @@ fun HomeScreen(
             item {
                 BusSummaryHeaderCard(
                     bus = selectedBus,
+                    currentUid = currentUid,
                     isFromCache = dataState.isFromCache,
+                    isDemoSource = isDemoSource,
+                    tripState = tripState,
+                    otherDriverRunningTrip = otherDriverRunningTrip,
+                    isCheckingLiveConflict = isCheckingLiveConflict,
+                    isNetworkOnline = isNetworkOnline,
                     nowMs = nowMs,
-                    onAddBus = onNavigateAddBus
+                    onAddBus = onNavigateAddBus,
+                    onStartTripClick = onStartTripClick,
+                    onViewRunningTrip = onViewRunningTrip
                 )
             }
 
@@ -312,18 +379,42 @@ fun HomeScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BusSummaryHeaderCard(
     bus: BusSummary,
+    currentUid: String,
     isFromCache: Boolean,
+    isDemoSource: Boolean,
+    tripState: TripSessionState,
+    otherDriverRunningTrip: BusLiveSnapshot?,
+    isCheckingLiveConflict: Boolean,
+    isNetworkOnline: Boolean,
     nowMs: Long,
-    onAddBus: () -> Unit
+    onAddBus: () -> Unit,
+    onStartTripClick: (BusSummary, RouteShift) -> Unit,
+    onViewRunningTrip: () -> Unit
 ) {
     val strings = LocalAppStrings.current
     val transportColors = LocalTransportColors.current
     val lastUpdated = remember(bus.updatedAtMs, nowMs) {
         IstDateClassifier.formatLastUpdated(bus.updatedAtMs, nowMs)
     }
+    val isLinkedDriver = currentUid.isNotBlank() && currentUid in bus.driverUids
+    val needsShiftPicker = remember(bus.routes) {
+        val nonEmpty = bus.routes.filter { it.stops.isNotEmpty() }
+        nonEmpty.any { it.shift == RouteShift.BOTH } ||
+            nonEmpty.map { it.shift }.distinct().size > 1
+    }
+    val defaultShift = remember(bus.routes) {
+        val firstShift = bus.routes.firstOrNull { it.stops.isNotEmpty() }?.shift
+        if (firstShift == RouteShift.MORNING || firstShift == RouteShift.EVENING) {
+            firstShift
+        } else {
+            RouteShift.MORNING
+        }
+    }
+    var selectedTripShift by remember(bus.busKey, defaultShift) { mutableStateOf(defaultShift) }
 
     TransportCard(modifier = Modifier.appTestTag("bus_summary_card")) {
         Row(
@@ -428,6 +519,88 @@ private fun BusSummaryHeaderCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+
+        if (isLinkedDriver) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+
+            if (tripState.isTripActiveOrStarting && tripState.busKey == bus.busKey) {
+                Button(
+                    onClick = onViewRunningTrip,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .appTestTag("view_running_trip_button")
+                ) {
+                    Icon(Icons.Rounded.DirectionsBus, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(strings.str(R.string.view_running_trip_button))
+                }
+            } else {
+                if (needsShiftPicker) {
+                    Text(
+                        text = strings.str(R.string.choose_trip_shift_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedTripShift == RouteShift.MORNING,
+                            onClick = { selectedTripShift = RouteShift.MORNING },
+                            label = { Text(strings.str(R.string.shift_morning)) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .appTestTag("trip_shift_morning_chip")
+                        )
+                        FilterChip(
+                            selected = selectedTripShift == RouteShift.EVENING,
+                            onClick = { selectedTripShift = RouteShift.EVENING },
+                            label = { Text(strings.str(R.string.shift_evening)) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .appTestTag("trip_shift_evening_chip")
+                        )
+                    }
+                }
+
+                val isOtherTripActive = tripState.isTripActiveOrStarting && tripState.busKey != bus.busKey
+                val disabledReason = when {
+                    bus.status != BusStatus.ACTIVE -> strings.str(R.string.trip_disabled_inactive)
+                    !bus.hasAnyStops -> strings.str(R.string.trip_disabled_no_stops)
+                    !isDemoSource && !isNetworkOnline -> strings.str(R.string.trip_disabled_offline)
+                    otherDriverRunningTrip != null -> strings.str(R.string.trip_disabled_other_driver)
+                    isCheckingLiveConflict -> strings.str(R.string.trip_checking_status)
+                    else -> null
+                }
+
+                Button(
+                    onClick = { onStartTripClick(bus, selectedTripShift) },
+                    enabled = disabledReason == null && !isOtherTripActive,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 54.dp)
+                        .appTestTag("start_trip_button")
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = strings.str(R.string.start_trip_button),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+
+                if (disabledReason != null) {
+                    Text(
+                        text = disabledReason,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.appTestTag("start_trip_disabled_reason")
+                    )
+                }
+            }
         }
     }
 }

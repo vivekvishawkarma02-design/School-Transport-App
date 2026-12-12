@@ -65,12 +65,17 @@ Firebase Console -> **Engage -> Remote Config** mein ye parameters add/verify ka
 | `privacy_policy_url` | `""` *(optional `https://...`)* | About & Legal screen par Privacy Policy link |
 | `terms_url` | `""` *(optional `https://...`)* | About & Legal screen par Terms link |
 | `support_email` | `""` *(optional email)* | Support contact email |
+| `location_notice_url` | `""` *(optional `https://...`)* | Trip consent screen par School transport location notice link |
+| `ping_near_seconds` | `60` *(clamped `20..300`)* | Stop ke paas (`near_radius_m` ke andar) ping interval (seconds) |
+| `ping_far_seconds` | `120` *(clamped `60..600`)* | Stop se door (ya bina coordinates ke fallback) ping interval |
+| `near_radius_m` | `1000` *(clamped `200..3000`)* | High-accuracy GPS & near-interval switch radius (meters) |
+| `trip_max_minutes` | `240` *(clamped `30..720`)* | Bhoola hua trip auto-end karne ki limit (minutes) |
 
 Publish changes par click karna na bhulein.
 
 ---
 
-## 6. Phone Par Kya Test Karna Hai
+## 6. Phone Par Kya Test Karna Hai (T1 — Read-Only Check)
 1. **Demo Mode Check (`use_firestore_data_source = false`):**
    - App open karein -> **Preview Demo Bus** ya Google Sign-In tap karein.
    - Top par **"Demo data"** badge dikhna chahiye.
@@ -84,3 +89,21 @@ Publish changes par click karna na bhulein.
    - **Settings -> Link check** kholkar UID tail, bus count, payload bytes, IST timestamp, App Check aur Remote Config state verify karein.
    - **Self-unlink** aur **Delete my account** (test account par) test karein.
    - Airplane mode ON karke offline cached data aur "Offline · Saved data" chip verify karein.
+
+---
+
+## 7. Phone Par T2 Trip & Live Location Kaise Test Karein
+1. **Driver Phone Battery Optimization Tip (OEM Phones — Xiaomi / Vivo / Oppo / Realme / Samsung):**
+   - Settings -> Link check -> **Trip Diagnostics** mein **Battery optimization** row check karein.
+   - Agar trip lambi chalti hai aur screen lock par updates rukte hain, toh phone ki Settings -> Apps -> **School Transport** -> Battery -> **Unrestricted / No restrictions** set karne ki salah driver ko dein (Play policy compliant: app khud aggressive popup nahi dikhata).
+2. **Demo Mode Mein Trip Test:**
+   - Home bus card par shift select karein (Morning/Evening) -> **Start trip** tap karein.
+   - **Before Starting Trip** notice screen padhkar **I agree — Start trip** tap karein.
+   - Location ("While using the app") aur Android 13+ Notification permission dein.
+   - **Trip running** screen par elapsed timer, simulated Noida stops ke saath movement aur **Sending ✓** chip dikhna chahiye.
+   - Notification shade neeche kholkar **"Trip running — Stop"** button tap karke confirm karein trip turant band hoti hai.
+3. **Live Firestore & Console Verification (`organisations/{orgId}/busLive/{busKey}`):**
+   - Trip start karne par Firebase Console (named database `ai-studio-android-cpirepor-...`) -> `organisations -> {orgId} -> busLive -> {busKey}` mein `status: "RUNNING"`, `lat`, `lng`, `tripId`, `serverTime` dikhna chahiye.
+   - Airplane mode ON karein: **Waiting for network** chip dikhega aur koi offline ping queue nahi hoga; **End trip** offline tap karne par app local end queue save karke wapas online aane par automatically `status: "ENDED"` bhej dega.
+   - Online **End trip** tap karne par `busLive/{busKey}` par `status: "ENDED"` ho jaayega aur `lat`, `lng`, `accuracyM`, `speedKmh`, `headingDeg`, `nextStopOrder`, `atStop` delete ho jaayenge.
+

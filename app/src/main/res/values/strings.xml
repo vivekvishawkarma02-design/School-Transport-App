@@ -119,4 +119,72 @@
 
     <!-- Link Check -->
     <string name="link_check_title">Link Check</string>
+
+    <!-- Trip Foreground Notification -->
+    <string name="trip_notification_channel_name">Live Bus Trip</string>
+    <string name="trip_notification_channel_desc">Shown while you are actively sharing live bus location for a trip.</string>
+    <string name="trip_notification_title">Bus trip running</string>
+    <string name="trip_notification_title_with_bus">Trip running · %1$s</string>
+    <string name="trip_notification_body">Sharing bus location with parents &amp; school. Tap Stop to end.</string>
+    <string name="trip_notification_stop_action">Trip running — Stop</string>
+
+    <!-- Home Trip Controls & Recovery -->
+    <string name="start_trip_button">Start trip</string>
+    <string name="view_running_trip_button">View running trip</string>
+    <string name="choose_trip_shift_label">Choose shift</string>
+    <string name="trip_disabled_inactive">Trip cannot start while bus is inactive.</string>
+    <string name="trip_disabled_no_stops">No route stops available for a trip.</string>
+    <string name="trip_disabled_offline">Go online to start a live trip.</string>
+    <string name="trip_disabled_other_driver">Another driver is already running a trip on this bus.</string>
+    <string name="trip_checking_status">Checking if another trip is active…</string>
+    <string name="trip_recovery_title">Last trip did not end properly</string>
+    <string name="trip_recovery_subtitle">End the previous session now so parents and the school know the bus has stopped.</string>
+    <string name="trip_recovery_end_now">End now</string>
+    <string name="trip_ended_banner">Trip ended safely</string>
+    <string name="trip_ended_offline_banner">Trip stopped offline. Will send end update once online.</string>
+    <string name="trip_auto_ended_banner">Trip ended automatically after reaching max duration</string>
+
+    <!-- Trip Consent & Prominent Disclosure (NOTE: Have lawyer/CA approve policy text before Play release) -->
+    <string name="trip_consent_title">Before Starting Trip</string>
+    <string name="trip_consent_subtitle">Plain-language location notice · %1$s</string>
+    <string name="trip_consent_shared_heading">What is shared</string>
+    <string name="trip_consent_shared_body">Only this bus\'s live GPS location, speed, heading, and next stop while your trip is running. Visible only to the school and parents of students on this bus.</string>
+    <string name="trip_consent_not_shared_heading">What is NOT shared</string>
+    <string name="trip_consent_not_shared_body">No location is shared before you tap Start or after you tap End trip. No background tracking between trips, and no personal contacts, photos, or phone files are collected.</string>
+    <string name="trip_consent_stop_heading">How to stop anytime</string>
+    <string name="trip_consent_stop_body">Tap \"End trip\" inside the app or tap \"Trip running — Stop\" on the notification bar at any moment.</string>
+    <string name="trip_consent_school_notice_label">School transport notice</string>
+    <string name="trip_consent_agree_button">I agree — Start trip</string>
+
+    <!-- Location & Notification Permissions -->
+    <string name="perm_location_title">Allow Precise Location</string>
+    <string name="perm_location_rationale">School Transport needs precise GPS location only while a trip is running so parents see accurate arrival stops.</string>
+    <string name="perm_grant_location_button">Allow Precise Location</string>
+    <string name="perm_notification_title">Allow Trip Notification</string>
+    <string name="perm_notification_rationale">Android requires a persistent notification bar control while a bus trip is active so you can stop sharing anytime.</string>
+    <string name="perm_grant_notification_button">Allow Notification</string>
+    <string name="perm_denied_title">Permission Required to Start Trip</string>
+    <string name="perm_denied_body">Precise location (and trip notification on Android 13+) was denied. Open App Settings to allow \"While using the app\" location, then return to start your trip.</string>
+    <string name="perm_open_settings_button">Open App Settings</string>
+    <string name="gps_off_title">Turn On Phone Location (GPS)</string>
+    <string name="gps_off_body">Location services are turned off on this phone. Turn them on in Settings, then try again.</string>
+    <string name="gps_open_settings_button">Enable Location</string>
+
+    <!-- Running Trip Screen -->
+    <string name="trip_running_title">Trip running</string>
+    <string name="trip_acquiring_gps">Finding GPS signal…</string>
+    <string name="trip_elapsed_label">Elapsed</string>
+    <string name="trip_last_sent_label">Last sent:</string>
+    <string name="trip_last_sent_pending">Waiting for first location…</string>
+    <string name="trip_chip_sending">Sending ✓</string>
+    <string name="trip_chip_waiting_network">Waiting for network</string>
+    <string name="trip_chip_gps_weak">GPS weak</string>
+    <string name="trip_chip_budget_reached">Daily safety cap reached</string>
+    <string name="trip_budget_notice">Safety limit reached (%1$d/%2$d pings). Location updates paused to protect phone battery &amp; data; tap End trip when finished.</string>
+    <string name="trip_next_stop_label">Next stop</string>
+    <string name="trip_nearest_stop_badge">Nearest</string>
+    <string name="trip_time_only_fallback_note">Stop coordinates not set by school yet — sending timed location updates safely.</string>
+    <string name="end_trip_button">End trip</string>
+    <string name="end_trip_confirm_title">End this trip?</string>
+    <string name="end_trip_confirm_message">Live bus location sharing will stop immediately and parents will see that the trip has ended.</string>
 </resources>
