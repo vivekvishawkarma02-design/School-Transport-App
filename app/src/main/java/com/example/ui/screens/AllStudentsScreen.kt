@@ -55,6 +55,8 @@ fun AllStudentsScreen(
     selectedBus: BusSummary?,
     isDemoSource: Boolean,
     onNavigateAddBus: () -> Unit,
+    hasActiveOrgMembership: Boolean = true,
+    onNavigateJoinOrg: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -140,24 +142,47 @@ fun AllStudentsScreen(
         if (selectedBus == null) {
             item {
                 TransportCard {
-                    Text(
-                        text = strings.str(R.string.no_bus_title),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = strings.str(R.string.no_bus_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Button(
-                        onClick = onNavigateAddBus,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(strings.str(R.string.add_bus_button))
+                    if (!hasActiveOrgMembership) {
+                        Text(
+                            text = strings.str(R.string.home_join_school_title),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = strings.str(R.string.home_join_school_subtitle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(
+                            onClick = onNavigateJoinOrg,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .appTestTag("students_join_school_button")
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(strings.str(R.string.home_join_school_button))
+                        }
+                    } else {
+                        Text(
+                            text = strings.str(R.string.no_bus_title),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = strings.str(R.string.no_bus_subtitle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(
+                            onClick = onNavigateAddBus,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(strings.str(R.string.add_bus_button))
+                        }
                     }
                 }
             }

@@ -53,20 +53,21 @@ School Transport अधिकृत स्कूल बस ड्राइवर
 
 | Data Category | Collected? | Shared? | Purpose & Code Basis |
 |---|---|---|---|
-| **Personal Info — Name & Email** | Yes (via Google Sign-In) | No (only Firebase Auth) | Displayed on driver Profile screen and used for Firebase Authentication (`GoogleAuthHelper.kt`). |
-| **Personal Info — User ID (Firebase UID)** | Yes | No | Stored in `busSummaries/{busKey}.driverUids` when driver links a bus and recorded as `driverUid` on `busLive`, `childBusStatus`, and `busTrips` (`DriverLinkRepository.kt`, `BusLiveRepository.kt`, `ChildBusStatusRepository.kt`, `BusTripRepository.kt`). |
+| **Personal Info — Name & Email** | Yes (via Google Sign-In) | Yes (shared with school when driver submits a join request or redeems an invite) | Displayed on driver Profile screen, used for Firebase Auth (`GoogleAuthHelper.kt`), and written to `users/{uid}` and `organisations/{orgId}/joinRequests/{uid}` or `members/{uid}` (`OrgJoinRepository.kt`). App functionality & account management. |
+| **Personal Info — Phone Number (User-Entered)** | **Yes (optional/entered by driver on Join form)** | **Yes (shared with the school administrator the driver asks to join)** | Entered voluntarily by the driver on `OrgJoinScreen` and stored in `organisations/{orgId}/joinRequests/{uid}.phone` (and embedded in `message`) so the school administrator can verify the driver before approving membership (`OrgJoinRepository.kt`). Not collected from device contacts/SIM. |
+| **Personal Info — User ID (Firebase UID)** | Yes | Yes (with joined school) | Stored in `users/{uid}`, `organisations/{orgId}/joinRequests/{uid}`, `members/{uid}`, `busSummaries/{busKey}.driverUids`, `busLive`, `childBusStatus`, and `busTrips`. |
 | **Student Roster & Driver Checks Displayed (Read-only)** | Accessed (read-only) | No | Read from school-published `busSummaries` (child name, class, section, optional rollNo, optional https photoUrl, driver document expiry dates). Never includes parent phones/addresses. |
 | **Student Boarding & Drop Status (`childBusStatus`)** | **Yes** | **Yes (shared with school & that child's authorized guardians via M12 rules)** | Driver-marked boarding/drop/absent/not-boarded status, timestamps, and stop order, queued locally offline until synced (`ChildBusStatusRepository.kt`, 8-day TTL `expireAtMs`). App functionality. |
 | **Trip Summary History (`busTrips`)** | **Yes** | **Yes (shared with school admins via M12 rules)** | One trip summary doc written per finished trip: start/end time, distance km, stop arrival timestamps, and aggregate attendance counts (`BusTripRepository.kt`, 8-day TTL `expireAtMs`). No raw GPS point trail stored. App functionality. |
 | **Location — Precise Location** | **Yes (only during user-started trip)** | **Yes (only while trip is running: shared via `busLive/{busKey}` with school admins & parents of students on that bus)** | User-initiated trip sharing via `BusTripForegroundService` (`foregroundServiceType="location"`) + `FusedLocationProviderClient`. Never collected when no trip is running; no `ACCESS_BACKGROUND_LOCATION`. |
-| **Contacts / Phone Numbers / SMS** | **No** | **No** | No phone numbers or addresses are stored or displayed anywhere in the app. |
+| **Device Contacts / SMS / Call Logs** | **No** | **No** | App never accesses device contacts, SMS, call logs, or local media files. |
 | **App Activity & Diagnostics — Crash Logs** | Yes (Release builds) | No | Firebase Crashlytics (`AppConfigManager.kt`) logs non-PII crash diagnostics and non-PII flags. |
 | **App Info & Performance — Remote Config / App Check** | Yes | No | Firebase Remote Config & optional App Check (`AppConfigManager.kt`). |
 | **Device Lock / Biometric** | Processed locally only | No | Optional `BiometricPrompt` (`MainActivity.kt`) verified on-device via Android OS; never leaves device. |
 
 ### Security Practices Declarations
 - **Data encrypted in transit:** Yes (HTTPS enforced via `usesCleartextTraffic="false"` and `network_security_config.xml`).
-- **Users can request account deletion:** Yes — In-app **Delete my account** flow in Settings ends any running trip, unlinks all assigned buses, deletes the Firebase Auth account (with Google re-auth fallback), and wipes all local preferences (`AccountDeletionStateMachine.kt`).
+- **Users can request account deletion:** Yes — In-app **Delete my account** flow in Settings ends any running trip, cancels pending school join requests (`joinRequests/{uid}` and `users/{uid}.pendingRequests`), unlinks all assigned buses, deletes the Firebase Auth account (with Google re-auth fallback), and wipes all local preferences (`AccountDeletionStateMachine.kt`). Active school membership records (`members/{uid}`) remain managed by the school administrator (`"To leave, ask your school"`).
 - **Auto Backup disabled:** `android:allowBackup="false"` with explicit exclusions in `backup_rules.xml` and `data_extraction_rules.xml`.
 
 ---

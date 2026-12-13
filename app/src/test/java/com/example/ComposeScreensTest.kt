@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
@@ -48,12 +49,19 @@ import com.example.model.BusStudent
 import com.example.model.BusSummary
 import com.example.model.BusTripSummary
 import com.example.model.DriverChecks
+import com.example.model.JoinApprovalState
+import com.example.model.OrgCodeLookupResult
+import com.example.model.OrgJoinListenerDiagnostics
+import com.example.model.OrgMembership
+import com.example.model.PendingJoinRequest
 import com.example.model.RouteShift
 import com.example.model.StopArrivalRecord
 import com.example.model.TripEndedBy
+import com.example.model.UserJoinProfile
 import com.example.model.VehicleChecks
 import com.example.ui.AddBusUiState
 import com.example.ui.DriverSessionInfo
+import com.example.ui.OrgJoinUiState
 import com.example.ui.ProvideAppLanguage
 import com.example.ui.components.DriverChecksCard
 import com.example.ui.screens.AddBusScreen
@@ -62,6 +70,7 @@ import com.example.ui.screens.BoardingScreenState
 import com.example.ui.screens.EndOfTripSummaryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LinkCheckScreen
+import com.example.ui.screens.OrgJoinScreen
 import com.example.ui.screens.RunningTripScreen
 import com.example.ui.screens.StopDetailScreen
 import com.example.ui.screens.TripConsentContent
@@ -69,6 +78,7 @@ import com.example.ui.screens.TripHistoryDetailScreen
 import com.example.ui.screens.TripHistoryScreen
 import com.example.ui.screens.TripHistoryUiState
 import com.example.ui.screens.TripPermissionDeniedContent
+import com.example.ui.screens.WaitingApprovalScreen
 import com.example.ui.theme.SchoolTransportTheme
 import org.junit.Rule
 import org.junit.Test
@@ -604,6 +614,208 @@ class ComposeScreensTest {
         composeRule.onNodeWithText("Metro Gate 2", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("trip_history_detail_back_button").performClick()
         assertTrue(backClicked)
+    }
+
+    @Test
+    fun `OrgJoinScreen renders lookup confirm form and invite tab at 320dp 1_3x dark mode`() {
+        var confirmedClicked = false
+        var inviteClicked = false
+        val lookupState = OrgJoinUiState(
+            isDemoMode = true,
+            lookupCodeInput = "DEMO01",
+            lookedUpOrg = OrgCodeLookupResult(
+                orgId = "demo_school_01",
+                orgName = "Demo Public School",
+                orgCode = "DEMO01"
+            ),
+            isSchoolConfirmed = false,
+            inviteSchoolCodeInput = "DEMO01",
+            inviteCodeInput = "DEMOINV1"
+        )
+
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                OrgJoinScreen(
+                    state = lookupState,
+                    onLookupCodeChange = {},
+                    onFindSchool = {},
+                    onConfirmSchool = { confirmedClicked = true },
+                    onResetSchoolLookup = {},
+                    onFormChange = { _, _, _, _ -> },
+                    onSubmitJoinRequest = {},
+                    onInviteInputsChange = { _, _ -> },
+                    onRedeemInviteCode = { inviteClicked = true },
+                    onBack = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("org_join_demo_hint").assertIsDisplayed()
+        composeRule.onNodeWithTag("org_join_confirm_school_card").assertIsDisplayed()
+        composeRule.onNodeWithText("Demo Public School").assertIsDisplayed()
+        composeRule.onNodeWithTag("org_join_confirm_yes_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        assertTrue(confirmedClicked)
+
+        composeRule.onNodeWithTag("org_join_tab_invite")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("org_join_redeem_invite_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        assertTrue(inviteClicked)
+    }
+
+    @Test
+    fun `OrgJoinScreen shows form fields and submit button once school is confirmed`() {
+        var submitted = false
+        val confirmedState = OrgJoinUiState(
+            lookupCodeInput = "DEMO01",
+            lookedUpOrg = OrgCodeLookupResult("demo_school_01", "Demo Public School", "DEMO01"),
+            isSchoolConfirmed = true,
+            fullNameInput = "Ramesh Driver",
+            phoneInput = "9876543210"
+        )
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                OrgJoinScreen(
+                    state = confirmedState,
+                    onLookupCodeChange = {},
+                    onFindSchool = {},
+                    onConfirmSchool = {},
+                    onResetSchoolLookup = {},
+                    onFormChange = { _, _, _, _ -> },
+                    onSubmitJoinRequest = { submitted = true },
+                    onInviteInputsChange = { _, _ -> },
+                    onRedeemInviteCode = {},
+                    onBack = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("org_join_submit_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        assertTrue(submitted)
+    }
+
+    @Test
+    fun `WaitingApprovalScreen renders pending and rejected flows at 320dp 1_3x dark mode`() {
+        var checkAgainClicked = false
+        var editResendClicked = false
+        val rejectedState = OrgJoinUiState(
+            isDemoMode = true,
+            waitingOrgId = "demo_school_01",
+            waitingOrgName = "Demo Public School",
+            waitingOrgCode = "DEMO01",
+            waitingRequest = PendingJoinRequest(
+                orgId = "demo_school_01",
+                orgName = "Demo Public School",
+                orgCode = "DEMO01",
+                requestedRole = "OTHER",
+                status = "rejected",
+                rejectionReason = "Please include driving license note"
+            ),
+            approvalState = JoinApprovalState.REJECTED
+        )
+
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                WaitingApprovalScreen(
+                    state = rejectedState,
+                    onVisibilityChanged = {},
+                    onCheckAgain = { checkAgainClicked = true },
+                    onEditAndResend = { editResendClicked = true },
+                    onCancelRequestConfirmed = {},
+                    onGoAddBus = {},
+                    onOpenJoinScreen = {},
+                    onBack = {},
+                    timeProvider = fixedClock
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("waiting_status_pill").assertIsDisplayed()
+        composeRule.onNodeWithTag("waiting_rejection_reason_box").assertIsDisplayed()
+        composeRule.onNodeWithTag("waiting_edit_resend_button").performClick()
+        assertTrue(editResendClicked)
+        composeRule.onNodeWithTag("waiting_check_again_button").performClick()
+        assertTrue(checkAgainClicked)
+
+        composeRule.onNodeWithTag("waiting_cancel_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("dialog_confirm_button").assertIsDisplayed()
+    }
+
+    @Test
+    fun `HomeScreen hides Add Bus when unjoined and LinkCheckScreen shows School Join diagnostics`() {
+        var joinClicked = false
+        val emptyData = DriverUiDataState(isLoading = false, buses = emptyList())
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                HomeScreen(
+                    dataState = emptyData,
+                    selectedBus = null,
+                    isDemoSource = true,
+                    onSelectBus = {},
+                    onNavigateAddBus = {},
+                    onOpenStop = { _, _ -> },
+                    onRetry = {},
+                    onOpenLinkCheck = {},
+                    onDismissRemovedNotice = {},
+                    hasActiveOrgMembership = false,
+                    onNavigateJoinOrg = { joinClicked = true },
+                    timeProvider = fixedClock
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("home_join_school_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("empty_add_bus_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("home_join_school_button").performClick()
+        assertTrue(joinClicked)
+    }
+
+    @Test
+    fun `LinkCheckScreen displays School Join diagnostics card at 320dp 1_3x dark mode`() {
+        val joinState = OrgJoinUiState(
+            uid = "uid_driver_654321",
+            userProfile = UserJoinProfile(
+                uid = "uid_driver_654321",
+                memberships = listOf(OrgMembership("org_abc999", "Sunrise School", "SUN99", "OTHER", "active"))
+            ),
+            selectedOrgId = "org_abc999",
+            approvalState = JoinApprovalState.ACTIVE,
+            listenerDiagnostics = OrgJoinListenerDiagnostics(usersDocListenerActive = true)
+        )
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                LinkCheckScreen(
+                    session = DriverSessionInfo(uid = "uid_driver_654321"),
+                    dataState = DriverUiDataState(),
+                    selectedBus = null,
+                    config = AppConfigState(joinRequestedRoleRaw = "DRIVER"),
+                    orgJoinState = joinState,
+                    onBack = {},
+                    timeProvider = fixedClock
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("link_check_screen").performScrollToNode(hasTestTag("link_check_org_join_card"))
+        composeRule.onNodeWithTag("link_check_org_join_card").assertIsDisplayed()
+        composeRule.onNodeWithText("ACTIVE (OTHER)").assertIsDisplayed()
     }
 
     private fun assertTrue(condition: Boolean) {

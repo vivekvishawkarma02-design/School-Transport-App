@@ -18,6 +18,7 @@ sealed interface AccountDeletionState {
     data object CheckingConnectivity : AccountDeletionState
     data object EndingActiveTrip : AccountDeletionState
     data class UnlinkingBuses(val completed: Int, val total: Int) : AccountDeletionState
+    data object CleaningJoinRequests : AccountDeletionState
     data object DeletingAuthUser : AccountDeletionState
     data object NeedsReauthentication : AccountDeletionState
     data object WipingLocalData : AccountDeletionState
@@ -31,6 +32,10 @@ fun interface ActiveTripEnder {
 
 fun interface BusUnlinkRunner {
     suspend fun unlinkBus(orgId: String, busKey: String, uid: String): Result<Unit>
+}
+
+fun interface PendingJoinCleanupRunner {
+    suspend fun cleanupPendingRequests(uid: String)
 }
 
 interface AuthDeletionRunner {
@@ -90,7 +95,8 @@ class AccountDeletionStateMachine(
     private val authDeletionRunner: AuthDeletionRunner,
     private val localDataWiper: LocalDataWiper,
     private val connectivityChecker: ConnectivityChecker,
-    private val activeTripEnder: ActiveTripEnder = ActiveTripEnder { Result.success(Unit) }
+    private val activeTripEnder: ActiveTripEnder = ActiveTripEnder { Result.success(Unit) },
+    private val pendingJoinCleanupRunner: PendingJoinCleanupRunner = PendingJoinCleanupRunner { }
 ) {
     private val _state = MutableStateFlow<AccountDeletionState>(AccountDeletionState.Idle)
     val state: StateFlow<AccountDeletionState> = _state.asStateFlow()
@@ -156,6 +162,17 @@ class AccountDeletionStateMachine(
             }
         }
         _state.value = AccountDeletionState.UnlinkingBuses(completed = total, total = total)
+
+        // Step 1.5: Best-effort cleanup of own pending joinRequests/{uid} and users/{uid}.pendingRequests
+        // Note: Do NOT touch members/{uid} — only the school admin removes org memberships.
+        _state.value = AccountDeletionState.CleaningJoinRequests
+        try {
+            pendingJoinCleanupRunner.cleanupPendingRequests(uid)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Best effort only; never block Firebase Auth deletion
+        }
 
         // Step 2: Delete Firebase Auth user
         attemptAuthDeletionAndWipe()

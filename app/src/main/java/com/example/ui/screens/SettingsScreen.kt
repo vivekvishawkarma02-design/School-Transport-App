@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.LinkOff
@@ -66,6 +67,8 @@ import com.example.data.DriverPrefsState
 import com.example.data.GoogleAuthHelper
 import com.example.data.GoogleSignInOutcome
 import com.example.model.BusSummary
+import com.example.model.OrgMembership
+import com.example.model.PendingJoinRequest
 import com.example.ui.DriverSessionInfo
 import com.example.ui.LocalAppStrings
 import com.example.ui.components.CenterConfirmDialog
@@ -93,6 +96,11 @@ fun SettingsScreen(
     onStartDeletion: () -> Unit,
     onCompleteDeletionReauth: (String) -> Unit,
     onResetDeletionState: () -> Unit,
+    hasActiveOrgMembership: Boolean = true,
+    memberships: List<OrgMembership> = emptyList(),
+    pendingRequests: List<PendingJoinRequest> = emptyList(),
+    onNavigateJoinOrg: () -> Unit = {},
+    onOpenWaitingStatus: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -278,6 +286,126 @@ fun SettingsScreen(
             }
         }
 
+        // My Schools Card
+        item {
+            TransportCard(modifier = Modifier.appTestTag("settings_my_schools_card")) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Apartment,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = strings.str(R.string.settings_my_schools_title),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+
+                val activeOrAllMemberships = memberships
+                if (activeOrAllMemberships.isEmpty() && pendingRequests.isEmpty()) {
+                    Text(
+                        text = strings.str(R.string.settings_no_schools_yet),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    activeOrAllMemberships.forEach { mem ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = mem.orgName.ifBlank { mem.orgId },
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = "${mem.role} · ${mem.status}" +
+                                        if (mem.orgCode.isNotBlank()) " · ${mem.orgCode}" else "",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
+                    pendingRequests.forEach { req ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = onOpenWaitingStatus)
+                                .appTestTag("settings_pending_request_row")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = req.orgName.ifBlank { req.orgId },
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = "${strings.str(R.string.settings_pending_requests_label)} · ${req.status}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null
+                                )
+                            }
+                        }
+                    }
+
+                    if (activeOrAllMemberships.isNotEmpty()) {
+                        Text(
+                            text = strings.str(R.string.settings_to_leave_ask_school),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onNavigateJoinOrg,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .appTestTag("settings_join_school_button")
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        if (activeOrAllMemberships.isEmpty()) {
+                            strings.str(R.string.home_join_school_button)
+                        } else {
+                            strings.str(R.string.settings_join_another_school)
+                        }
+                    )
+                }
+            }
+        }
+
         // Bus Management & Diagnostics
         item {
             TransportCard {
@@ -285,16 +413,18 @@ fun SettingsScreen(
                     text = strings.str(R.string.bus_management_title),
                     style = MaterialTheme.typography.titleMedium
                 )
-                OutlinedButton(
-                    onClick = onNavigateAddBus,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .appTestTag("settings_add_bus_button")
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.str(R.string.add_bus_button))
+                if (hasActiveOrgMembership) {
+                    OutlinedButton(
+                        onClick = onNavigateAddBus,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .appTestTag("settings_add_bus_button")
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(strings.str(R.string.add_bus_button))
+                    }
                 }
                 if (selectedBus != null) {
                     OutlinedButton(
@@ -502,6 +632,7 @@ fun SettingsScreen(
         is AccountDeletionState.CheckingConnectivity,
         is AccountDeletionState.EndingActiveTrip,
         is AccountDeletionState.UnlinkingBuses,
+        is AccountDeletionState.CleaningJoinRequests,
         is AccountDeletionState.DeletingAuthUser,
         is AccountDeletionState.WipingLocalData -> {
             val statusText = when (deletionState) {
@@ -509,6 +640,8 @@ fun SettingsScreen(
                 is AccountDeletionState.EndingActiveTrip -> "Ending active trip…"
                 is AccountDeletionState.UnlinkingBuses ->
                     "Unlinking buses (${deletionState.completed}/${deletionState.total})…"
+                is AccountDeletionState.CleaningJoinRequests ->
+                    strings.str(R.string.delete_cleaning_join_requests)
                 is AccountDeletionState.DeletingAuthUser -> "Deleting account…"
                 is AccountDeletionState.WipingLocalData -> "Cleaning local data…"
                 else -> ""

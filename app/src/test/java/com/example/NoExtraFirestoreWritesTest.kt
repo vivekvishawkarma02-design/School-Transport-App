@@ -32,7 +32,8 @@ class NoExtraFirestoreWritesTest {
             val isAllowedWriter = normalizedPath.endsWith("/data/DriverLinkRepository.kt") ||
                 normalizedPath.endsWith("/data/BusLiveRepository.kt") ||
                 normalizedPath.endsWith("/data/ChildBusStatusRepository.kt") ||
-                normalizedPath.endsWith("/data/BusTripRepository.kt")
+                normalizedPath.endsWith("/data/BusTripRepository.kt") ||
+                normalizedPath.endsWith("/data/OrgJoinRepository.kt")
             if (isAllowedWriter) continue
 
             file.readLines().forEachIndexed { idx, line ->
@@ -50,7 +51,7 @@ class NoExtraFirestoreWritesTest {
         }
 
         assertTrue(
-            "Found disallowed write/mutation calls outside DriverLinkRepository.kt, BusLiveRepository.kt, ChildBusStatusRepository.kt, or BusTripRepository.kt:\n${violations.joinToString("\n")}",
+            "Found disallowed write/mutation calls outside DriverLinkRepository.kt, BusLiveRepository.kt, ChildBusStatusRepository.kt, BusTripRepository.kt, or OrgJoinRepository.kt:\n${violations.joinToString("\n")}",
             violations.isEmpty()
         )
     }

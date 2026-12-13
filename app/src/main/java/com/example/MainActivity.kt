@@ -55,6 +55,7 @@ import com.example.data.TripLifecyclePhase
 import com.example.domain.BoardingStateMachine
 import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
+import com.example.ui.OrgJoinViewModel
 import com.example.ui.ProvideAppLanguage
 import com.example.ui.TransportViewModel
 import com.example.ui.components.FloatingTransportBottomBar
@@ -69,18 +70,22 @@ import com.example.ui.screens.BoardingScreen
 import com.example.ui.screens.EndOfTripSummaryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LinkCheckScreen
+import com.example.ui.screens.OrgJoinScreen
 import com.example.ui.screens.RunningTripScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StopDetailScreen
 import com.example.ui.screens.TripConsentFlowScreen
 import com.example.ui.screens.TripHistoryDetailScreen
 import com.example.ui.screens.TripHistoryScreen
+import com.example.ui.screens.WaitingApprovalScreen
 import com.example.ui.theme.SchoolTransportTheme
 
 object AppRoutes {
     const val HOME = "home"
     const val STUDENTS = "students"
     const val SETTINGS = "settings"
+    const val ORG_JOIN = "org_join"
+    const val ORG_WAITING = "org_waiting"
     const val ADD_BUS = "add_bus"
     const val LINK_CHECK = "link_check"
     const val STOP_DETAIL = "stop_detail/{routeIndex}/{stopOrder}"
@@ -112,7 +117,16 @@ class MainActivity : FragmentActivity() {
                     initializer { TransportViewModel(applicationContext) }
                 }
             )
-            SchoolTransportRoot(activity = this, viewModel = viewModel)
+            val orgJoinViewModel: OrgJoinViewModel = viewModel(
+                factory = androidx.lifecycle.viewmodel.viewModelFactory {
+                    initializer { OrgJoinViewModel(applicationContext) }
+                }
+            )
+            SchoolTransportRoot(
+                activity = this,
+                viewModel = viewModel,
+                orgJoinViewModel = orgJoinViewModel
+            )
         }
     }
 }
@@ -120,7 +134,8 @@ class MainActivity : FragmentActivity() {
 @Composable
 private fun SchoolTransportRoot(
     activity: FragmentActivity,
-    viewModel: TransportViewModel
+    viewModel: TransportViewModel,
+    orgJoinViewModel: OrgJoinViewModel
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -145,13 +160,22 @@ private fun SchoolTransportRoot(
     val selectedHistoryTrip by viewModel.selectedHistoryTrip.collectAsStateWithLifecycle()
     val endSummaryToDisplay by viewModel.endSummaryToDisplay.collectAsStateWithLifecycle()
     val isFinishingTripFromScreen by viewModel.isFinishingTripFromScreen.collectAsStateWithLifecycle()
+    val orgJoinState by orgJoinViewModel.uiState.collectAsStateWithLifecycle()
+    val initialJoinRoute by orgJoinViewModel.shouldOpenInitialJoinOrWaiting.collectAsStateWithLifecycle()
+    var isAppForeground by remember { mutableStateOf(false) }
 
     // Foreground-only listener lifecycle
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> viewModel.onForegroundChanged(true)
-                Lifecycle.Event.ON_STOP -> viewModel.onForegroundChanged(false)
+                Lifecycle.Event.ON_START -> {
+                    isAppForeground = true
+                    viewModel.onForegroundChanged(true)
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    isAppForeground = false
+                    viewModel.onForegroundChanged(false)
+                }
                 else -> Unit
             }
         }
@@ -180,6 +204,30 @@ private fun SchoolTransportRoot(
             GoogleAuthHelper.attemptAutoSignIn(context)
         }
         isCheckingAutoSignIn = false
+    }
+
+    LaunchedEffect(
+        session.uid,
+        session.displayName,
+        session.email,
+        config.useFirestoreDataSource,
+        config.effectiveJoinRequestedRole,
+        isAppForeground
+    ) {
+        orgJoinViewModel.syncEnvironment(
+            uid = session.uid,
+            displayName = session.displayName,
+            email = session.email,
+            useFirestoreDataSource = config.useFirestoreDataSource,
+            remoteJoinRequestedRole = config.effectiveJoinRequestedRole,
+            foreground = isAppForeground
+        )
+    }
+
+    LaunchedEffect(orgJoinViewModel, viewModel) {
+        viewModel.pendingJoinCleanupHook = { delUid ->
+            orgJoinViewModel.cleanupPendingRequestsForAccountDeletion(delUid)
+        }
     }
 
     SchoolTransportTheme(themeMode = prefs.themeMode) {
@@ -219,6 +267,35 @@ private fun SchoolTransportRoot(
                     else -> MainTab.HOME
                 }
 
+                LaunchedEffect(initialJoinRoute) {
+                    when (initialJoinRoute) {
+                        "waiting" -> {
+                            orgJoinViewModel.consumeInitialAutoRoute()
+                            navController.navigate(AppRoutes.ORG_WAITING) {
+                                launchSingleTop = true
+                            }
+                        }
+                        "join" -> {
+                            orgJoinViewModel.consumeInitialAutoRoute()
+                            navController.navigate(AppRoutes.ORG_JOIN) {
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+                }
+
+                val navigateAddBusGated: () -> Unit = {
+                    if (orgJoinState.hasActiveMembership) {
+                        viewModel.resetAddBusState()
+                        orgJoinViewModel.clearBusGateError()
+                        navController.navigate(AppRoutes.ADD_BUS)
+                    } else {
+                        navController.navigate(AppRoutes.ORG_JOIN) {
+                            launchSingleTop = true
+                        }
+                    }
+                }
+
                 TransportBackdrop(modifier = Modifier.fillMaxSize()) {
                     Scaffold(
                         containerColor = Color.Transparent,
@@ -254,10 +331,7 @@ private fun SchoolTransportRoot(
                                         isDemoSource = !config.useFirestoreDataSource ||
                                             dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO,
                                         onSelectBus = { viewModel.selectBus(it) },
-                                        onNavigateAddBus = {
-                                            viewModel.resetAddBusState()
-                                            navController.navigate(AppRoutes.ADD_BUS)
-                                        },
+                                        onNavigateAddBus = navigateAddBusGated,
                                         onOpenStop = { routeIdx, stopOrder ->
                                             navController.navigate(AppRoutes.stopDetail(routeIdx, stopOrder))
                                         },
@@ -292,6 +366,19 @@ private fun SchoolTransportRoot(
                                         onOpenTripHistory = {
                                             viewModel.openTripHistory()
                                             navController.navigate(AppRoutes.TRIP_HISTORY)
+                                        },
+                                        hasActiveOrgMembership = orgJoinState.hasActiveMembership,
+                                        pendingOrgName = orgJoinState.activePendingOrRejectedRequest?.orgName
+                                            ?.ifBlank { orgJoinState.waitingOrgName },
+                                        onNavigateJoinOrg = {
+                                            navController.navigate(AppRoutes.ORG_JOIN) {
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        onOpenWaitingStatus = {
+                                            navController.navigate(AppRoutes.ORG_WAITING) {
+                                                launchSingleTop = true
+                                            }
                                         }
                                     )
                                 }
@@ -301,9 +388,12 @@ private fun SchoolTransportRoot(
                                         selectedBus = selectedBus,
                                         isDemoSource = !config.useFirestoreDataSource ||
                                             dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO,
-                                        onNavigateAddBus = {
-                                            viewModel.resetAddBusState()
-                                            navController.navigate(AppRoutes.ADD_BUS)
+                                        onNavigateAddBus = navigateAddBusGated,
+                                        hasActiveOrgMembership = orgJoinState.hasActiveMembership,
+                                        onNavigateJoinOrg = {
+                                            navController.navigate(AppRoutes.ORG_JOIN) {
+                                                launchSingleTop = true
+                                            }
                                         }
                                     )
                                 }
@@ -319,20 +409,122 @@ private fun SchoolTransportRoot(
                                         onSetLanguage = { viewModel.setLanguage(it) },
                                         onSetThemeMode = { viewModel.setThemeMode(it) },
                                         onSetAppLock = { viewModel.setAppLockEnabled(it) },
-                                        onNavigateAddBus = {
-                                            viewModel.resetAddBusState()
-                                            navController.navigate(AppRoutes.ADD_BUS)
-                                        },
+                                        onNavigateAddBus = navigateAddBusGated,
                                         onSelfUnlinkCurrentBus = {
                                             viewModel.selfUnlinkSelectedBus(strings.str(R.string.bus_unlinked_success))
                                         },
                                         onOpenLinkCheck = { navController.navigate(AppRoutes.LINK_CHECK) },
-                                        onSignOut = { viewModel.signOut() },
+                                        onSignOut = {
+                                            orgJoinViewModel.wipeOnSignOut()
+                                            viewModel.signOut()
+                                        },
                                         onStartDeletion = { viewModel.startAccountDeletion() },
                                         onCompleteDeletionReauth = { token ->
                                             viewModel.completeDeletionReauth(token)
                                         },
-                                        onResetDeletionState = { viewModel.resetDeletionState() }
+                                        onResetDeletionState = { viewModel.resetDeletionState() },
+                                        hasActiveOrgMembership = orgJoinState.hasActiveMembership,
+                                        memberships = orgJoinState.userProfile.memberships,
+                                        pendingRequests = orgJoinState.userProfile.pendingRequests,
+                                        onNavigateJoinOrg = {
+                                            navController.navigate(AppRoutes.ORG_JOIN) {
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        onOpenWaitingStatus = {
+                                            navController.navigate(AppRoutes.ORG_WAITING) {
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    )
+                                }
+
+                                composable(AppRoutes.ORG_JOIN) {
+                                    OrgJoinScreen(
+                                        state = orgJoinState,
+                                        onLookupCodeChange = { orgJoinViewModel.onLookupCodeChanged(it) },
+                                        onFindSchool = { orgJoinViewModel.findSchoolByCode() },
+                                        onConfirmSchool = { orgJoinViewModel.confirmLookedUpSchool() },
+                                        onResetSchoolLookup = { orgJoinViewModel.resetSchoolLookup() },
+                                        onFormChange = { fullName, phone, role, note ->
+                                            orgJoinViewModel.onJoinFormChanged(fullName, phone, role, note)
+                                        },
+                                        onSubmitJoinRequest = {
+                                            val orgName = orgJoinState.lookedUpOrg?.orgName.orEmpty()
+                                            orgJoinViewModel.submitJoinRequest {
+                                                viewModel.showBanner(
+                                                    strings.str(R.string.banner_join_request_sent, orgName)
+                                                )
+                                                navController.navigate(AppRoutes.ORG_WAITING) {
+                                                    popUpTo(AppRoutes.ORG_JOIN) { inclusive = true }
+                                                    launchSingleTop = true
+                                                }
+                                            }
+                                        },
+                                        onInviteInputsChange = { sCode, iCode ->
+                                            orgJoinViewModel.onInviteInputsChanged(sCode, iCode)
+                                        },
+                                        onRedeemInviteCode = {
+                                            orgJoinViewModel.redeemInviteCode { mem ->
+                                                viewModel.showBanner(
+                                                    strings.str(
+                                                        R.string.banner_joined_school,
+                                                        mem.orgName.ifBlank { mem.orgId }
+                                                    )
+                                                )
+                                                navController.navigate(AppRoutes.ADD_BUS) {
+                                                    popUpTo(AppRoutes.ORG_JOIN) { inclusive = true }
+                                                    launchSingleTop = true
+                                                }
+                                            }
+                                        },
+                                        onBack = { navController.popBackStack() }
+                                    )
+                                }
+
+                                composable(AppRoutes.ORG_WAITING) {
+                                    WaitingApprovalScreen(
+                                        state = orgJoinState,
+                                        onVisibilityChanged = { visible ->
+                                            orgJoinViewModel.setWaitingScreenVisible(visible)
+                                        },
+                                        onCheckAgain = {
+                                            orgJoinViewModel.checkApprovalStatusAgain { mem ->
+                                                viewModel.showBanner(
+                                                    strings.str(
+                                                        R.string.banner_joined_school,
+                                                        mem.orgName.ifBlank { mem.orgId }
+                                                    )
+                                                )
+                                            }
+                                        },
+                                        onEditAndResend = {
+                                            orgJoinViewModel.prepareEditAndResend()
+                                            navController.navigate(AppRoutes.ORG_JOIN) {
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        onCancelRequestConfirmed = {
+                                            orgJoinViewModel.cancelPendingRequest {
+                                                viewModel.showBanner(strings.str(R.string.banner_join_cancelled))
+                                                navController.popBackStack()
+                                            }
+                                        },
+                                        onGoAddBus = {
+                                            viewModel.resetAddBusState()
+                                            orgJoinViewModel.clearBusGateError()
+                                            navController.navigate(AppRoutes.ADD_BUS) {
+                                                popUpTo(AppRoutes.ORG_WAITING) { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        onOpenJoinScreen = {
+                                            navController.navigate(AppRoutes.ORG_JOIN) {
+                                                popUpTo(AppRoutes.ORG_WAITING) { inclusive = true }
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        onBack = { navController.popBackStack() }
                                     )
                                 }
 
@@ -341,14 +533,23 @@ private fun SchoolTransportRoot(
                                         addBusState = addBusState,
                                         isDemoMode = !config.useFirestoreDataSource,
                                         onSubmitToken = { raw ->
-                                            viewModel.linkBus(
-                                                rawInput = raw,
-                                                successMessage = strings.str(R.string.bus_linked_success),
-                                                onSuccess = { navController.popBackStack() }
-                                            )
+                                            val gateErr = orgJoinViewModel.validateBusTokenAgainstSelectedOrg(raw)
+                                            if (gateErr == null) {
+                                                viewModel.linkBus(
+                                                    rawInput = raw,
+                                                    successMessage = strings.str(R.string.bus_linked_success),
+                                                    onSuccess = { navController.popBackStack() }
+                                                )
+                                            }
                                         },
                                         onResetError = { viewModel.resetAddBusState() },
-                                        onBack = { navController.popBackStack() }
+                                        onBack = { navController.popBackStack() },
+                                        activeMemberships = orgJoinState.activeMemberships,
+                                        selectedOrgId = orgJoinState.selectedMembership?.orgId
+                                            ?: orgJoinState.selectedOrgId,
+                                        onSelectOrg = { orgJoinViewModel.selectOrganisation(it) },
+                                        orgMismatchError = orgJoinState.busGateError,
+                                        onResetOrgMismatchError = { orgJoinViewModel.clearBusGateError() }
                                     )
                                 }
 
@@ -389,6 +590,7 @@ private fun SchoolTransportRoot(
                                         tripState = tripState,
                                         boardingDiagnostics = boardingDiagnostics,
                                         tripHistoryDiagnostics = tripHistoryDiagnostics,
+                                        orgJoinState = orgJoinState,
                                         isIgnoringBatteryOptimizations = viewModel.isIgnoringBatteryOptimizations()
                                     )
                                 }

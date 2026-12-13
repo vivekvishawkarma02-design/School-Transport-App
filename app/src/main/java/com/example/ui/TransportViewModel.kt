@@ -178,10 +178,13 @@ class TransportViewModel(
             GoogleAuthHelper.signOutSafely(appContext)
         },
         connectivityChecker = ConnectivityChecker { FirebaseRuntime.isNetworkConnected(appContext) },
-        activeTripEnder = ActiveTripEnder {
-            tripStateMachine.endTrip(TripEndReason.ACCOUNT_DELETE).map { Unit }
+        activeTripEnder = ActiveTripEnder { tripStateMachine.endTrip(TripEndReason.ACCOUNT_DELETE).map { Unit } },
+        pendingJoinCleanupRunner = com.example.data.PendingJoinCleanupRunner { uid ->
+            pendingJoinCleanupHook(uid)
         }
     )
+
+    var pendingJoinCleanupHook: suspend (String) -> Unit = {}
 
     val configState: StateFlow<AppConfigState> = configManager.configState
     val prefsState: StateFlow<DriverPrefsState> = preferences.state
@@ -1160,14 +1163,9 @@ class TransportViewModel(
     fun activeDataSourceLabel(): String =
         if (configState.value.useFirestoreDataSource &&
             dataState.value.diagnostics.dataSourceKind == DataSourceKind.FIRESTORE
-        ) {
-            "Firestore"
-        } else {
-            "Demo data"
-        }
+        ) "Firestore" else "Demo data"
 
     companion object {
         const val DEMO_DRIVER_UID = "demo_driver_01"
     }
 }
-

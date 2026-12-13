@@ -111,7 +111,7 @@
     <string name="sign_out_confirm_message">साइन आउट करने से इस फ़ोन से सहेजे गए रूट और प्राथमिकताएं साफ़ हो जाएंगी।</string>
     <string name="delete_account_action">मेरा खाता डिलीट करें</string>
     <string name="delete_account_confirm_title">खाता डिलीट करें?</string>
-    <string name="delete_account_confirm_message">इससे आपकी सभी बसें अनलिंक होंगी, आपका School Transport खाता हटेगा और स्थानीय डेटा मिट जाएगा। इंटरनेट आवश्यक है।</string>
+    <string name="delete_account_confirm_message">इससे आपके लंबित स्कूल जॉइन अनुरोध रद्द हो जाएंगे, सभी बसें अनलिंक होंगी, आपका School Transport खाता हटेगा और स्थानीय डेटा मिट जाएगा। ध्यान दें: सक्रिय स्कूल सदस्यता आपके स्कूल द्वारा प्रबंधित होती है। इंटरनेट आवश्यक है।</string>
     <string name="delete_reauth_title">Google से पुनः सत्यापन</string>
     <string name="delete_reauth_message">सुरक्षा के लिए खाता डिलीट करने से पहले Google द्वारा पुनः सत्यापन आवश्यक है।</string>
     <string name="delete_reauth_button">सत्यापित करें और डिलीट करें</string>
@@ -260,4 +260,66 @@
     <string name="trip_history_stops_count">%1$d स्टॉप</string>
     <string name="trip_history_arrived_departed">आगमन %1$s · प्रस्थान %2$s</string>
     <string name="trip_history_arrived_only">आगमन %1$s</string>
+
+    <!-- T5: स्कूल से जुड़ें (Join Organisation) -->
+    <string name="join_school_title">अपने स्कूल से जुड़ें</string>
+    <string name="join_tab_request">जॉइन अनुरोध</string>
+    <string name="join_tab_invite">निमंत्रण कोड है?</string>
+    <string name="join_demo_hint">डेमो मोड: स्कूल कोड DEMO01 · निमंत्रण कोड DEMOINV1</string>
+    <string name="join_school_code_label">स्कूल कोड</string>
+    <string name="join_school_code_placeholder">उदाहरण: DEMO01</string>
+    <string name="join_find_school_button">स्कूल खोजें</string>
+    <string name="join_confirm_school_question">क्या यह आपका स्कूल है?</string>
+    <string name="join_confirm_school_yes">हाँ, यही मेरा स्कूल है</string>
+    <string name="join_confirm_school_no">नहीं, फिर खोजें</string>
+    <string name="join_form_full_name_label">पूरा नाम</string>
+    <string name="join_form_phone_label">फ़ोन नंबर</string>
+    <string name="join_form_role_label">आपकी भूमिका</string>
+    <string name="join_role_driver">ड्राइवर</string>
+    <string name="join_role_helper">हेल्पर / कंडक्टर</string>
+    <string name="join_role_incharge">ट्रांसपोर्ट प्रभारी</string>
+    <string name="join_form_note_label">स्कूल के लिए संदेश (वैकल्पिक)</string>
+    <string name="join_form_note_placeholder">उदाहरण: बस 07 सुबह की शिफ्ट</string>
+    <string name="join_send_request_button">जॉइन अनुरोध भेजें</string>
+    <string name="join_invite_code_label">निमंत्रण कोड</string>
+    <string name="join_invite_code_placeholder">उदाहरण: DEMOINV1</string>
+    <string name="join_redeem_invite_button">निमंत्रण कोड से जुड़ें</string>
+    <string name="join_invite_instruction">अपने स्कूल प्रशासक द्वारा दिया गया स्कूल कोड और एक-बार का निमंत्रण कोड डालें।</string>
+
+    <string name="waiting_approval_title">स्कूल स्वीकृति</string>
+    <string name="waiting_status_pending">स्कूल की स्वीकृति की प्रतीक्षा</string>
+    <string name="waiting_status_approved_activating">स्वीकृत — सदस्यता सक्रिय हो रही है…</string>
+    <string name="waiting_status_active">स्वीकृत और सक्रिय</string>
+    <string name="waiting_status_rejected">अनुरोध अस्वीकृत</string>
+    <string name="waiting_status_cancelled">अनुरोध रद्द किया गया</string>
+    <string name="waiting_status_removed">सदस्यता हटाई गई या निष्क्रिय</string>
+    <string name="waiting_requested_role_label">मांगी गई भूमिका</string>
+    <string name="waiting_submitted_label">भेजा गया</string>
+    <string name="waiting_updated_label">अंतिम अपडेट</string>
+    <string name="waiting_rejection_reason_heading">स्कूल का कारण</string>
+    <string name="waiting_check_again_button">फिर से जांचें</string>
+    <string name="waiting_edit_resend_button">सुधारें और फिर भेजें</string>
+    <string name="waiting_cancel_request_button">अनुरोध रद्द करें</string>
+    <string name="waiting_cancel_confirm_title">जॉइन अनुरोध रद्द करें?</string>
+    <string name="waiting_cancel_confirm_message">%1$s के लिए आपका लंबित अनुरोध वापस ले लिया जाएगा। आप कभी भी नया अनुरोध भेज सकते हैं।</string>
+    <string name="waiting_demo_hint">डेमो टिप: स्कूल स्वीकृति देखने के लिए 5 सेकंड बाद \"फिर से जांचें\" दबाएं।</string>
+    <string name="waiting_pending_explanation">आपके स्कूल प्रशासक मुख्य School ऐप में अनुरोध स्वीकार करते हैं। इसी Google खाते से साइन इन रहें।</string>
+
+    <string name="home_join_school_title">पहले अपने स्कूल से जुड़ें</string>
+    <string name="home_join_school_subtitle">बस जोड़ने से पहले अपने स्कूल को जॉइन अनुरोध भेजें या निमंत्रण कोड डालें।</string>
+    <string name="home_join_school_button">स्कूल से जुड़ें</string>
+    <string name="home_pending_school_title">स्वीकृति प्रतीक्षारत · %1$s</string>
+    <string name="home_pending_school_subtitle">आपका जॉइन अनुरोध स्कूल प्रशासक की स्वीकृति की प्रतीक्षा में है।</string>
+    <string name="home_view_approval_button">स्वीकृति स्थिति देखें</string>
+
+    <string name="add_bus_select_school_label">स्कूल चुनें</string>
+    <string name="settings_my_schools_title">मेरे स्कूल</string>
+    <string name="settings_no_schools_yet">अभी किसी स्कूल से नहीं जुड़े हैं</string>
+    <string name="settings_to_leave_ask_school">स्कूल छोड़ने के लिए अपने स्कूल प्रशासक से कहें।</string>
+    <string name="settings_join_another_school">किसी अन्य स्कूल से जुड़ें</string>
+    <string name="settings_pending_requests_label">लंबित अनुरोध</string>
+    <string name="delete_cleaning_join_requests">लंबित स्कूल अनुरोध साफ़ किए जा रहे हैं…</string>
+    <string name="banner_join_request_sent">%1$s को जॉइन अनुरोध भेजा गया</string>
+    <string name="banner_joined_school">%1$s से जुड़ गए</string>
+    <string name="banner_join_cancelled">जॉइन अनुरोध रद्द किया गया</string>
 </resources>

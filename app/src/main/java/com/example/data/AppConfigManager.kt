@@ -45,8 +45,11 @@ data class AppConfigState(
     val pingNearSeconds: Int = DEFAULT_PING_NEAR_SECONDS,
     val pingFarSeconds: Int = DEFAULT_PING_FAR_SECONDS,
     val nearRadiusM: Int = DEFAULT_NEAR_RADIUS_M,
-    val tripMaxMinutes: Int = DEFAULT_TRIP_MAX_MINUTES
+    val tripMaxMinutes: Int = DEFAULT_TRIP_MAX_MINUTES,
+    val joinRequestedRoleRaw: String = DEFAULT_JOIN_REQUESTED_ROLE
 ) {
+    val effectiveJoinRequestedRole: String
+        get() = com.example.domain.OrgJoinPayloadBuilder.resolveRequestedRole(joinRequestedRoleRaw)
     companion object {
         const val DEFAULT_PING_NEAR_SECONDS = 60
         const val MIN_PING_NEAR_SECONDS = 20
@@ -63,6 +66,8 @@ data class AppConfigState(
         const val DEFAULT_TRIP_MAX_MINUTES = 240
         const val MIN_TRIP_MAX_MINUTES = 30
         const val MAX_TRIP_MAX_MINUTES = 720
+
+        const val DEFAULT_JOIN_REQUESTED_ROLE = "OTHER"
 
         fun clampPingNearSeconds(raw: Long): Int =
             raw.coerceIn(MIN_PING_NEAR_SECONDS.toLong(), MAX_PING_NEAR_SECONDS.toLong()).toInt()
@@ -134,7 +139,8 @@ class AppConfigManager(context: Context) {
                     KEY_PING_NEAR_SECONDS to AppConfigState.DEFAULT_PING_NEAR_SECONDS.toLong(),
                     KEY_PING_FAR_SECONDS to AppConfigState.DEFAULT_PING_FAR_SECONDS.toLong(),
                     KEY_NEAR_RADIUS_M to AppConfigState.DEFAULT_NEAR_RADIUS_M.toLong(),
-                    KEY_TRIP_MAX_MINUTES to AppConfigState.DEFAULT_TRIP_MAX_MINUTES.toLong()
+                    KEY_TRIP_MAX_MINUTES to AppConfigState.DEFAULT_TRIP_MAX_MINUTES.toLong(),
+                    KEY_JOIN_REQUESTED_ROLE to AppConfigState.DEFAULT_JOIN_REQUESTED_ROLE
                 )
                 rc.setDefaultsAsync(defaults).await()
 
@@ -173,6 +179,9 @@ class AppConfigManager(context: Context) {
         val pingFarSeconds = AppConfigState.clampPingFarSeconds(rc.getLong(KEY_PING_FAR_SECONDS))
         val nearRadiusM = AppConfigState.clampNearRadiusM(rc.getLong(KEY_NEAR_RADIUS_M))
         val tripMaxMinutes = AppConfigState.clampTripMaxMinutes(rc.getLong(KEY_TRIP_MAX_MINUTES))
+        val joinRequestedRoleRaw = rc.getString(KEY_JOIN_REQUESTED_ROLE)
+            .trim()
+            .ifEmpty { AppConfigState.DEFAULT_JOIN_REQUESTED_ROLE }
 
         val appCheckState = if (appCheckFlag) {
             installAppCheckIfNeeded()
@@ -186,6 +195,7 @@ class AppConfigManager(context: Context) {
             crashlytics.setCustomKey("ping_near_seconds", pingNearSeconds)
             crashlytics.setCustomKey("ping_far_seconds", pingFarSeconds)
             crashlytics.setCustomKey("trip_max_minutes", tripMaxMinutes)
+            crashlytics.setCustomKey("join_requested_role", joinRequestedRoleRaw)
         }
 
         _configState.value = AppConfigState(
@@ -200,7 +210,8 @@ class AppConfigManager(context: Context) {
             pingNearSeconds = pingNearSeconds,
             pingFarSeconds = pingFarSeconds,
             nearRadiusM = nearRadiusM,
-            tripMaxMinutes = tripMaxMinutes
+            tripMaxMinutes = tripMaxMinutes,
+            joinRequestedRoleRaw = joinRequestedRoleRaw
         )
     }
 
@@ -239,5 +250,6 @@ class AppConfigManager(context: Context) {
         const val KEY_PING_FAR_SECONDS = "ping_far_seconds"
         const val KEY_NEAR_RADIUS_M = "near_radius_m"
         const val KEY_TRIP_MAX_MINUTES = "trip_max_minutes"
+        const val KEY_JOIN_REQUESTED_ROLE = "join_requested_role"
     }
 }

@@ -112,7 +112,7 @@
     <string name="sign_out_confirm_message">Signing out clears cached routes and preferences on this phone.</string>
     <string name="delete_account_action">Delete my account</string>
     <string name="delete_account_confirm_title">Delete your account?</string>
-    <string name="delete_account_confirm_message">This will unlink you from all assigned buses, delete your School Transport account, and wipe local app data. You must be online.</string>
+    <string name="delete_account_confirm_message">This will cancel your pending school join requests, unlink you from all assigned buses, delete your School Transport account, and wipe local app data. Note: active school membership records are managed by your school (to leave a school, ask your school). You must be online.</string>
     <string name="delete_reauth_title">Verify with Google</string>
     <string name="delete_reauth_message">For your security, Google requires a quick re-verification before deleting your account.</string>
     <string name="delete_reauth_button">Verify &amp; Delete</string>
@@ -261,4 +261,66 @@
     <string name="trip_history_stops_count">%1$d stops</string>
     <string name="trip_history_arrived_departed">Arrived %1$s · Departed %2$s</string>
     <string name="trip_history_arrived_only">Arrived %1$s</string>
+
+    <!-- T5: Join Organisation -->
+    <string name="join_school_title">Join Your School</string>
+    <string name="join_tab_request">Request Join</string>
+    <string name="join_tab_invite">Have an Invite Code?</string>
+    <string name="join_demo_hint">Demo Mode: School code DEMO01 · Invite code DEMOINV1</string>
+    <string name="join_school_code_label">School code</string>
+    <string name="join_school_code_placeholder">Example: DEMO01</string>
+    <string name="join_find_school_button">Find School</string>
+    <string name="join_confirm_school_question">Is this your school?</string>
+    <string name="join_confirm_school_yes">Yes, this is my school</string>
+    <string name="join_confirm_school_no">No, search again</string>
+    <string name="join_form_full_name_label">Full name</string>
+    <string name="join_form_phone_label">Phone number</string>
+    <string name="join_form_role_label">Your role</string>
+    <string name="join_role_driver">Driver</string>
+    <string name="join_role_helper">Helper / Conductor</string>
+    <string name="join_role_incharge">Transport in-charge</string>
+    <string name="join_form_note_label">Message for school (optional)</string>
+    <string name="join_form_note_placeholder">Example: Driving Bus 07 morning shift</string>
+    <string name="join_send_request_button">Send Join Request</string>
+    <string name="join_invite_code_label">Invite code</string>
+    <string name="join_invite_code_placeholder">Example: DEMOINV1</string>
+    <string name="join_redeem_invite_button">Join with Invite Code</string>
+    <string name="join_invite_instruction">Enter your school code and the single-use invite code shared by your school administrator.</string>
+
+    <string name="waiting_approval_title">School Approval</string>
+    <string name="waiting_status_pending">Waiting for school approval</string>
+    <string name="waiting_status_approved_activating">Approved — activating membership…</string>
+    <string name="waiting_status_active">Approved &amp; Active</string>
+    <string name="waiting_status_rejected">Request not approved</string>
+    <string name="waiting_status_cancelled">Request cancelled</string>
+    <string name="waiting_status_removed">Membership removed or inactive</string>
+    <string name="waiting_requested_role_label">Requested role</string>
+    <string name="waiting_submitted_label">Submitted</string>
+    <string name="waiting_updated_label">Last updated</string>
+    <string name="waiting_rejection_reason_heading">Reason from school</string>
+    <string name="waiting_check_again_button">Check again</string>
+    <string name="waiting_edit_resend_button">Edit &amp; Resend</string>
+    <string name="waiting_cancel_request_button">Cancel request</string>
+    <string name="waiting_cancel_confirm_title">Cancel join request?</string>
+    <string name="waiting_cancel_confirm_message">Your pending request to join %1$s will be withdrawn. You can submit a new request anytime.</string>
+    <string name="waiting_demo_hint">Demo tip: Wait 5 seconds and tap \"Check again\" to simulate school approval.</string>
+    <string name="waiting_pending_explanation">Your school administrator reviews requests in the main School app. Stay signed in with this Google account.</string>
+
+    <string name="home_join_school_title">Join your school first</string>
+    <string name="home_join_school_subtitle">Before adding a bus, send a join request to your school or enter a school invite code.</string>
+    <string name="home_join_school_button">Join School</string>
+    <string name="home_pending_school_title">Approval pending · %1$s</string>
+    <string name="home_pending_school_subtitle">Your join request is waiting for your school administrator\'s approval.</string>
+    <string name="home_view_approval_button">View Approval Status</string>
+
+    <string name="add_bus_select_school_label">Select school</string>
+    <string name="settings_my_schools_title">My Schools</string>
+    <string name="settings_no_schools_yet">No school joined yet</string>
+    <string name="settings_to_leave_ask_school">To leave a school, ask your school administrator.</string>
+    <string name="settings_join_another_school">Join another school</string>
+    <string name="settings_pending_requests_label">Pending request</string>
+    <string name="delete_cleaning_join_requests">Cleaning pending school requests…</string>
+    <string name="banner_join_request_sent">Join request sent to %1$s</string>
+    <string name="banner_joined_school">Joined %1$s</string>
+    <string name="banner_join_cancelled">Join request cancelled</string>
 </resources>

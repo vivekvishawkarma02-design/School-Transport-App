@@ -170,4 +170,62 @@ class AccountDeletionStateMachineTest {
         assertFalse(unlinked)
         assertFalse(deleted)
     }
+
+    @Test
+    fun `pending join request cleanup runs after unlinking buses and before deleting auth user`() = runTest {
+        val timeline = mutableListOf<String>()
+        val sm = AccountDeletionStateMachine(
+            busUnlinker = BusUnlinkRunner { _, busKey, _ ->
+                timeline += "unlink:$busKey"
+                Result.success(Unit)
+            },
+            authDeletionRunner = object : AuthDeletionRunner {
+                override suspend fun deleteCurrentUser(): AuthDeleteResult {
+                    timeline += "delete_auth"
+                    return AuthDeleteResult.Deleted
+                }
+
+                override suspend fun reauthenticateWithGoogleIdToken(idToken: String) = Result.success(Unit)
+            },
+            localDataWiper = LocalDataWiper { timeline += "wipe" },
+            connectivityChecker = ConnectivityChecker { true },
+            pendingJoinCleanupRunner = com.example.data.PendingJoinCleanupRunner { uid ->
+                timeline += "clean_join:$uid"
+            }
+        )
+
+        sm.startDeletion("uid_1", testBuses())
+        assertEquals(
+            listOf("unlink:bus1", "unlink:bus2", "clean_join:uid_1", "delete_auth", "wipe"),
+            timeline
+        )
+        assertEquals(AccountDeletionState.Completed, sm.state.value)
+    }
+
+    @Test
+    fun `pending join cleanup exception is best effort and never blocks auth delete`() = runTest {
+        var authDeleted = false
+        var wiped = false
+        val sm = AccountDeletionStateMachine(
+            busUnlinker = BusUnlinkRunner { _, _, _ -> Result.success(Unit) },
+            authDeletionRunner = object : AuthDeletionRunner {
+                override suspend fun deleteCurrentUser(): AuthDeleteResult {
+                    authDeleted = true
+                    return AuthDeleteResult.Deleted
+                }
+
+                override suspend fun reauthenticateWithGoogleIdToken(idToken: String) = Result.success(Unit)
+            },
+            localDataWiper = LocalDataWiper { wiped = true },
+            connectivityChecker = ConnectivityChecker { true },
+            pendingJoinCleanupRunner = com.example.data.PendingJoinCleanupRunner {
+                throw IllegalStateException("Transient rule failure")
+            }
+        )
+
+        sm.startDeletion("uid_1", emptyList())
+        assertTrue(authDeleted)
+        assertTrue(wiped)
+        assertEquals(AccountDeletionState.Completed, sm.state.value)
+    }
 }

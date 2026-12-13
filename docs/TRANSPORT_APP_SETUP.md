@@ -70,6 +70,7 @@ Firebase Console -> **Engage -> Remote Config** mein ye parameters add/verify ka
 | `ping_far_seconds` | `120` *(clamped `60..600`)* | Stop se door (ya bina coordinates ke fallback) ping interval |
 | `near_radius_m` | `1000` *(clamped `200..3000`)* | High-accuracy GPS & near-interval switch radius (meters) |
 | `trip_max_minutes` | `240` *(clamped `30..720`)* | Bhoola hua trip auto-end karne ki limit (minutes) |
+| `join_requested_role` | `"OTHER"` *(later `"DRIVER"`/`"HELPER"` when M13 rules deploy)* | `joinRequests/{uid}.requestedRole` value sent on join request |
 
 Publish changes par click karna na bhulein.
 
@@ -124,5 +125,22 @@ Publish changes par click karna na bhulein.
    - Google Cloud Console -> **Firestore -> Databases -> `ai-studio-android-cpirepor-c096c7ab-e70c-4a6e-a857-45480b7c6954` -> Time-to-live (TTL)** par jaakar two policies add/verify karein:
      1. Collection group: **`childBusStatus`**, Timestamp field: **`expireAtMs`**
      2. Collection group: **`busTrips`**, Timestamp field: **`expireAtMs`**
+
+---
+
+## 9. T5: Join Organisation Setup & Testing Steps (School & Driver)
+1. **Remote Config Flag (`join_requested_role`):**
+   - Abhi default **`"OTHER"`** rakhein kyunki current main-app Firestore rules `"OTHER"` accept karte hain (`"DRIVER"` / `"HELPER"` M13 rules deploy hone ke baad Remote Config se switch kar sakte hain, bina app update ke).
+   - Driver ka chuna hua exact role (`Driver`, `Helper / Conductor`, `Transport in-charge`) hamesha `message` field mein clear text ke saath jaata hai.
+2. **Demo Mode Par Test (`use_firestore_data_source = false`):**
+   - Google Sign-In ya Demo Mode se fresh session open karne par **Join Your School** screen khulti hai.
+   - **Request Join Tab:** School code **`DEMO01`** daal kar **Find School** tap karein -> **"Demo Public School"** confirm karein -> Name/Phone/Role bhar kar **Send Join Request** tap karein -> **School Approval** screen khulegi -> **5 second ruk kar "Check again"** tap karein -> automatically Approved & Active ho jaayega aur **Add Bus** open hoga (`demo_school_01~DEMO2345`).
+   - **Invite Code Tab:** School code **`DEMO01`** + Invite code **`DEMOINV1`** daalein -> turant Active member bankar **Add Bus** screen par jaayenge.
+3. **Live Main App Mein School Owner Kya Karega:**
+   - **Option A (Join Request Approve):** Main **School Report Card** app mein **Organisation -> Members -> Pending Join Requests** kholein -> driver ka naam, phone aur message (`Role requested: Driver`) dekhkar **Approve** (ya reason ke saath **Reject**) karein.
+   - **Option B (Invite Code):** Main app mein **Members -> Invite Codes -> Generate Invite** karein aur school code + invite code driver ko WhatsApp par bhejein.
+   - **Bus Link Gate:** Jab tak driver ka kam se kam ek active school membership nahi hai, **Add Bus** band rehta hai aur Home par **"Join your school first"** dikhta hai.
+   - **Settings -> My Schools:** Driver apne joined schools dekh sakta hai (`"To leave a school, ask your school administrator."`), aur **Delete my account** pending join requests ko cleanup kar deta hai (`members/{uid}` school hi remove karta hai).
+
 
 

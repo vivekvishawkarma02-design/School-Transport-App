@@ -115,6 +115,10 @@ fun HomeScreen(
     tripHistoryDiagnostics: TripHistoryDiagnostics = TripHistoryDiagnostics(),
     onOpenBoarding: () -> Unit = {},
     onOpenTripHistory: () -> Unit = {},
+    hasActiveOrgMembership: Boolean = true,
+    pendingOrgName: String? = null,
+    onNavigateJoinOrg: () -> Unit = {},
+    onOpenWaitingStatus: () -> Unit = {},
     timeProvider: TimeProvider = SystemTimeProvider,
     modifier: Modifier = Modifier
 ) {
@@ -292,33 +296,96 @@ fun HomeScreen(
         }
 
         if (dataState.buses.isEmpty() && dataState.failure == null) {
-            item {
-                TransportCard(modifier = Modifier.appTestTag("empty_bus_card")) {
-                    Icon(
-                        imageVector = Icons.Rounded.DirectionsBus,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(40.dp)
-                    )
-                    Text(
-                        text = strings.str(R.string.no_bus_title),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                    Text(
-                        text = strings.str(R.string.no_bus_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Button(
-                        onClick = onNavigateAddBus,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .appTestTag("empty_add_bus_button")
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(strings.str(R.string.add_bus_button))
+            if (!hasActiveOrgMembership) {
+                item {
+                    TransportCard(modifier = Modifier.appTestTag("home_join_school_card")) {
+                        Icon(
+                            imageVector = Icons.Rounded.DirectionsBus,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(40.dp)
+                        )
+                        if (!pendingOrgName.isNullOrBlank()) {
+                            Text(
+                                text = strings.str(R.string.home_pending_school_title, pendingOrgName),
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Text(
+                                text = strings.str(R.string.home_pending_school_subtitle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = onOpenWaitingStatus,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .appTestTag("home_view_approval_button")
+                            ) {
+                                Text(strings.str(R.string.home_view_approval_button))
+                            }
+                            OutlinedButton(
+                                onClick = onNavigateJoinOrg,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .appTestTag("home_join_school_button")
+                            ) {
+                                Text(strings.str(R.string.home_join_school_button))
+                            }
+                        } else {
+                            Text(
+                                text = strings.str(R.string.home_join_school_title),
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Text(
+                                text = strings.str(R.string.home_join_school_subtitle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = onNavigateJoinOrg,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .appTestTag("home_join_school_button")
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(strings.str(R.string.home_join_school_button))
+                            }
+                        }
+                    }
+                }
+            } else {
+                item {
+                    TransportCard(modifier = Modifier.appTestTag("empty_bus_card")) {
+                        Icon(
+                            imageVector = Icons.Rounded.DirectionsBus,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(40.dp)
+                        )
+                        Text(
+                            text = strings.str(R.string.no_bus_title),
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        Text(
+                            text = strings.str(R.string.no_bus_subtitle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(
+                            onClick = onNavigateAddBus,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .appTestTag("empty_add_bus_button")
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(strings.str(R.string.add_bus_button))
+                        }
                     }
                 }
             }
@@ -366,6 +433,7 @@ fun HomeScreen(
                     isNetworkOnline = isNetworkOnline,
                     nowMs = nowMs,
                     onAddBus = onNavigateAddBus,
+                    showAddBusButton = hasActiveOrgMembership,
                     onStartTripClick = onStartTripClick,
                     onViewRunningTrip = onViewRunningTrip
                 )
@@ -422,6 +490,7 @@ private fun BusSummaryHeaderCard(
     isNetworkOnline: Boolean,
     nowMs: Long,
     onAddBus: () -> Unit,
+    showAddBusButton: Boolean = true,
     onStartTripClick: (BusSummary, RouteShift) -> Unit,
     onViewRunningTrip: () -> Unit
 ) {
@@ -474,20 +543,22 @@ private fun BusSummaryHeaderCard(
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            OutlinedButton(
-                onClick = onAddBus,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .appTestTag("home_add_bus_button")
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = strings.str(R.string.add_another_bus),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (showAddBusButton) {
+                Spacer(modifier = Modifier.width(8.dp))
+                OutlinedButton(
+                    onClick = onAddBus,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .appTestTag("home_add_bus_button")
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = strings.str(R.string.add_another_bus),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
 

@@ -74,18 +74,21 @@ This document specifies the exact Firestore data contract consumed by **School T
 ---
 
 ## 3. Allowed Client Firestore Writes (Exhaustive)
-Exactly four repository files in `app/src/main/java` perform Firestore writes (verified by `NoExtraFirestoreWritesTest`):
-1. **`data/DriverLinkRepository.kt`:**
+Exactly five repository files in `app/src/main/java` perform Firestore writes (verified by `NoExtraFirestoreWritesTest`):
+1. **`data/OrgJoinRepository.kt` (`T5`):**
+   - Joins an existing school (`orgCodes`, `users/{uid}`, `organisations/{orgId}/joinRequests/{uid}`, `invites/{CODE}`, `members/{uid}`) via Operations A–F documented in `docs/ORG_JOIN_FLOW.md`.
+   - Active membership is required by client UI before linking a bus (`T1` `AddBusScreen`). Server-side enforcement on bus/link docs belongs to main-app task **M13**.
+2. **`data/DriverLinkRepository.kt`:**
    - **Redeem Link Code:** Single `get()` of `organisations/{orgId}/driverLinkCodes/{CODE}`, followed by **one atomic `WriteBatch`** of two updates:
      - `driverLinkCodes/{CODE}`: `usesLeft` decremented by `FieldValue.increment(-1)`
      - `busSummaries/{busKey}`: `driverUids` updated with `FieldValue.arrayUnion(uid)`, `lastLinkCode`, and `updatedAtMs`
    - **Self-Unlink:** Single update on `organisations/{orgId}/busSummaries/{busKey}`:
      - `driverUids` updated with `FieldValue.arrayRemove(uid)` and `updatedAtMs`
-2. **`data/BusLiveRepository.kt`:**
+3. **`data/BusLiveRepository.kt`:**
    - Writes ONLY to `organisations/{orgId}/busLive/{busKey}` (see Section 4).
-3. **`data/ChildBusStatusRepository.kt`:**
+4. **`data/ChildBusStatusRepository.kt`:**
    - Writes ONLY to `organisations/{orgId}/childBusStatus/{childKey}_{yyyyMMdd}` (see Section 5).
-4. **`data/BusTripRepository.kt`:**
+5. **`data/BusTripRepository.kt`:**
    - Writes ONLY to `organisations/{orgId}/busTrips/{busKey}_{tripId}` (see Section 6).
 
 ---

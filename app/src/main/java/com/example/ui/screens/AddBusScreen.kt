@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ContentPaste
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +56,9 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.LinkErrorMapper
 import com.example.domain.LinkTokenParser
+import com.example.domain.OrgJoinFailure
 import com.example.domain.TokenParseResult
+import com.example.model.OrgMembership
 import com.example.ui.AddBusUiState
 import com.example.ui.LocalAppStrings
 import com.example.ui.components.DemoDataChip
@@ -71,6 +75,11 @@ fun AddBusScreen(
     onSubmitToken: (String) -> Unit,
     onResetError: () -> Unit,
     onBack: () -> Unit,
+    activeMemberships: List<OrgMembership> = emptyList(),
+    selectedOrgId: String? = null,
+    onSelectOrg: (String) -> Unit = {},
+    orgMismatchError: OrgJoinFailure? = null,
+    onResetOrgMismatchError: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -126,6 +135,49 @@ fun AddBusScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 TransportCard {
+                    if (activeMemberships.size > 1) {
+                        Text(
+                            text = strings.str(R.string.add_bus_select_school_label),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            activeMemberships.forEachIndexed { idx, mem ->
+                                FilterChip(
+                                    selected = selectedOrgId == mem.orgId,
+                                    onClick = {
+                                        onSelectOrg(mem.orgId)
+                                        onResetOrgMismatchError()
+                                    },
+                                    label = { Text(mem.orgName.ifBlank { mem.orgId }) },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .appTestTag("add_bus_org_chip_$idx")
+                                )
+                            }
+                        }
+                    } else if (activeMemberships.size == 1) {
+                        val only = activeMemberships.first()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Apartment,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = only.orgName.ifBlank { only.orgId },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
                     Text(
                         text = strings.str(R.string.add_bus_instruction),
                         style = MaterialTheme.typography.bodyMedium,
@@ -138,6 +190,9 @@ fun AddBusScreen(
                             rawText = it
                             if (addBusState is AddBusUiState.Error) {
                                 onResetError()
+                            }
+                            if (orgMismatchError != null) {
+                                onResetOrgMismatchError()
                             }
                         },
                         label = { Text(strings.str(R.string.add_bus_input_label)) },
@@ -160,6 +215,7 @@ fun AddBusScreen(
                                 if (clip.isNotBlank()) {
                                     rawText = clip
                                     onResetError()
+                                    onResetOrgMismatchError()
                                 }
                             },
                             enabled = !isSubmitting,
@@ -177,6 +233,7 @@ fun AddBusScreen(
                                 onClick = {
                                     rawText = ""
                                     onResetError()
+                                    onResetOrgMismatchError()
                                 },
                                 enabled = !isSubmitting,
                                 modifier = Modifier.heightIn(min = 48.dp)
@@ -240,6 +297,13 @@ fun AddBusScreen(
                                 )
                             }
                         }
+                    }
+
+                    if (orgMismatchError != null) {
+                        OrgJoinErrorBanner(
+                            failure = orgMismatchError,
+                            tag = "add_bus_org_mismatch_card"
+                        )
                     }
 
                     if (addBusState is AddBusUiState.Error) {

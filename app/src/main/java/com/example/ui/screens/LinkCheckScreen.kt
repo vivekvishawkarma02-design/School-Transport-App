@@ -47,6 +47,7 @@ import com.example.domain.TimeProvider
 import com.example.model.BusSummary
 import com.example.ui.DriverSessionInfo
 import com.example.ui.LocalAppStrings
+import com.example.ui.OrgJoinUiState
 import com.example.ui.components.TransportBackdrop
 import com.example.ui.components.TransportCard
 import com.example.ui.components.appTestTag
@@ -62,6 +63,7 @@ fun LinkCheckScreen(
     tripState: TripSessionState = TripSessionState(),
     boardingDiagnostics: BoardingSyncDiagnostics = BoardingSyncDiagnostics(),
     tripHistoryDiagnostics: TripHistoryDiagnostics = TripHistoryDiagnostics(),
+    orgJoinState: OrgJoinUiState = OrgJoinUiState(),
     isIgnoringBatteryOptimizations: Boolean = false,
     timeProvider: TimeProvider = SystemTimeProvider,
     modifier: Modifier = Modifier
@@ -159,6 +161,34 @@ fun LinkCheckScreen(
                         DiagRow("app_check_enabled", config.appCheckEnabled.toString())
                         DiagRow("App Check state", config.appCheckState.name)
                         DiagRow("Remote Config status", config.remoteConfigStatus.name)
+                        DiagRow("join_requested_role", config.effectiveJoinRequestedRole)
+                    }
+                }
+
+                item {
+                    TransportCard(modifier = Modifier.appTestTag("link_check_org_join_card")) {
+                        Text(
+                            text = "School Join",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        val joinUidTail = if (orgJoinState.uid.length > 6) {
+                            orgJoinState.uid.takeLast(6)
+                        } else {
+                            orgJoinState.uid.ifBlank { session.uidTail }
+                        }
+                        val membershipLabel = orgJoinState.selectedMembership?.let { m ->
+                            "${m.status.uppercase()} (${m.role})"
+                        } ?: "NONE (${orgJoinState.activeMemberships.size})"
+                        val pendingLabel = orgJoinState.waitingRequest?.status
+                            ?: orgJoinState.activePendingOrRejectedRequest?.status
+                            ?: "NONE"
+                        DiagRow("Join UID tail", joinUidTail)
+                        DiagRow("Selected orgId tail", orgJoinState.selectedOrgIdTail)
+                        DiagRow("Membership status", membershipLabel)
+                        DiagRow("Pending request status", pendingLabel)
+                        DiagRow("Approval state", orgJoinState.approvalState.name)
+                        DiagRow("Active join listeners", orgJoinState.listenerDiagnostics.summaryText())
+                        DiagRow("Last join error", orgJoinState.listenerDiagnostics.lastErrorCode ?: "None")
                     }
                 }
 
