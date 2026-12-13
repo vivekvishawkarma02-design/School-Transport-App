@@ -1,6 +1,6 @@
-# School Transport Write Budget & Cost Control Notes (T2)
+# School Transport Write Budget & Cost Control Notes (T2 + T3)
 
-This document explains how **School Transport** (`com.vivek.schooltransport`) keeps Firestore write volume and battery/data usage strictly bounded during live trips.
+This document explains how **School Transport** (`com.vivek.schooltransport`) keeps Firestore write volume, storage retention, and battery/data usage strictly bounded across live trips, student boarding marks, and 7-day trip history.
 
 ---
 
@@ -38,9 +38,9 @@ Tracked atomically per bus per **IST calendar day** in DataStore (`bus_trip_budg
 Assuming a typical school bus runs **2 trips/day** (Morning + Evening):
 
 - **Scenario A — Typical 60-minute trip (balanced near/far intervals ~60–120s, ~10 min stationary/traffic waits):**
-  - `1` start + `~35–55` pings + `1` end = **`~37–57` writes/trip** -> **`~75–115` estimated writes/bus/day**.
+  - Live location (`busLive`): `1` start + `~35–55` pings + `1` end = **`~37–57` writes/trip** -> **`~75–115` estimated writes/bus/day**.
 - **Scenario B — Long 90-minute trip with dense stops (mostly 60s intervals):**
-  - `1` start + `~80–90` pings + `1` end = **`~82–92` writes/trip** -> **`~165–185` estimated writes/bus/day**.
+  - Live location (`busLive`): `1` start + `~80–90` pings + `1` end = **`~82–92` writes/trip** -> **`~165–185` estimated writes/bus/day**.
 - **Worst-case bounded ceiling (even if driver forgets to stop until `trip_max_minutes = 240` or Remote Config sets `20s` near interval):**
   - Strictly capped at **`<= 600` pings/trip** and **`<= 1,500` pings/bus/day**.
 
@@ -48,9 +48,18 @@ Assuming a typical school bus runs **2 trips/day** (Morning + Evening):
 
 ---
 
-## 4. Future 7-Day Trip History Extension Point (NOT Implemented in T2)
+## 4. T3 Boarding/Drop & 7-Day Trip Summary Cost Control
 
-T2 intentionally writes **only** to `organisations/{orgId}/busLive/{busKey}` (1 overwritten document per bus).  
-If 7-day history is added in a future task (`T3+`):
-- Append summarised snapshots (not every ping) under a dedicated subcollection or daily bucket from `BusLiveRepository.kt` only after M-series rules support it.
-- Keep `NoExtraFirestoreWritesTest` strict until that task explicitly adds the history method.
+1. **Student Boarding & Drop (`organisations/{orgId}/childBusStatus/{childKey}_{yyyyMMdd}`):**
+   - `1` CREATE on first mark of the day + `0–1` UPDATE on drop/correction (`~1–2` writes per student/day).
+   - Rapid offline edits or Undo on a queued child mark are coalesced by `docId` in DataStore (`ChildBusStatusRepository.kt`) before upload.
+   - Estimated daily writes for `35–60` students: **`~70–120` estimated writes/bus/day**.
+2. **Trip History Summary (`organisations/{orgId}/busTrips/{busKey}_{tripId}`):**
+   - Exactly `1` idempotent CREATE per finished trip (`~2` writes/bus/day for 2 trips; zero raw GPS coordinate arrays stored).
+   - Reads use a single 7-day one-shot query (`limit 30`) on screen open/refresh, backed by local DataStore cache offline (no snapshot listener).
+3. **Combined T2 + T3 Daily Total *(Estimated)*:**
+   - Typical bus with ~35–40 students across 2 trips/day: **`~145–240` estimated writes/bus/day** (`~75–115` live pings + `~70–120` boarding/drop + `~2` trip summaries).
+   - Larger 60-student bus on dense routes: **`~285–310` estimated writes/bus/day**.
+4. **8-Day TTL Cleanup (`expireAtMs`):**
+   - Every `childBusStatus` (`date + 8 days`) and `busTrips` (`endedAtMs + 8 days`) document includes `expireAtMs` so Firestore TTL can automatically expire old daily status and weekly summary docs without custom cron jobs.
+

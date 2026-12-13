@@ -10,11 +10,14 @@ import com.example.domain.PingPolicyConfig
 import com.example.domain.PingPolicyCounters
 import com.example.domain.PingSkipReason
 import com.example.domain.TimeProvider
+import com.example.domain.TripSummaryBuilder
 import com.example.location.LocationSource
 import com.example.model.BusStatus
 import com.example.model.BusStop
 import com.example.model.BusSummary
+import com.example.model.BusTripSummary
 import com.example.model.RouteShift
+import com.example.model.TripEndedBy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -100,12 +103,56 @@ class TripStateMachine(
 
     private val desiredAccuracy = MutableStateFlow(DesiredLocationAccuracy.BALANCED)
     private val pingPolicy = PingPolicy()
+    private val summaryBuilder = TripSummaryBuilder()
     private val lifecycleMutex = Mutex()
+
+    private val _completedTripSummary = MutableStateFlow<BusTripSummary?>(null)
+    val completedTripSummary: StateFlow<BusTripSummary?> = _completedTripSummary.asStateFlow()
+
+    @Volatile
+    private var latestBoardedCount: Int = 0
+
+    @Volatile
+    private var latestDroppedCount: Int = 0
+
+    @Volatile
+    private var latestAbsentCount: Int = 0
 
     private var activeBus: BusSummary? = null
     private var activeRepository: BusLiveRepository? = null
     private var locationJob: Job? = null
     private var autoEndWatchdogJob: Job? = null
+
+    fun updateBoardingCounts(boardedCount: Int, droppedCount: Int, absentCount: Int) {
+        latestBoardedCount = boardedCount.coerceAtLeast(0)
+        latestDroppedCount = droppedCount.coerceAtLeast(0)
+        latestAbsentCount = absentCount.coerceAtLeast(0)
+    }
+
+    fun consumeCompletedTripSummary() {
+        _completedTripSummary.value = null
+    }
+
+    fun buildEndSummaryPreview(
+        boardedCount: Int,
+        droppedCount: Int,
+        absentCount: Int,
+        unmarkedCount: Int,
+        pendingDropCount: Int
+    ): BusTripSummary? {
+        val current = _state.value
+        if (!current.isTripActiveOrStarting) return null
+        return summaryBuilder.buildSummary(
+            endedAtMs = timeProvider.nowMs(),
+            endedBy = TripEndedBy.DRIVER,
+            pingsSent = current.counters.pingsSent,
+            boardedCount = boardedCount,
+            droppedCount = droppedCount,
+            absentCount = absentCount,
+            unmarkedCount = unmarkedCount,
+            pendingDropCount = pendingDropCount
+        )
+    }
 
     fun updatePolicyConfig(config: PingPolicyConfig) {
         pingPolicy.updateConfig(config)
@@ -192,6 +239,16 @@ class TripStateMachine(
 
         val orderedStops = stops.sortedBy { it.order }
         val hasCoords = orderedStops.any { it.hasCoordinates }
+        summaryBuilder.reset(
+            orgId = bus.orgId,
+            busKey = bus.busKey,
+            tripId = tripId,
+            driverUid = driverUid,
+            shift = shift,
+            startedAtMs = nowMs,
+            stops = orderedStops
+        )
+        _completedTripSummary.value = null
         val persisted = PersistedActiveTrip(
             orgId = bus.orgId,
             busKey = bus.busKey,
@@ -308,6 +365,7 @@ class TripStateMachine(
 
         val online = isDemoMode || isOnlineProvider()
         val canWrite = budget.canSendPing(bus.busKey, current.counters.pingsSent)
+        summaryBuilder.onLocationSample(sample)
 
         if (current.phase == TripLifecyclePhase.ACQUIRING_FIRST_FIX) {
             if (!PingPolicy.isValidCoordinate(sample.lat, sample.lng) || sample.accuracyM > 1000.0) {
@@ -514,12 +572,33 @@ class TripStateMachine(
                 )
             }
 
+            val endedAtMs = timeProvider.nowMs()
+            val shouldEmitSummary = current.phase != TripLifecyclePhase.ACQUIRING_FIRST_FIX
+            val endedBy = when (reason) {
+                TripEndReason.AUTO_MAX_DURATION -> TripEndedBy.AUTO_MAX_TIME
+                TripEndReason.INTERRUPTED_RECOVERY -> TripEndedBy.RECOVERY
+                else -> TripEndedBy.DRIVER
+            }
+            val finalizedSummary = if (shouldEmitSummary) {
+                summaryBuilder.buildSummary(
+                    endedAtMs = endedAtMs,
+                    endedBy = endedBy,
+                    pingsSent = current.counters.pingsSent,
+                    boardedCount = latestBoardedCount,
+                    droppedCount = latestDroppedCount,
+                    absentCount = latestAbsentCount
+                )
+            } else {
+                null
+            }
+
             return when (writeRes) {
                 is BusLiveWriteResult.Success -> {
                     budget.savePersistedActiveTrip(null)
                     budget.savePendingEndWrite(null)
                     activeBus = null
                     activeRepository = null
+                    _completedTripSummary.value = finalizedSummary
                     _state.value = TripSessionState(
                         phase = TripLifecyclePhase.IDLE,
                         counters = current.counters,
@@ -533,6 +612,7 @@ class TripStateMachine(
                     budget.savePersistedActiveTrip(null)
                     activeBus = null
                     activeRepository = null
+                    _completedTripSummary.value = finalizedSummary
                     _state.value = TripSessionState(
                         phase = TripLifecyclePhase.IDLE,
                         counters = current.counters,
@@ -576,16 +656,29 @@ class TripStateMachine(
             busDriverUids = driverUids,
             tripId = unclosed.tripId
         )
+        val recoverySummary = TripSummaryBuilder.buildRecoverySummary(
+            orgId = unclosed.orgId,
+            busKey = unclosed.busKey,
+            tripId = unclosed.tripId,
+            driverUid = unclosed.driverUid,
+            shift = unclosed.shift,
+            startedAtMs = unclosed.startedAtMs,
+            endedAtMs = timeProvider.nowMs(),
+            pingsSent = unclosed.pingsSent
+        )
+
         return when (res) {
             is BusLiveWriteResult.Success -> {
                 budget.savePersistedActiveTrip(null)
                 budget.savePendingEndWrite(null)
+                _completedTripSummary.value = recoverySummary
                 _state.value = _state.value.copy(unclosedTripRecovery = null, pendingOfflineEnd = null)
                 Result.success(res)
             }
             is BusLiveWriteResult.QueuedOfflineEnd -> {
                 budget.savePendingEndWrite(res.pending)
                 budget.savePersistedActiveTrip(null)
+                _completedTripSummary.value = recoverySummary
                 _state.value = _state.value.copy(
                     unclosedTripRecovery = null,
                     pendingOfflineEnd = res.pending

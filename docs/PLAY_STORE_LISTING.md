@@ -23,9 +23,11 @@ Key features:
 • Sign in securely with your Google account and link your bus using the school-issued link code.
 • View today's morning and evening routes, ordered stops, planned timings, and student counts.
 • Search assigned students by name, class, section, or roll number at each stop or across the bus.
-• Check vehicle document status (Insurance, Fitness, PUC, Permit) in IST dates.
+• Check vehicle & driver document expiry dates (Insurance, Fitness, PUC, Permit, License, Medical, Police, Training) in IST dates.
 • Share live bus location strictly while a driver-started trip is running, with one-tap Stop from inside the app or the persistent notification.
-• Works cleanly offline for saved routes when mobile network is weak.
+• Mark student boarding, drop, or absence with one tap (including offline queuing, bulk stop/school actions, and 2-minute undo).
+• View an automatic End-of-Trip Summary and 7-day Trip History (duration, distance km, stop arrival times, and attendance totals).
+• Works cleanly offline for saved routes, boarding queues, and cached trip history when mobile network is weak.
 • Built with privacy first: no parent phone numbers, no home addresses, no ads, and no background tracking between trips.
 
 ### Full Description (Hindi)
@@ -35,9 +37,11 @@ School Transport अधिकृत स्कूल बस ड्राइवर
 • अपने Google खाते से सुरक्षित साइन इन करें और स्कूल द्वारा दिए गए लिंक कोड से अपनी बस जोड़ें।
 • आज के सुबह और शाम के रूट, क्रमबद्ध स्टॉप, तय समय और छात्रों की संख्या देखें।
 • प्रत्येक स्टॉप या पूरी बस के छात्रों को नाम, कक्षा या रोल नंबर से खोजें।
-• वाहन दस्तावेज़ (Insurance, Fitness, PUC, Permit) की वैधता जांचें।
+• वाहन और ड्राइवर दस्तावेज़ (Insurance, Fitness, PUC, Permit, License, Medical, Police, Training) की वैधता जांचें।
 • केवल सक्रिय ट्रिप के दौरान लाइव बस लोकेशन साझा करें, और ऐप या नोटिफिकेशन से एक टैप में ट्रिप बंद करें।
-• कमज़ोर नेटवर्क में भी पहले से सहेजे गए रूट ऑफ़लाइन देखें।
+• एक टैप में छात्रों की बोर्डिंग, ड्रॉप या अनुपस्थिति दर्ज करें (ऑफ़लाइन सेव और 2 मिनट अनडू सहित)।
+• ट्रिप खत्म होने पर सारांश और पिछले 7 दिनों का ट्रिप इतिहास देखें।
+• कमज़ोर नेटवर्क में भी पहले से सहेजे गए रूट और इतिहास ऑफ़लाइन देखें।
 • गोपनीयता सर्वोपरि: ऐप में अभिभावकों के फ़ोन नंबर, घर का पता, विज्ञापन या ट्रिप के बाहर बैकग्राउंड ट्रैकिंग नहीं हैं।
 
 ---
@@ -50,8 +54,10 @@ School Transport अधिकृत स्कूल बस ड्राइवर
 | Data Category | Collected? | Shared? | Purpose & Code Basis |
 |---|---|---|---|
 | **Personal Info — Name & Email** | Yes (via Google Sign-In) | No (only Firebase Auth) | Displayed on driver Profile screen and used for Firebase Authentication (`GoogleAuthHelper.kt`). |
-| **Personal Info — User ID (Firebase UID)** | Yes | No | Stored in `busSummaries/{busKey}.driverUids` when driver links a bus and in `busLive/{busKey}.driverUid` during an active trip (`DriverLinkRepository.kt`, `BusLiveRepository.kt`). |
-| **Student Roster Displayed (Read-only)** | Accessed (read-only) | No | Read from school-published `busSummaries` (child name, class, section, optional rollNo, optional https photoUrl). Never edited or uploaded by driver app. |
+| **Personal Info — User ID (Firebase UID)** | Yes | No | Stored in `busSummaries/{busKey}.driverUids` when driver links a bus and recorded as `driverUid` on `busLive`, `childBusStatus`, and `busTrips` (`DriverLinkRepository.kt`, `BusLiveRepository.kt`, `ChildBusStatusRepository.kt`, `BusTripRepository.kt`). |
+| **Student Roster & Driver Checks Displayed (Read-only)** | Accessed (read-only) | No | Read from school-published `busSummaries` (child name, class, section, optional rollNo, optional https photoUrl, driver document expiry dates). Never includes parent phones/addresses. |
+| **Student Boarding & Drop Status (`childBusStatus`)** | **Yes** | **Yes (shared with school & that child's authorized guardians via M12 rules)** | Driver-marked boarding/drop/absent/not-boarded status, timestamps, and stop order, queued locally offline until synced (`ChildBusStatusRepository.kt`, 8-day TTL `expireAtMs`). App functionality. |
+| **Trip Summary History (`busTrips`)** | **Yes** | **Yes (shared with school admins via M12 rules)** | One trip summary doc written per finished trip: start/end time, distance km, stop arrival timestamps, and aggregate attendance counts (`BusTripRepository.kt`, 8-day TTL `expireAtMs`). No raw GPS point trail stored. App functionality. |
 | **Location — Precise Location** | **Yes (only during user-started trip)** | **Yes (only while trip is running: shared via `busLive/{busKey}` with school admins & parents of students on that bus)** | User-initiated trip sharing via `BusTripForegroundService` (`foregroundServiceType="location"`) + `FusedLocationProviderClient`. Never collected when no trip is running; no `ACCESS_BACKGROUND_LOCATION`. |
 | **Contacts / Phone Numbers / SMS** | **No** | **No** | No phone numbers or addresses are stored or displayed anywhere in the app. |
 | **App Activity & Diagnostics — Crash Logs** | Yes (Release builds) | No | Firebase Crashlytics (`AppConfigManager.kt`) logs non-PII crash diagnostics and non-PII flags. |

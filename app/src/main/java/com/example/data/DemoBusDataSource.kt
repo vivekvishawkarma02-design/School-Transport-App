@@ -12,6 +12,7 @@ import com.example.model.BusStatus
 import com.example.model.BusStop
 import com.example.model.BusStudent
 import com.example.model.BusSummary
+import com.example.model.DriverChecks
 import com.example.model.RouteShift
 import com.example.model.VehicleChecks
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +34,16 @@ class DemoBusDataSource(
         val pucDate = IstDateClassifier.epochMsToIstDate(now - 4L * IstDateClassifier.MS_PER_DAY).toIsoString()
         val permitDate = IstDateClassifier.epochMsToIstDate(now + 95L * IstDateClassifier.MS_PER_DAY).toIsoString()
 
+        val licenseDate = IstDateClassifier.epochMsToIstDate(now + 240L * IstDateClassifier.MS_PER_DAY).toIsoString()
+        val medicalDate = IstDateClassifier.epochMsToIstDate(now + 12L * IstDateClassifier.MS_PER_DAY).toIsoString()
+        val policeDate = IstDateClassifier.epochMsToIstDate(now + 110L * IstDateClassifier.MS_PER_DAY).toIsoString()
+        val trainingDate = IstDateClassifier.epochMsToIstDate(now + 150L * IstDateClassifier.MS_PER_DAY).toIsoString()
+
+        val allChildKeys = listOf(
+            "st_01", "st_02", "st_03", "st_04", "st_05",
+            "st_06", "st_07", "st_08", "st_09", "st_10"
+        )
+
         return BusSummary(
             schemaVersion = 1,
             orgId = "demo_school_01",
@@ -42,6 +53,8 @@ class DemoBusDataSource(
             busName = "Bus 07 · Sunrise Express",
             busNumber = "UP16 AB 4092",
             driverUids = listOf(driverUid),
+            childKeys = allChildKeys,
+            hasExplicitChildKeys = true,
             status = BusStatus.ACTIVE,
             updatedAtMs = now - 25 * 60_000L,
             publishedAtMs = now - 30 * 60_000L,
@@ -53,6 +66,12 @@ class DemoBusDataSource(
                 fitnessExpiry = fitnessDate,
                 pucExpiry = pucDate,
                 permitExpiry = permitDate
+            ),
+            driverChecks = DriverChecks(
+                licenseExpiry = licenseDate,
+                medicalExpiry = medicalDate,
+                policeVerificationExpiry = policeDate,
+                trainingExpiry = trainingDate
             ),
             routes = listOf(
                 BusRoute(
@@ -185,6 +204,130 @@ class DemoBusDataSource(
                     current.remove(k)
                 }
             }
+        }
+    }
+
+    val demoChildBusStatusStore: ChildBusStatusStore = object : ChildBusStatusStore {
+        private val docs = LinkedHashMap<String, MutableMap<String, Any?>>()
+
+        override suspend fun fetchBusDateRecords(
+            orgId: String,
+            busKey: String,
+            dateIso: String
+        ): List<Pair<String, Map<String, Any?>>> {
+            val prefix = "$orgId/"
+            return docs.entries
+                .filter { (key, data) ->
+                    key.startsWith(prefix) &&
+                        data["busKey"] == busKey &&
+                        data["date"] == dateIso
+                }
+                .map { (key, data) -> key.removePrefix(prefix) to data.toMap() }
+        }
+
+        override suspend fun getSingleDoc(orgId: String, docId: String): Map<String, Any?>? =
+            docs["$orgId/$docId"]?.toMap()
+
+        override suspend fun createDoc(orgId: String, docId: String, fields: Map<String, Any>) {
+            docs["$orgId/$docId"] = LinkedHashMap<String, Any?>(fields)
+        }
+
+        override suspend fun updateDoc(orgId: String, docId: String, fields: Map<String, Any>) {
+            val current = docs.getOrPut("$orgId/$docId") { LinkedHashMap() }
+            for ((k, v) in fields) {
+                if (v is String || v is Number || v is Boolean) {
+                    current[k] = v
+                } else {
+                    current.remove(k)
+                }
+            }
+        }
+    }
+
+    val demoBusTripStore: BusTripStore = object : BusTripStore {
+        private val docs = LinkedHashMap<String, MutableMap<String, Any?>>()
+        private var seeded = false
+
+        private fun ensureSeeded(orgId: String, busKey: String) {
+            if (seeded) return
+            seeded = true
+            val now = timeProvider.nowMs()
+            val yesterdayMs = now - IstDateClassifier.MS_PER_DAY
+            val twoDaysAgoMs = now - 2L * IstDateClassifier.MS_PER_DAY
+            val yesterdayIso = IstDateClassifier.epochMsToIstDate(yesterdayMs).toIsoString()
+            val twoDaysAgoIso = IstDateClassifier.epochMsToIstDate(twoDaysAgoMs).toIsoString()
+
+            val trip1Id = "DEMO9012ABCD"
+            docs["$orgId/${busKey}_$trip1Id"] = linkedMapOf(
+                "schemaVersion" to 1,
+                "orgId" to orgId,
+                "busKey" to busKey,
+                "tripId" to trip1Id,
+                "driverUid" to "demo_driver_01",
+                "shift" to "MORNING",
+                "date" to yesterdayIso,
+                "startedAtMs" to (yesterdayMs - 52 * 60_000L),
+                "endedAtMs" to (yesterdayMs - 4 * 60_000L),
+                "endedBy" to "DRIVER",
+                "distanceKm" to 14.2,
+                "pingsSent" to 38,
+                "stopsReached" to listOf(
+                    mapOf("order" to 1, "arrivedAtMs" to (yesterdayMs - 50 * 60_000L), "departedAtMs" to (yesterdayMs - 48 * 60_000L)),
+                    mapOf("order" to 2, "arrivedAtMs" to (yesterdayMs - 39 * 60_000L), "departedAtMs" to (yesterdayMs - 37 * 60_000L)),
+                    mapOf("order" to 3, "arrivedAtMs" to (yesterdayMs - 28 * 60_000L), "departedAtMs" to (yesterdayMs - 26 * 60_000L)),
+                    mapOf("order" to 5, "arrivedAtMs" to (yesterdayMs - 6 * 60_000L))
+                ),
+                "boardedCount" to 9,
+                "droppedCount" to 9,
+                "absentCount" to 1,
+                "expireAtMs" to IstDateClassifier.expireAtMsFromEpochPlusDays(yesterdayMs, 8)
+            )
+
+            val trip2Id = "DEMO7788EFGH"
+            docs["$orgId/${busKey}_$trip2Id"] = linkedMapOf(
+                "schemaVersion" to 1,
+                "orgId" to orgId,
+                "busKey" to busKey,
+                "tripId" to trip2Id,
+                "driverUid" to "demo_driver_01",
+                "shift" to "EVENING",
+                "date" to twoDaysAgoIso,
+                "startedAtMs" to (twoDaysAgoMs - 44 * 60_000L),
+                "endedAtMs" to (twoDaysAgoMs - 3 * 60_000L),
+                "endedBy" to "DRIVER",
+                "distanceKm" to 12.8,
+                "pingsSent" to 31,
+                "stopsReached" to listOf(
+                    mapOf("order" to 1, "arrivedAtMs" to (twoDaysAgoMs - 42 * 60_000L), "departedAtMs" to (twoDaysAgoMs - 39 * 60_000L)),
+                    mapOf("order" to 2, "arrivedAtMs" to (twoDaysAgoMs - 24 * 60_000L), "departedAtMs" to (twoDaysAgoMs - 21 * 60_000L)),
+                    mapOf("order" to 3, "arrivedAtMs" to (twoDaysAgoMs - 5 * 60_000L))
+                ),
+                "boardedCount" to 6,
+                "droppedCount" to 6,
+                "absentCount" to 0,
+                "expireAtMs" to IstDateClassifier.expireAtMsFromEpochPlusDays(twoDaysAgoMs, 8)
+            )
+        }
+
+        override suspend fun createTripSummary(orgId: String, docId: String, fields: Map<String, Any>) {
+            ensureSeeded(orgId, (fields["busKey"] as? String) ?: DEMO_BUS_KEY)
+            docs["$orgId/$docId"] = LinkedHashMap<String, Any?>(fields)
+        }
+
+        override suspend fun fetchRecentTrips(
+            orgId: String,
+            busKey: String,
+            cutoffDateIso: String
+        ): List<Pair<String, Map<String, Any?>>> {
+            ensureSeeded(orgId, busKey)
+            val prefix = "$orgId/"
+            return docs.entries
+                .filter { (key, data) ->
+                    key.startsWith(prefix) &&
+                        data["busKey"] == busKey &&
+                        ((data["date"] as? String) ?: "") >= cutoffDateIso
+                }
+                .map { (key, data) -> key.removePrefix(prefix) to data.toMap() }
         }
     }
 

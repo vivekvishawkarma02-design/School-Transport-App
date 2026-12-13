@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DirectionsBus
+import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.GpsNotFixed
 import androidx.compose.material.icons.rounded.Info
@@ -35,16 +36,19 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -86,6 +90,8 @@ fun RunningTripScreen(
     tripState: TripSessionState,
     onEndTripConfirmed: () -> Unit,
     onBack: () -> Unit,
+    unmarkedOrNotDroppedCount: Int = 0,
+    onOpenBoarding: () -> Unit = {},
     timeProvider: TimeProvider = SystemTimeProvider,
     keepScreenOnEnabled: Boolean = true,
     modifier: Modifier = Modifier
@@ -348,6 +354,25 @@ fun RunningTripScreen(
                     }
                 }
 
+                // Quick one-tap shortcut to Boarding & Drop
+                item {
+                    FilledTonalButton(
+                        onClick = onOpenBoarding,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 600.dp)
+                            .heightIn(min = 52.dp)
+                            .appTestTag("running_open_boarding_button")
+                    ) {
+                        Icon(Icons.Rounded.FactCheck, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = strings.str(R.string.running_trip_boarding_button),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
+
                 // Next Stop Card
                 if (nextStop != null) {
                     item {
@@ -419,18 +444,92 @@ fun RunningTripScreen(
     }
 
     if (showEndConfirmDialog) {
-        CenterConfirmDialog(
-            title = strings.str(R.string.end_trip_confirm_title),
-            message = strings.str(R.string.end_trip_confirm_message),
-            confirmText = strings.str(R.string.end_trip_button),
-            cancelText = strings.str(R.string.action_cancel),
-            isDestructive = true,
-            onConfirm = {
-                showEndConfirmDialog = false
-                onEndTripConfirmed()
-            },
-            onDismiss = { showEndConfirmDialog = false }
-        )
+        if (unmarkedOrNotDroppedCount > 0) {
+            Dialog(onDismissRequest = { showEndConfirmDialog = false }) {
+                TransportCard(modifier = Modifier.appTestTag("end_trip_unmarked_dialog")) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WarningAmber,
+                            contentDescription = null,
+                            tint = transportColors.warningContainer
+                        )
+                        Text(
+                            text = strings.str(R.string.end_trip_confirm_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Text(
+                        text = strings.str(R.string.end_trip_confirm_message),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = strings.str(R.string.end_trip_unmarked_warning, unmarkedOrNotDroppedCount),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                showEndConfirmDialog = false
+                                onOpenBoarding()
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .appTestTag("end_trip_go_mark_button")
+                        ) {
+                            Icon(Icons.Rounded.FactCheck, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(strings.str(R.string.end_trip_go_mark_button))
+                        }
+                        Button(
+                            onClick = {
+                                showEndConfirmDialog = false
+                                onEndTripConfirmed()
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .appTestTag("dialog_confirm_button")
+                        ) {
+                            Text(strings.str(R.string.end_trip_confirm_anyway))
+                        }
+                        OutlinedButton(
+                            onClick = { showEndConfirmDialog = false },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .appTestTag("dialog_cancel_button")
+                        ) {
+                            Text(strings.str(R.string.action_cancel))
+                        }
+                    }
+                }
+            }
+        } else {
+            CenterConfirmDialog(
+                title = strings.str(R.string.end_trip_confirm_title),
+                message = strings.str(R.string.end_trip_confirm_message),
+                confirmText = strings.str(R.string.end_trip_button),
+                cancelText = strings.str(R.string.action_cancel),
+                isDestructive = true,
+                onConfirm = {
+                    showEndConfirmDialog = false
+                    onEndTripConfirmed()
+                },
+                onDismiss = { showEndConfirmDialog = false }
+            )
+        }
     }
 }
 

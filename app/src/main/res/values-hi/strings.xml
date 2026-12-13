@@ -186,4 +186,78 @@
     <string name="end_trip_button">ट्रिप ख़त्म करें</string>
     <string name="end_trip_confirm_title">ट्रिप ख़त्म करें?</string>
     <string name="end_trip_confirm_message">लाइव बस लोकेशन साझा करना तुरंत बंद हो जाएगा और अभिभावकों को ट्रिप समाप्त दिखेगी।</string>
+
+    <!-- T3: ड्राइवर दस्तावेज़ -->
+    <string name="driver_checks_title">ड्राइवर दस्तावेज़</string>
+    <string name="doc_driver_license">ड्राइविंग लाइसेंस</string>
+    <string name="doc_driver_medical">मेडिकल प्रमाणपत्र</string>
+    <string name="doc_driver_police">पुलिस सत्यापन</string>
+    <string name="doc_driver_training">सुरक्षा प्रशिक्षण</string>
+
+    <!-- T3: होम शॉर्टकट और सिंक स्थिति -->
+    <string name="boarding_action_button">बोर्डिंग / ड्रॉप</string>
+    <string name="trip_history_button">ट्रिप इतिहास (7 दिन)</string>
+    <string name="sync_all_synced">सभी सिंक हैं ✓</string>
+    <string name="sync_syncing_count">%1$d सिंक हो रहा है…</string>
+    <string name="sync_offline_pending">ऑफ़लाइन · %1$d फ़ोन में सुरक्षित</string>
+    <string name="sync_failed_retry">%1$d बाकी · पुनः प्रयास करें</string>
+
+    <!-- T3: बोर्डिंग और ड्रॉप -->
+    <string name="boarding_screen_title">बोर्डिंग और ड्रॉप</string>
+    <string name="boarding_counters_line">चढ़े %1$d · उतारे %2$d · प्रतीक्षा %3$d · अनुपस्थित %4$d</string>
+    <string name="boarding_status_waiting">प्रतीक्षा में</string>
+    <string name="boarding_status_boarded">बस में चढ़े</string>
+    <string name="boarding_status_dropped">उतारा गया</string>
+    <string name="boarding_status_absent">अनुपस्थित</string>
+    <string name="boarding_status_not_boarded">नहीं चढ़ा</string>
+    <string name="boarding_action_board">चढ़ाएं</string>
+    <string name="boarding_action_drop">उतारें</string>
+    <string name="boarding_action_edit">बदलें</string>
+    <string name="boarding_bulk_stop_button">स्टॉप के सभी प्रतीक्षारत चढ़ाएं (%1$d)</string>
+    <string name="boarding_bulk_stop_confirm_title">पूरा स्टॉप चढ़ा मार्क करें?</string>
+    <string name="boarding_bulk_stop_confirm_msg">%2$s पर प्रतीक्षारत %1$d छात्रों को बस में चढ़ा चिह्नित करें।</string>
+    <string name="boarding_bulk_school_drop_button">स्कूल पहुँचे: सभी चढ़े उतारें (%1$d)</string>
+    <string name="boarding_bulk_school_drop_confirm_title">स्कूल पहुँच गए — सभी को उतारें?</string>
+    <string name="boarding_bulk_school_drop_confirm_msg">बस में चढ़े सभी %1$d छात्रों को स्कूल में उतारा गया चिह्नित करें।</string>
+    <string name="boarding_undo_button">वापस लें</string>
+    <string name="boarding_conflict_notice">%1$s की स्थिति सह-ड्राइवर (…%2$s) ने %3$s की।</string>
+    <string name="boarding_blocked_other_driver">मार्किंग रुकी है — अभी दूसरे ड्राइवर की ट्रिप चल रही है।</string>
+    <string name="boarding_no_students">इस बस शिफ्ट के लिए कोई छात्र नहीं मिला।</string>
+    <string name="boarding_sheet_title">छात्र की स्थिति बदलें</string>
+    <string name="boarding_mark_boarded">बस में चढ़ा चिह्नित करें</string>
+    <string name="boarding_mark_dropped">उतारा गया चिह्नित करें</string>
+    <string name="boarding_mark_absent">आज अनुपस्थित चिह्नित करें</string>
+    <string name="boarding_mark_not_boarded">नहीं चढ़ा चिह्नित करें</string>
+    <string name="boarding_retry_sync">सिंक पुनः प्रयास करें</string>
+
+    <!-- T3: ट्रिप सारांश -->
+    <string name="trip_summary_title">ट्रिप सारांश</string>
+    <string name="trip_summary_duration">अवधि</string>
+    <string name="trip_summary_distance">दूरी</string>
+    <string name="trip_summary_stops_reached">तय स्टॉप (%1$d)</string>
+    <string name="trip_summary_no_stop_coords">स्कूल द्वारा स्टॉप निर्देशांक सेट नहीं हैं — समय-आधारित अपडेट सुरक्षित दर्ज हुए।</string>
+    <string name="trip_summary_no_stops_detected">इस ट्रिप में 100 मीटर के अंदर कोई स्टॉप आगमन दर्ज नहीं हुआ।</string>
+    <string name="trip_summary_attendance_heading">छात्र उपस्थिति</string>
+    <string name="trip_summary_ended_by_driver">ड्राइवर द्वारा समाप्त</string>
+    <string name="trip_summary_ended_by_auto">अधिकतम समय पर स्वतः समाप्त</string>
+    <string name="trip_summary_ended_by_recovery">अधूरी ट्रिप रिकवर की गई</string>
+    <string name="trip_summary_pending_upload">फ़ोन में सहेजा गया — ऑनलाइन आने पर अपलोड होगा</string>
+    <string name="trip_summary_done_button">हो गया</string>
+    <string name="end_trip_unmarked_warning">%1$d छात्र अभी भी प्रतीक्षा में हैं या उतारे नहीं गए हैं।</string>
+    <string name="end_trip_go_mark_button">छात्र चिह्नित करें</string>
+    <string name="end_trip_confirm_anyway">फिर भी ट्रिप ख़त्म करें</string>
+    <string name="running_trip_boarding_button">बोर्डिंग / ड्रॉप चिह्नित करें</string>
+    <string name="stop_detail_open_boarding">इस स्टॉप पर बोर्डिंग चिह्नित करें</string>
+
+    <!-- T3: 7-दिन का ट्रिप इतिहास -->
+    <string name="trip_history_title">ट्रिप इतिहास (7 दिन)</string>
+    <string name="trip_history_empty_title">पिछले 7 दिनों में कोई ट्रिप नहीं</string>
+    <string name="trip_history_empty_subtitle">पूरी हुई ट्रिप यहाँ दूरी, स्टॉप और छात्रों की संख्या के साथ दिखेंगी।</string>
+    <string name="trip_history_offline_note">ऑफ़लाइन — इस फ़ोन में सहेजा गया ट्रिप इतिहास दिख रहा है।</string>
+    <string name="trip_history_detail_title">ट्रिप विवरण</string>
+    <string name="trip_history_duration_mins">%1$d मि</string>
+    <string name="trip_history_distance_km">%1$.1f किमी</string>
+    <string name="trip_history_stops_count">%1$d स्टॉप</string>
+    <string name="trip_history_arrived_departed">आगमन %1$s · प्रस्थान %2$s</string>
+    <string name="trip_history_arrived_only">आगमन %1$s</string>
 </resources>

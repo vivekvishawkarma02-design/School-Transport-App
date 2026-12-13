@@ -25,6 +25,13 @@ data class IstDate(
         val d = day.toString().padStart(2, '0')
         return "$y-$m-$d"
     }
+
+    fun toCompactString(): String {
+        val y = year.toString().padStart(4, '0')
+        val m = month.toString().padStart(2, '0')
+        val d = day.toString().padStart(2, '0')
+        return "$y$m$d"
+    }
 }
 
 data class LastUpdatedDisplay(
@@ -75,6 +82,31 @@ object IstDateClassifier {
         val monthLabel = MONTH_NAMES_EN[date.month - 1]
         val dayLabel = date.day.toString().padStart(2, '0')
         return "$dayLabel $monthLabel ${date.year}"
+    }
+
+    fun addDays(date: IstDate, days: Int): IstDate {
+        val epochDays = daysFromCivil(date.year, date.month, date.day) + days.toLong()
+        return civilFromDays(epochDays)
+    }
+
+    fun istEndOfDayEpochMs(date: IstDate): Long {
+        val nextDayEpochDays = daysFromCivil(date.year, date.month, date.day) + 1L
+        return nextDayEpochDays * MS_PER_DAY - IST_OFFSET_MS - 1L
+    }
+
+    fun expireAtMsForDatePlusDays(date: IstDate, days: Int = 8): Long =
+        istEndOfDayEpochMs(addDays(date, days))
+
+    fun expireAtMsFromEpochPlusDays(epochMs: Long, days: Int = 8): Long =
+        epochMs + days.toLong() * MS_PER_DAY
+
+    fun formatIstTime(epochMs: Long?): String {
+        if (epochMs == null || epochMs <= 0L) return "—"
+        val istMs = epochMs + IST_OFFSET_MS
+        val dayMs = Math.floorMod(istMs, MS_PER_DAY)
+        val hour = (dayMs / 3_600_000L).toInt()
+        val minute = ((dayMs % 3_600_000L) / 60_000L).toInt()
+        return "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} IST"
     }
 
     fun isStale48h(updatedAtMs: Long?, nowMs: Long): Boolean {

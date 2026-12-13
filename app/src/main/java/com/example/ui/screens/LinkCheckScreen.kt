@@ -36,8 +36,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.AppConfigState
+import com.example.data.BoardingSyncDiagnostics
 import com.example.data.DriverUiDataState
 import com.example.data.SharedWriteBudget
+import com.example.data.TripHistoryDiagnostics
 import com.example.data.TripSessionState
 import com.example.domain.IstDateClassifier
 import com.example.domain.SystemTimeProvider
@@ -58,6 +60,8 @@ fun LinkCheckScreen(
     config: AppConfigState,
     onBack: () -> Unit,
     tripState: TripSessionState = TripSessionState(),
+    boardingDiagnostics: BoardingSyncDiagnostics = BoardingSyncDiagnostics(),
+    tripHistoryDiagnostics: TripHistoryDiagnostics = TripHistoryDiagnostics(),
     isIgnoringBatteryOptimizations: Boolean = false,
     timeProvider: TimeProvider = SystemTimeProvider,
     modifier: Modifier = Modifier
@@ -217,6 +221,34 @@ fun LinkCheckScreen(
                                 color = MaterialTheme.colorScheme.error
                             )
                         }
+                    }
+                }
+
+                item {
+                    TransportCard(modifier = Modifier.appTestTag("link_check_boarding_history_card")) {
+                        Text(
+                            text = "Boarding & History",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        val lastBoardingSyncText = boardingDiagnostics.lastSyncTimeMs?.let {
+                            IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn
+                        } ?: "—"
+                        val lastHistorySyncText = tripHistoryDiagnostics.lastSyncTimeMs?.let {
+                            IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn
+                        } ?: "—"
+                        DiagRow("Pending boarding marks", boardingDiagnostics.pendingCount.toString())
+                        DiagRow("Failed boarding marks", boardingDiagnostics.failedCount.toString())
+                        DiagRow("Boarding marks written today", boardingDiagnostics.marksWrittenToday.toString())
+                        DiagRow("Last boarding sync (IST)", lastBoardingSyncText)
+                        DiagRow("Last boarding error", boardingDiagnostics.lastErrorCode ?: "None")
+                        DiagRow("Trip summaries written", tripHistoryDiagnostics.totalTripsWritten.toString())
+                        DiagRow("Pending trip summaries", tripHistoryDiagnostics.pendingTripsCount.toString())
+                        DiagRow("Last trip history sync (IST)", lastHistorySyncText)
+                        DiagRow("Last trip history error", tripHistoryDiagnostics.lastErrorCode ?: "None")
+                        DiagRow(
+                            "TTL expireAtMs field",
+                            if (boardingDiagnostics.hasExpireAtMsField) "Yes (8-day TTL)" else "No"
+                        )
                     }
                 }
 

@@ -52,6 +52,7 @@ import com.example.data.DataSourceKind
 import com.example.data.FirebaseRuntime
 import com.example.data.GoogleAuthHelper
 import com.example.data.TripLifecyclePhase
+import com.example.domain.BoardingStateMachine
 import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
 import com.example.ui.ProvideAppLanguage
@@ -64,12 +65,16 @@ import com.example.ui.components.TransportCard
 import com.example.ui.screens.AddBusScreen
 import com.example.ui.screens.AllStudentsScreen
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.BoardingScreen
+import com.example.ui.screens.EndOfTripSummaryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LinkCheckScreen
 import com.example.ui.screens.RunningTripScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StopDetailScreen
 import com.example.ui.screens.TripConsentFlowScreen
+import com.example.ui.screens.TripHistoryDetailScreen
+import com.example.ui.screens.TripHistoryScreen
 import com.example.ui.theme.SchoolTransportTheme
 
 object AppRoutes {
@@ -81,12 +86,20 @@ object AppRoutes {
     const val STOP_DETAIL = "stop_detail/{routeIndex}/{stopOrder}"
     const val TRIP_CONSENT = "trip_consent/{busKey}/{shift}"
     const val TRIP_RUNNING = "trip_running"
+    const val BOARDING_BASE = "boarding"
+    const val BOARDING = "boarding?stopOrder={stopOrder}"
+    const val TRIP_SUMMARY = "trip_summary"
+    const val TRIP_HISTORY = "trip_history"
+    const val TRIP_HISTORY_DETAIL = "trip_history_detail"
 
     fun stopDetail(routeIndex: Int, stopOrder: Int): String =
         "stop_detail/$routeIndex/$stopOrder"
 
     fun tripConsent(busKey: String, shift: RouteShift): String =
         "trip_consent/${Uri.encode(busKey)}/${shift.name}"
+
+    fun boarding(stopOrder: Int? = null): String =
+        if (stopOrder != null) "$BOARDING_BASE?stopOrder=$stopOrder" else BOARDING_BASE
 }
 
 class MainActivity : FragmentActivity() {
@@ -125,6 +138,13 @@ private fun SchoolTransportRoot(
     val otherDriverRunningTrip by viewModel.otherDriverRunningTrip.collectAsStateWithLifecycle()
     val isCheckingLiveConflict by viewModel.isCheckingLiveConflict.collectAsStateWithLifecycle()
     val isNetworkOnline by viewModel.isNetworkOnline.collectAsStateWithLifecycle()
+    val boardingScreenState by viewModel.boardingScreenState.collectAsStateWithLifecycle()
+    val boardingDiagnostics by viewModel.boardingDiagnostics.collectAsStateWithLifecycle()
+    val tripHistoryDiagnostics by viewModel.tripHistoryDiagnostics.collectAsStateWithLifecycle()
+    val historyState by viewModel.historyState.collectAsStateWithLifecycle()
+    val selectedHistoryTrip by viewModel.selectedHistoryTrip.collectAsStateWithLifecycle()
+    val endSummaryToDisplay by viewModel.endSummaryToDisplay.collectAsStateWithLifecycle()
+    val isFinishingTripFromScreen by viewModel.isFinishingTripFromScreen.collectAsStateWithLifecycle()
 
     // Foreground-only listener lifecycle
     DisposableEffect(lifecycleOwner) {
@@ -262,6 +282,16 @@ private fun SchoolTransportRoot(
                                                 onlineMessage = strings.str(R.string.trip_ended_banner),
                                                 offlineQueuedMessage = strings.str(R.string.trip_ended_offline_banner)
                                             )
+                                        },
+                                        boardingDiagnostics = boardingDiagnostics,
+                                        tripHistoryDiagnostics = tripHistoryDiagnostics,
+                                        onOpenBoarding = {
+                                            viewModel.openBoardingForSelectedBus()
+                                            navController.navigate(AppRoutes.boarding())
+                                        },
+                                        onOpenTripHistory = {
+                                            viewModel.openTripHistory()
+                                            navController.navigate(AppRoutes.TRIP_HISTORY)
                                         }
                                     )
                                 }
@@ -333,10 +363,19 @@ private fun SchoolTransportRoot(
                                     val stopOrder = entry.arguments?.getInt("stopOrder") ?: 0
                                     val route = selectedBus?.routes?.getOrNull(routeIndex)
                                     val stop = route?.stops?.firstOrNull { it.order == stopOrder }
+                                    val isLinkedDriver = selectedBus != null && session.uid in selectedBus!!.driverUids
                                     StopDetailScreen(
                                         stop = stop,
                                         routeName = route?.routeName.orEmpty(),
-                                        onBack = { navController.popBackStack() }
+                                        onBack = { navController.popBackStack() },
+                                        onOpenBoardingAtStop = if (isLinkedDriver && stop != null) {
+                                            {
+                                                viewModel.openBoardingForSelectedBus(shiftOverride = route?.shift)
+                                                navController.navigate(AppRoutes.boarding(stopOrder))
+                                            }
+                                        } else {
+                                            null
+                                        }
                                     )
                                 }
 
@@ -348,6 +387,8 @@ private fun SchoolTransportRoot(
                                         config = config,
                                         onBack = { navController.popBackStack() },
                                         tripState = tripState,
+                                        boardingDiagnostics = boardingDiagnostics,
+                                        tripHistoryDiagnostics = tripHistoryDiagnostics,
                                         isIgnoringBatteryOptimizations = viewModel.isIgnoringBatteryOptimizations()
                                     )
                                 }
@@ -386,22 +427,126 @@ private fun SchoolTransportRoot(
                                 }
 
                                 composable(AppRoutes.TRIP_RUNNING) {
-                                    LaunchedEffect(tripState.phase) {
-                                        if (tripState.phase == TripLifecyclePhase.IDLE) {
+                                    LaunchedEffect(tripState.phase, isFinishingTripFromScreen, endSummaryToDisplay) {
+                                        if (tripState.phase == TripLifecyclePhase.IDLE &&
+                                            !isFinishingTripFromScreen &&
+                                            endSummaryToDisplay == null
+                                        ) {
                                             navController.popBackStack()
                                         }
                                     }
                                     RunningTripScreen(
                                         tripState = tripState,
+                                        unmarkedOrNotDroppedCount = viewModel.unmarkedOrNotDroppedCountForActiveTrip(),
+                                        onOpenBoarding = {
+                                            viewModel.openBoardingForSelectedBus(shiftOverride = tripState.shift)
+                                            navController.navigate(AppRoutes.boarding())
+                                        },
                                         onEndTripConfirmed = {
                                             viewModel.endRunningTrip(
                                                 onlineMessage = strings.str(R.string.trip_ended_banner),
                                                 offlineQueuedMessage = strings.str(R.string.trip_ended_offline_banner),
-                                                onFinished = { navController.popBackStack() }
+                                                onFinished = { producedSummary ->
+                                                    if (producedSummary) {
+                                                        navController.navigate(AppRoutes.TRIP_SUMMARY) {
+                                                            popUpTo(AppRoutes.TRIP_RUNNING) { inclusive = true }
+                                                        }
+                                                    } else {
+                                                        navController.popBackStack()
+                                                    }
+                                                }
                                             )
                                         },
                                         onBack = { navController.popBackStack() }
                                     )
+                                }
+
+                                composable(
+                                    route = AppRoutes.BOARDING,
+                                    arguments = listOf(
+                                        navArgument("stopOrder") {
+                                            type = NavType.IntType
+                                            defaultValue = -1
+                                        }
+                                    )
+                                ) { entry ->
+                                    val stopOrderArg = entry.arguments?.getInt("stopOrder") ?: -1
+                                    BoardingScreen(
+                                        state = boardingScreenState,
+                                        initialFocusStopOrder = stopOrderArg.takeIf { it >= 0 },
+                                        onSelectShift = { viewModel.selectBoardingShift(it) },
+                                        onRefresh = { viewModel.refreshBoardingData() },
+                                        onRetrySync = { viewModel.retryBoardingSync() },
+                                        onMarkStudent = { student, stopOrder, targetStatus ->
+                                            viewModel.markStudentStatus(student, stopOrder, targetStatus)
+                                        },
+                                        onMarkStopAllBoarded = { stop ->
+                                            viewModel.markStopAllBoarded(stop)
+                                        },
+                                        onMarkSchoolDropAll = { schoolStopOrder ->
+                                            viewModel.markSchoolDropAll(schoolStopOrder)
+                                        },
+                                        onUndoLast = { viewModel.undoLastBoardingMark() },
+                                        onDismissConflict = { viewModel.dismissConflictNotice() },
+                                        onBack = { navController.popBackStack() }
+                                    )
+                                }
+
+                                composable(AppRoutes.TRIP_SUMMARY) {
+                                    val summary = endSummaryToDisplay
+                                    if (summary == null) {
+                                        LaunchedEffect(Unit) { navController.popBackStack() }
+                                    } else {
+                                        val matchingBus = dataState.buses.firstOrNull { it.busKey == summary.busKey } ?: selectedBus
+                                        val routeStops = matchingBus?.let { bus ->
+                                            BoardingStateMachine.resolveStopsForShift(bus, summary.shift).map { it.stop }
+                                        }.orEmpty()
+                                        EndOfTripSummaryScreen(
+                                            summary = summary,
+                                            busName = matchingBus?.busName?.ifBlank { summary.busKey } ?: summary.busKey,
+                                            routeStops = routeStops,
+                                            onDone = {
+                                                viewModel.dismissEndSummary()
+                                                navController.popBackStack()
+                                            }
+                                        )
+                                    }
+                                }
+
+                                composable(AppRoutes.TRIP_HISTORY) {
+                                    TripHistoryScreen(
+                                        historyState = historyState,
+                                        busName = selectedBus?.busName?.ifBlank { selectedBus?.busKey.orEmpty() }.orEmpty(),
+                                        isDemoMode = !config.useFirestoreDataSource ||
+                                            dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO,
+                                        onRefresh = { viewModel.refreshTripHistory() },
+                                        onSelectTrip = { trip ->
+                                            viewModel.selectHistoryTrip(trip)
+                                            navController.navigate(AppRoutes.TRIP_HISTORY_DETAIL)
+                                        },
+                                        onBack = { navController.popBackStack() }
+                                    )
+                                }
+
+                                composable(AppRoutes.TRIP_HISTORY_DETAIL) {
+                                    val trip = selectedHistoryTrip
+                                    if (trip == null) {
+                                        LaunchedEffect(Unit) { navController.popBackStack() }
+                                    } else {
+                                        val matchingBus = dataState.buses.firstOrNull { it.busKey == trip.busKey } ?: selectedBus
+                                        val routeStops = matchingBus?.let { bus ->
+                                            BoardingStateMachine.resolveStopsForShift(bus, trip.shift).map { it.stop }
+                                        }.orEmpty()
+                                        TripHistoryDetailScreen(
+                                            trip = trip,
+                                            busName = matchingBus?.busName?.ifBlank { trip.busKey } ?: trip.busKey,
+                                            routeStops = routeStops,
+                                            onBack = {
+                                                viewModel.selectHistoryTrip(null)
+                                                navController.popBackStack()
+                                            }
+                                        )
+                                    }
                                 }
                             }
 

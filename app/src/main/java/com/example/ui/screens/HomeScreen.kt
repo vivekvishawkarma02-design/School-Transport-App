@@ -61,9 +61,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.BoardingSyncDiagnostics
 import com.example.data.DataSourceKind
 import com.example.data.DriverUiDataState
+import com.example.data.TripHistoryDiagnostics
 import com.example.data.TripSessionState
+import com.example.domain.DriverChecksClassifier
 import com.example.domain.ExpirySeverity
 import com.example.domain.IstDateClassifier
 import com.example.domain.SystemTimeProvider
@@ -79,6 +82,8 @@ import com.example.model.BusSummary
 import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
 import com.example.ui.components.DemoDataChip
+import com.example.ui.components.DriverChecksCard
+import com.example.ui.components.HomeBoardingAndHistoryCard
 import com.example.ui.components.LogoLoadingCard
 import com.example.ui.components.PillGroup
 import com.example.ui.components.StatusPill
@@ -106,6 +111,10 @@ fun HomeScreen(
     onStartTripClick: (BusSummary, RouteShift) -> Unit = { _, _ -> },
     onViewRunningTrip: () -> Unit = {},
     onRecoverInterruptedTrip: () -> Unit = {},
+    boardingDiagnostics: BoardingSyncDiagnostics = BoardingSyncDiagnostics(),
+    tripHistoryDiagnostics: TripHistoryDiagnostics = TripHistoryDiagnostics(),
+    onOpenBoarding: () -> Unit = {},
+    onOpenTripHistory: () -> Unit = {},
     timeProvider: TimeProvider = SystemTimeProvider,
     modifier: Modifier = Modifier
 ) {
@@ -362,10 +371,31 @@ fun HomeScreen(
                 )
             }
 
+            val isLinkedDriver = currentUid.isNotBlank() && currentUid in selectedBus.driverUids
+            if (isLinkedDriver) {
+                item {
+                    HomeBoardingAndHistoryCard(
+                        diagnostics = boardingDiagnostics,
+                        pendingTripsCount = tripHistoryDiagnostics.pendingTripsCount,
+                        isNetworkOnline = isNetworkOnline || isDemoSource,
+                        isLinkedDriver = true,
+                        onOpenBoarding = onOpenBoarding,
+                        onOpenHistory = onOpenTripHistory
+                    )
+                }
+            }
+
             val checks = VehicleExpiryClassifier.classifyAll(selectedBus.vehicleChecks, nowMs)
             if (checks.isNotEmpty()) {
                 item {
                     VehicleChecksCard(checks = checks)
+                }
+            }
+
+            val driverChecks = DriverChecksClassifier.classifyAll(selectedBus.driverChecks, nowMs)
+            if (driverChecks.isNotEmpty()) {
+                item {
+                    DriverChecksCard(checks = driverChecks)
                 }
             }
 

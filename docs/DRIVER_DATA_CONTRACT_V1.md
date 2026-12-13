@@ -38,11 +38,17 @@ This document specifies the exact Firestore data contract consumed by **School T
       - `rollNo`: `String?`
       - `photoUrl`: `String?` (`https://` only; non-HTTPS rejected to initials avatar)
       - `guardianCount`: `Int?`
+- `childKeys`: `List<String>?` (flat allow-list of `childKey`s on this bus, cap `<= 60`, written by M12; client filters boarding & status reads to this list, falling back to route student keys on legacy M10 summaries without `childKeys`)
 - `vehicleChecks`: `Object?` (ISO `YYYY-MM-DD` dates in IST; missing/invalid dates hidden in UI)
   - `insuranceExpiry`: `String?`
   - `fitnessExpiry`: `String?`
   - `pucExpiry`: `String?`
   - `permitExpiry`: `String?`
+- `driverChecks`: `Object?` (ISO `YYYY-MM-DD` dates in IST; missing/invalid dates hidden in UI)
+  - `licenseExpiry`: `String?`
+  - `medicalExpiry`: `String?`
+  - `policeVerificationExpiry`: `String?`
+  - `trainingExpiry`: `String?`
 
 ### Privacy Exclusions
 - No phone numbers, home addresses, document numbers, fee records, or exam marks exist in the summary.
@@ -68,7 +74,7 @@ This document specifies the exact Firestore data contract consumed by **School T
 ---
 
 ## 3. Allowed Client Firestore Writes (Exhaustive)
-Only two repository files in `app/src/main` perform Firestore writes:
+Exactly four repository files in `app/src/main/java` perform Firestore writes (verified by `NoExtraFirestoreWritesTest`):
 1. **`data/DriverLinkRepository.kt`:**
    - **Redeem Link Code:** Single `get()` of `organisations/{orgId}/driverLinkCodes/{CODE}`, followed by **one atomic `WriteBatch`** of two updates:
      - `driverLinkCodes/{CODE}`: `usesLeft` decremented by `FieldValue.increment(-1)`
@@ -77,11 +83,15 @@ Only two repository files in `app/src/main` perform Firestore writes:
      - `driverUids` updated with `FieldValue.arrayRemove(uid)` and `updatedAtMs`
 2. **`data/BusLiveRepository.kt`:**
    - Writes ONLY to `organisations/{orgId}/busLive/{busKey}` (see Section 4).
+3. **`data/ChildBusStatusRepository.kt`:**
+   - Writes ONLY to `organisations/{orgId}/childBusStatus/{childKey}_{yyyyMMdd}` (see Section 5).
+4. **`data/BusTripRepository.kt`:**
+   - Writes ONLY to `organisations/{orgId}/busTrips/{busKey}_{tripId}` (see Section 6).
 
 ---
 
 ## 4. Live Bus Location Document (`T2` — `busLive`)
-**Path:** `organisations/{orgId}/busLive/{busKey}` — **ONE document per bus**, overwritten in place (never a new document per ping, no history subcollection written in T2).  
+**Path:** `organisations/{orgId}/busLive/{busKey}` — **ONE document per bus**, overwritten in place (never a new document per ping).  
 **Driver Eligibility:** Driver `uid` MUST be in `busSummaries/{busKey}.driverUids`.  
 **Single-`get()` Conflict Check:** Before starting a trip, the driver app reads `busLive/{busKey}` once (no extra real-time listener).
 
@@ -117,4 +127,73 @@ Only two repository files in `app/src/main` perform Firestore writes:
 
 ### 10-Minute Stale-Trip Rule (Parent & Main App Readers)
 - Readers (`Parent App`, `Main App`, and driver-conflict checks) MUST treat any `busLive/{busKey}` document where `status == "RUNNING"` **and** `(nowMs - updatedAtMs) > 10 * 60_000` (10 minutes) as **stale / not actively running** (e.g., if driver phone crashed or lost signal permanently), hiding live map pins until a fresh trip update arrives.
+
+---
+
+## 5. Student Boarding & Drop Document (`T3` — `childBusStatus`)
+**Rules owner:** Main App task **M12** (written/enforced by M12 rules; consumed by T3 driver app).  
+**Path:** `organisations/{orgId}/childBusStatus/{childKey}_{yyyyMMdd}` (where `yyyyMMdd` is IST calendar date in `Asia/Kolkata`).  
+**Read Query:** Single one-shot `get()` (`Source.SERVER` with default fallback) `.whereEqualTo("busKey", busKey).whereEqualTo("date", yyyyMmDdIso).get()` on Boarding open / Refresh (no snapshot listener).  
+**Allow-list Enforcement:** Client enforces `childKey ∈ busSummaries.allowedChildKeys()` (`busSummaries.childKeys` if present, capped at `<= 60`).
+
+### Write Shapes
+1. **First Mark of the Day (`set()` — CREATE):**
+   - `schemaVersion`: `1`
+   - `orgId`: `String`
+   - `childKey`: `String`
+   - `busKey`: `String`
+   - `date`: `String` (`"yyyy-MM-dd"` in IST)
+   - `shift`: `"MORNING" | "EVENING"`
+   - `tripId`: `String`
+   - `driverUid`: `String` (`== request.auth.uid`)
+   - `status`: `"BOARDED" | "ABSENT" | "NOT_BOARDED"`
+   - Optional: `boardedAtMs` (`Long`), `boardedStopOrder` (`Int`), `droppedAtMs` (`Long`), `droppedStopOrder` (`Int`)
+   - `updatedAtMs`: `Long`
+   - `serverTime`: `FieldValue.serverTimestamp()`
+   - `expireAtMs`: `Long` (end of IST day for `date + 8 days`, for Firestore TTL)
+
+2. **Subsequent Updates (`update()` — 7 Mutable Fields ONLY):**
+   - Touches ONLY: `status`, `boardedAtMs`, `boardedStopOrder`, `droppedAtMs`, `droppedStopOrder`, `updatedAtMs`, `serverTime`.
+   - Cleared optional fields (e.g., during Undo from `DROPPED -> BOARDED` or correcting `BOARDED -> ABSENT`) emit `FieldValue.delete()` so only those 7 keys appear in the update payload.
+
+### State Transitions & 2-Minute Undo
+- Initial virtual state: `Waiting` (no document yet).
+- Primary 1-tap progression: `Waiting -> BOARDED -> DROPPED` (both Morning and Evening shifts track boarding first, then drop).
+- Alternate marks from sheet: `ABSENT`, `NOT_BOARDED`.
+- Corrections allowed directly: `ABSENT <-> BOARDED`, `NOT_BOARDED <-> BOARDED`, `WAITING -> BOARDED | ABSENT | NOT_BOARDED`, `BOARDED -> DROPPED`.
+- Invalid without Undo: `DROPPED -> ABSENT` or `DROPPED -> NOT_BOARDED` directly.
+- **2-Minute Undo:** Driver can undo the latest single or bulk action within `120,000 ms`:
+  - `DROPPED -> BOARDED` clears drop fields (preserves prior boarding time/stop).
+  - Unsent local CREATE still queued offline cancels cleanly; already-synced CREATE `BOARDED -> NOT_BOARDED` preserves the doc while clearing boarding fields.
+- **Offline Queue & Conflict Handling:** Edits are persisted immediately to DataStore (`boarding_marks_cache`) and coalesced per `docId`. Server refresh uses Last-Write-Wins by `updatedAtMs`; if a co-driver modified a child more recently, a dismissible conflict banner notifies the driver.
+
+---
+
+## 6. 7-Day Trip History Summary Document (`T3` — `busTrips`)
+**Rules owner:** Main App task **M12**.  
+**Path:** `organisations/{orgId}/busTrips/{busKey}_{tripId}` — written **ONCE** via idempotent `set()` when a trip ends (`DRIVER`, `AUTO_MAX_TIME`, or `RECOVERY`). **No raw GPS points or breadcrumb arrays are stored.**  
+**Read Query:** Single 7-day `get()` `.whereEqualTo("busKey", busKey).whereGreaterThanOrEqualTo("date", todayMinus6DaysIso).orderBy("date", DESCENDING).limit(30).get()`, cached locally in DataStore (`bus_trip_history_cache`) for offline viewing.
+
+### Fields
+- `schemaVersion`: `1`
+- `orgId`: `String`
+- `busKey`: `String`
+- `tripId`: `String`
+- `driverUid`: `String` (`== request.auth.uid`)
+- `shift`: `"MORNING" | "EVENING"`
+- `date`: `String` (`"yyyy-MM-dd"` in IST from `startedAtMs`)
+- `startedAtMs`: `Long`
+- `endedAtMs`: `Long`
+- `endedBy`: `"DRIVER" | "AUTO_MAX_TIME" | "RECOVERY"`
+- `distanceKm`: `Double` (clamped `0.0..500.0`, 1 decimal place)
+- `pingsSent`: `Int`
+- `stopsReached`: `List<Object>` (cap `<= 40`):
+  - `order`: `Int`
+  - `arrivedAtMs`: `Long`
+  - `departedAtMs`: `Long?` (optional)
+- `boardedCount`: `Int`
+- `droppedCount`: `Int`
+- `absentCount`: `Int`
+- `expireAtMs`: `Long` (`endedAtMs + 8 days` in ms, for Firestore TTL)
+- `serverTime`: `FieldValue.serverTimestamp()`
 

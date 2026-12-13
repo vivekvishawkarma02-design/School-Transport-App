@@ -187,4 +187,78 @@
     <string name="end_trip_button">End trip</string>
     <string name="end_trip_confirm_title">End this trip?</string>
     <string name="end_trip_confirm_message">Live bus location sharing will stop immediately and parents will see that the trip has ended.</string>
+
+    <!-- T3: Driver Documents -->
+    <string name="driver_checks_title">Driver Documents</string>
+    <string name="doc_driver_license">Driving Licence</string>
+    <string name="doc_driver_medical">Medical Certificate</string>
+    <string name="doc_driver_police">Police Verification</string>
+    <string name="doc_driver_training">Safety Training</string>
+
+    <!-- T3: Home Shortcuts & Sync Status -->
+    <string name="boarding_action_button">Boarding / Drop</string>
+    <string name="trip_history_button">Trip History (7d)</string>
+    <string name="sync_all_synced">All synced ✓</string>
+    <string name="sync_syncing_count">Syncing %1$d…</string>
+    <string name="sync_offline_pending">Offline · %1$d saved on phone</string>
+    <string name="sync_failed_retry">%1$d pending · Tap to retry</string>
+
+    <!-- T3: Boarding & Drop -->
+    <string name="boarding_screen_title">Boarding &amp; Drop</string>
+    <string name="boarding_counters_line">Boarded %1$d · Dropped %2$d · Waiting %3$d · Absent %4$d</string>
+    <string name="boarding_status_waiting">Waiting</string>
+    <string name="boarding_status_boarded">Boarded</string>
+    <string name="boarding_status_dropped">Dropped</string>
+    <string name="boarding_status_absent">Absent</string>
+    <string name="boarding_status_not_boarded">Not boarded</string>
+    <string name="boarding_action_board">Board</string>
+    <string name="boarding_action_drop">Drop</string>
+    <string name="boarding_action_edit">Edit</string>
+    <string name="boarding_bulk_stop_button">Mark all waiting at stop boarded (%1$d)</string>
+    <string name="boarding_bulk_stop_confirm_title">Mark whole stop boarded?</string>
+    <string name="boarding_bulk_stop_confirm_msg">Mark %1$d waiting students at %2$s as Boarded.</string>
+    <string name="boarding_bulk_school_drop_button">Reached school: drop all boarded (%1$d)</string>
+    <string name="boarding_bulk_school_drop_confirm_title">Reached school — drop all?</string>
+    <string name="boarding_bulk_school_drop_confirm_msg">Mark all %1$d boarded students as Dropped at school.</string>
+    <string name="boarding_undo_button">Undo</string>
+    <string name="boarding_conflict_notice">%1$s updated by co-driver (…%2$s) to %3$s.</string>
+    <string name="boarding_blocked_other_driver">Marking paused — another driver is running this trip.</string>
+    <string name="boarding_no_students">No students assigned to this bus shift.</string>
+    <string name="boarding_sheet_title">Update student status</string>
+    <string name="boarding_mark_boarded">Mark Boarded</string>
+    <string name="boarding_mark_dropped">Mark Dropped</string>
+    <string name="boarding_mark_absent">Mark Absent today</string>
+    <string name="boarding_mark_not_boarded">Mark Not boarded</string>
+    <string name="boarding_retry_sync">Retry sync</string>
+
+    <!-- T3: End-of-Trip Summary & Unmarked Prompt -->
+    <string name="trip_summary_title">Trip Summary</string>
+    <string name="trip_summary_duration">Duration</string>
+    <string name="trip_summary_distance">Distance</string>
+    <string name="trip_summary_stops_reached">Stops reached (%1$d)</string>
+    <string name="trip_summary_no_stop_coords">Stop coordinates not set by school — timed GPS updates were recorded safely.</string>
+    <string name="trip_summary_no_stops_detected">No stop arrivals within 100 m were detected on this trip.</string>
+    <string name="trip_summary_attendance_heading">Students Marked</string>
+    <string name="trip_summary_ended_by_driver">Ended by driver</string>
+    <string name="trip_summary_ended_by_auto">Ended automatically (max limit)</string>
+    <string name="trip_summary_ended_by_recovery">Recovered interrupted session</string>
+    <string name="trip_summary_pending_upload">Saved on phone — will upload when online</string>
+    <string name="trip_summary_done_button">Done</string>
+    <string name="end_trip_unmarked_warning">%1$d students are still Waiting or Boarded and not marked Dropped yet.</string>
+    <string name="end_trip_go_mark_button">Go mark students</string>
+    <string name="end_trip_confirm_anyway">End trip anyway</string>
+    <string name="running_trip_boarding_button">Mark Boarding / Drop</string>
+    <string name="stop_detail_open_boarding">Mark Boarding at Stop</string>
+
+    <!-- T3: 7-Day Trip History -->
+    <string name="trip_history_title">Trip History (7 Days)</string>
+    <string name="trip_history_empty_title">No trips in the last 7 days</string>
+    <string name="trip_history_empty_subtitle">Completed trips appear here with distance, stops reached, and student counts.</string>
+    <string name="trip_history_offline_note">Offline — showing cached trip summaries saved on this phone.</string>
+    <string name="trip_history_detail_title">Trip Details</string>
+    <string name="trip_history_duration_mins">%1$d min</string>
+    <string name="trip_history_distance_km">%1$.1f km</string>
+    <string name="trip_history_stops_count">%1$d stops</string>
+    <string name="trip_history_arrived_departed">Arrived %1$s · Departed %2$s</string>
+    <string name="trip_history_arrived_only">Arrived %1$s</string>
 </resources>

@@ -19,35 +19,55 @@ import androidx.compose.ui.unit.dp
 import com.example.data.AppConfigState
 import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
+import com.example.data.BoardingSyncDiagnostics
 import com.example.data.BudgetSnapshot
 import com.example.data.DataSourceKind
 import com.example.data.DriverUiDataState
 import com.example.data.ListenerDiagnostics
 import com.example.data.ListenerLifecycleState
 import com.example.data.PersistedActiveTrip
+import com.example.data.TripHistoryDiagnostics
 import com.example.data.TripLifecyclePhase
 import com.example.data.TripSessionState
 import com.example.data.TripSyncChip
+import com.example.domain.BoardingConflictNotice
+import com.example.domain.BoardingCounters
+import com.example.domain.BoardingStopSection
+import com.example.domain.BoardingUndoToken
+import com.example.domain.DriverChecksClassifier
 import com.example.domain.IstDate
 import com.example.domain.IstDateClassifier
 import com.example.domain.PingPolicyCounters
 import com.example.domain.TimeProvider
+import com.example.domain.UndoSnapshot
+import com.example.model.BoardingStatus
 import com.example.model.BusRoute
 import com.example.model.BusStatus
 import com.example.model.BusStop
 import com.example.model.BusStudent
 import com.example.model.BusSummary
+import com.example.model.BusTripSummary
+import com.example.model.DriverChecks
 import com.example.model.RouteShift
+import com.example.model.StopArrivalRecord
+import com.example.model.TripEndedBy
 import com.example.model.VehicleChecks
 import com.example.ui.AddBusUiState
 import com.example.ui.DriverSessionInfo
 import com.example.ui.ProvideAppLanguage
+import com.example.ui.components.DriverChecksCard
 import com.example.ui.screens.AddBusScreen
+import com.example.ui.screens.BoardingScreen
+import com.example.ui.screens.BoardingScreenState
+import com.example.ui.screens.EndOfTripSummaryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LinkCheckScreen
 import com.example.ui.screens.RunningTripScreen
 import com.example.ui.screens.StopDetailScreen
 import com.example.ui.screens.TripConsentContent
+import com.example.ui.screens.TripHistoryDetailScreen
+import com.example.ui.screens.TripHistoryScreen
+import com.example.ui.screens.TripHistoryUiState
 import com.example.ui.screens.TripPermissionDeniedContent
 import com.example.ui.theme.SchoolTransportTheme
 import org.junit.Rule
@@ -277,6 +297,8 @@ class ComposeScreensTest {
         composeRule.onNodeWithTag("link_check_screen").performScrollToNode(hasTestTag("link_check_trip_card"))
         composeRule.onNodeWithTag("link_check_trip_card").assertIsDisplayed()
         composeRule.onNodeWithText("LIVE9988").assertIsDisplayed()
+        composeRule.onNodeWithTag("link_check_screen").performScrollToNode(hasTestTag("link_check_boarding_history_card"))
+        composeRule.onNodeWithTag("link_check_boarding_history_card").assertIsDisplayed()
         composeRule.onNodeWithTag("link_check_screen").performScrollToNode(hasTestTag("link_check_error_card"))
         composeRule.onNodeWithText("FIRESTORE_PERMISSION_DENIED").assertIsDisplayed()
         composeRule.onNodeWithTag("link_check_screen").performScrollToNode(hasTestTag("link_check_warnings_card"))
@@ -368,6 +390,220 @@ class ComposeScreensTest {
         composeRule.onNodeWithText("End this trip?").assertIsDisplayed()
         composeRule.onNodeWithTag("dialog_confirm_button").performClick()
         assertTrue(confirmedEnd)
+    }
+
+    @Test
+    fun `BoardingScreen displays counters conflict undo banner and triggers one-tap mark at 320dp 1_3x dark mode`() {
+        val bus = sampleBus()
+        val stop = bus.routes.first().stops.first()
+        var markedChild = ""
+        var undoClicked = false
+        val state = BoardingScreenState(
+            busName = bus.busName,
+            shift = RouteShift.MORNING,
+            showShiftToggle = false,
+            sections = listOf(BoardingStopSection(stop = stop, students = stop.students)),
+            counters = BoardingCounters(total = 2, waiting = 2),
+            syncDiagnostics = BoardingSyncDiagnostics(pendingCount = 0),
+            activeUndo = BoardingUndoToken(
+                createdAtMs = fixedNowMs,
+                expiresAtMs = fixedNowMs + 120_000L,
+                labelEn = "Aarav Sharma marked Boarded",
+                labelHi = "Aarav Sharma: बस में चढ़ा",
+                entries = listOf(
+                    UndoSnapshot("s1", BoardingStatus.WAITING, null, null, null, null, false, true)
+                )
+            ),
+            conflictNotice = BoardingConflictNotice("Diya Gupta", "889900", BoardingStatus.DROPPED)
+        )
+
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                BoardingScreen(
+                    state = state,
+                    onSelectShift = {},
+                    onRefresh = {},
+                    onRetrySync = {},
+                    onMarkStudent = { student, _, _ -> markedChild = student.childKey },
+                    onMarkStopAllBoarded = {},
+                    onMarkSchoolDropAll = {},
+                    onUndoLast = { undoClicked = true },
+                    onDismissConflict = {},
+                    onBack = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("boarding_counters_text").assertIsDisplayed()
+        composeRule.onNodeWithTag("boarding_undo_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("boarding_undo_button").performClick()
+        assertTrue(undoClicked)
+
+        composeRule.onNodeWithTag("boarding_screen").performScrollToNode(hasTestTag("boarding_conflict_card"))
+        composeRule.onNodeWithTag("boarding_conflict_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("boarding_screen").performScrollToNode(hasTestTag("boarding_primary_btn_s1"))
+        composeRule.onNodeWithTag("boarding_primary_btn_s1").performClick()
+        org.junit.Assert.assertEquals("s1", markedChild)
+    }
+
+    @Test
+    fun `EndOfTripSummaryScreen renders duration km attendance and stops timeline at 320dp 1_3x dark mode`() {
+        var doneClicked = false
+        val bus = sampleBus()
+        val stops = bus.routes.first().stops
+        val summary = BusTripSummary(
+            orgId = "org_test",
+            busKey = "bus_07",
+            tripId = "TRIP_SUM_1",
+            driverUid = "uid_test_123456",
+            shift = RouteShift.MORNING,
+            date = "2026-12-12",
+            startedAtMs = fixedNowMs - 1_200_000L,
+            endedAtMs = fixedNowMs,
+            endedBy = TripEndedBy.DRIVER,
+            distanceKm = 6.4,
+            pingsSent = 12,
+            stopsReached = listOf(StopArrivalRecord(1, fixedNowMs - 900_000L, fixedNowMs - 840_000L)),
+            boardedCount = 15,
+            droppedCount = 14,
+            absentCount = 2,
+            expireAtMs = fixedNowMs + 8 * 86_400_000L,
+            isPendingUpload = true,
+            hasStopCoordinates = true
+        )
+
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                EndOfTripSummaryScreen(
+                    summary = summary,
+                    busName = bus.busName,
+                    routeStops = stops,
+                    onDone = { doneClicked = true }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("trip_summary_overview_card").assertIsDisplayed()
+        composeRule.onNodeWithText("6.4 km").assertIsDisplayed()
+        composeRule.onNodeWithTag("end_of_trip_summary_screen").performScrollToNode(hasTestTag("trip_summary_attendance_card"))
+        composeRule.onNodeWithTag("trip_summary_attendance_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("end_of_trip_summary_screen").performScrollToNode(hasTestTag("trip_summary_stops_card"))
+        composeRule.onNodeWithText("Metro Gate 2", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("trip_summary_done_button").performClick()
+        assertTrue(doneClicked)
+    }
+
+    @Test
+    fun `TripHistoryScreen and TripHistoryDetailScreen render 7-day items and offline notice at 320dp 1_3x dark mode`() {
+        val bus = sampleBus()
+        val stops = bus.routes.first().stops
+        val trip = BusTripSummary(
+            orgId = "org_test",
+            busKey = "bus_07",
+            tripId = "HIST1",
+            driverUid = "uid_test_123456",
+            shift = RouteShift.MORNING,
+            date = "2026-12-12",
+            startedAtMs = fixedNowMs - 1_500_000L,
+            endedAtMs = fixedNowMs,
+            endedBy = TripEndedBy.DRIVER,
+            distanceKm = 9.2,
+            pingsSent = 18,
+            stopsReached = listOf(StopArrivalRecord(1, fixedNowMs - 1_200_000L, null)),
+            boardedCount = 20,
+            droppedCount = 20,
+            absentCount = 0,
+            expireAtMs = fixedNowMs + 8 * 86_400_000L,
+            hasStopCoordinates = true
+        )
+        var selected: BusTripSummary? = null
+
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                TripHistoryScreen(
+                    historyState = TripHistoryUiState(trips = listOf(trip), isOfflineCachedFallback = true),
+                    busName = bus.busName,
+                    isDemoMode = true,
+                    onRefresh = {},
+                    onSelectTrip = { selected = it },
+                    onBack = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("trip_history_offline_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("trip_history_item_HIST1").assertIsDisplayed()
+        composeRule.onNodeWithTag("trip_history_item_HIST1").performClick()
+        org.junit.Assert.assertEquals("HIST1", selected?.tripId)
+    }
+
+    @Test
+    fun `DriverChecksCard renders cleanly at 320dp 1_3x dark mode`() {
+        val checks = DriverChecksClassifier.classifyAll(
+            DriverChecks(
+                licenseExpiry = "2028-01-01",
+                medicalExpiry = "2026-12-18",
+                policeVerificationExpiry = "2026-12-01"
+            ),
+            fixedNowMs
+        )
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                DriverChecksCard(checks = checks)
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("driver_checks_card").assertIsDisplayed()
+        composeRule.onNodeWithText("Driving Licence").assertIsDisplayed()
+        composeRule.onNodeWithText("Medical Certificate").assertIsDisplayed()
+    }
+
+    @Test
+    fun `TripHistoryDetailScreen renders stops and attendance cleanly at 320dp 1_3x dark mode`() {
+        val bus = sampleBus()
+        val stops = bus.routes.first().stops
+        val trip = BusTripSummary(
+            orgId = "org_test",
+            busKey = "bus_07",
+            tripId = "DETAIL1",
+            driverUid = "uid_test_123456",
+            shift = RouteShift.MORNING,
+            date = "2026-12-12",
+            startedAtMs = fixedNowMs - 1_500_000L,
+            endedAtMs = fixedNowMs,
+            endedBy = TripEndedBy.DRIVER,
+            distanceKm = 9.2,
+            pingsSent = 18,
+            stopsReached = listOf(StopArrivalRecord(1, fixedNowMs - 1_200_000L, fixedNowMs - 1_140_000L)),
+            boardedCount = 20,
+            droppedCount = 20,
+            absentCount = 0,
+            expireAtMs = fixedNowMs + 8 * 86_400_000L,
+            hasStopCoordinates = true
+        )
+        var backClicked = false
+
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                TripHistoryDetailScreen(
+                    trip = trip,
+                    busName = bus.busName,
+                    routeStops = stops,
+                    onBack = { backClicked = true }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("trip_history_detail_screen").assertIsDisplayed()
+        composeRule.onNodeWithText("9.2 km").assertIsDisplayed()
+        composeRule.onNodeWithText("Metro Gate 2", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("trip_history_detail_back_button").performClick()
+        assertTrue(backClicked)
     }
 
     private fun assertTrue(condition: Boolean) {

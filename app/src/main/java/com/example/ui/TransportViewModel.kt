@@ -13,9 +13,13 @@ import com.example.data.AppThemeMode
 import com.example.data.BusDataSource
 import com.example.data.BusLiveRepository
 import com.example.data.BusLiveWriteResult
+import com.example.data.BusTripRepository
 import com.example.data.BusUnlinkRunner
+import com.example.data.ChildBusStatusRepository
 import com.example.data.ConnectivityChecker
 import com.example.data.DataSourceKind
+import com.example.data.DataStorePendingMarkQueueStore
+import com.example.data.DataStoreTripHistoryLocalStore
 import com.example.data.DemoBusDataSource
 import com.example.data.DriverLinkRepository
 import com.example.data.DriverPreferences
@@ -25,15 +29,28 @@ import com.example.data.FirebaseAuthDeletionRunner
 import com.example.data.FirebaseRuntime
 import com.example.data.FirestoreBusDataSource
 import com.example.data.FirestoreBusLiveStore
+import com.example.data.FirestoreBusTripStore
+import com.example.data.FirestoreChildBusStatusStore
 import com.example.data.ForegroundBusListenerController
 import com.example.data.GoogleAuthHelper
+import com.example.data.InMemoryPendingMarkQueueStore
+import com.example.data.InMemoryTripHistoryLocalStore
 import com.example.data.LinkActionResult
 import com.example.data.LocalDataWiper
 import com.example.data.TripEndReason
+import com.example.data.TripHistoryDiagnostics
+import com.example.data.TripLifecyclePhase
 import com.example.data.TripSessionState
+import com.example.data.BoardingSyncDiagnostics
+import com.example.domain.BoardingConflictNotice
+import com.example.domain.BoardingCounters
+import com.example.domain.BoardingStateMachine
+import com.example.domain.BoardingUndoToken
+import com.example.domain.IstDateClassifier
 import com.example.domain.LinkErrorCode
 import com.example.domain.LinkErrorMapper
 import com.example.domain.LinkFailure
+import com.example.domain.MarkTransitionResult
 import com.example.domain.PingPolicyConfig
 import com.example.domain.SystemTimeProvider
 import com.example.domain.TimeProvider
@@ -41,10 +58,16 @@ import com.example.location.DemoLocationWalkerSource
 import com.example.location.DeviceLocationHelpers
 import com.example.location.PlayServicesLocationSource
 import com.example.location.TripControllerRegistry
+import com.example.model.BoardingStatus
 import com.example.model.BusLiveSnapshot
 import com.example.model.BusStop
+import com.example.model.BusStudent
 import com.example.model.BusSummary
+import com.example.model.BusTripSummary
+import com.example.model.ChildBusStatusRecord
 import com.example.model.RouteShift
+import com.example.ui.screens.BoardingScreenState
+import com.example.ui.screens.TripHistoryUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -53,6 +76,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class DriverSessionInfo(
     val uid: String = "",
@@ -100,6 +125,33 @@ class TransportViewModel(
         timeProvider = timeProvider,
         isOnlineProvider = { true }
     )
+
+    private val firestoreBoardingRepository = ChildBusStatusRepository(
+        store = FirestoreChildBusStatusStore { FirebaseRuntime.firestoreOrNull(appContext) },
+        queueStore = DataStorePendingMarkQueueStore(appContext),
+        timeProvider = timeProvider,
+        isOnlineProvider = { FirebaseRuntime.isNetworkConnected(appContext) }
+    )
+    private val demoBoardingRepository = ChildBusStatusRepository(
+        store = demoDataSource.demoChildBusStatusStore,
+        queueStore = InMemoryPendingMarkQueueStore(),
+        timeProvider = timeProvider,
+        isOnlineProvider = { true }
+    )
+
+    private val firestoreTripRepository = BusTripRepository(
+        store = FirestoreBusTripStore { FirebaseRuntime.firestoreOrNull(appContext) },
+        localStore = DataStoreTripHistoryLocalStore(appContext),
+        timeProvider = timeProvider,
+        isOnlineProvider = { FirebaseRuntime.isNetworkConnected(appContext) }
+    )
+    private val demoTripRepository = BusTripRepository(
+        store = demoDataSource.demoBusTripStore,
+        localStore = InMemoryTripHistoryLocalStore(),
+        timeProvider = timeProvider,
+        isOnlineProvider = { true }
+    )
+
     private val listenerController = ForegroundBusListenerController(
         scope = viewModelScope,
         timeProvider = timeProvider
@@ -117,6 +169,10 @@ class TransportViewModel(
         authDeletionRunner = FirebaseAuthDeletionRunner { FirebaseRuntime.authOrNull(appContext) },
         localDataWiper = LocalDataWiper {
             listenerController.clearAll()
+            firestoreBoardingRepository.clearAllLocal()
+            demoBoardingRepository.clearAllLocal()
+            firestoreTripRepository.clearAllLocal()
+            demoTripRepository.clearAllLocal()
             demoDataSource.resetDemo()
             preferences.clearSessionAndData()
             GoogleAuthHelper.signOutSafely(appContext)
@@ -158,6 +214,43 @@ class TransportViewModel(
     private val _isNetworkOnline = MutableStateFlow(true)
     val isNetworkOnline: StateFlow<Boolean> = _isNetworkOnline.asStateFlow()
 
+    private val _boardingShift = MutableStateFlow(RouteShift.MORNING)
+    private val _boardingRecords = MutableStateFlow<Map<String, ChildBusStatusRecord>>(emptyMap())
+    private val _boardingLoading = MutableStateFlow(false)
+    private val _activeUndo = MutableStateFlow<BoardingUndoToken?>(null)
+    private val _conflictNotice = MutableStateFlow<BoardingConflictNotice?>(null)
+
+    private val _historyState = MutableStateFlow(TripHistoryUiState())
+    val historyState: StateFlow<TripHistoryUiState> = _historyState.asStateFlow()
+
+    private val _selectedHistoryTrip = MutableStateFlow<BusTripSummary?>(null)
+    val selectedHistoryTrip: StateFlow<BusTripSummary?> = _selectedHistoryTrip.asStateFlow()
+
+    private val _endSummaryToDisplay = MutableStateFlow<BusTripSummary?>(null)
+    val endSummaryToDisplay: StateFlow<BusTripSummary?> = _endSummaryToDisplay.asStateFlow()
+
+    private val _isFinishingTripFromScreen = MutableStateFlow(false)
+    val isFinishingTripFromScreen: StateFlow<Boolean> = _isFinishingTripFromScreen.asStateFlow()
+
+    private val completedSummaryMutex = Mutex()
+    private var lastHandledCompletedTripKey: String? = null
+
+    val boardingDiagnostics: StateFlow<BoardingSyncDiagnostics> = combine(
+        configState,
+        firestoreBoardingRepository.diagnostics,
+        demoBoardingRepository.diagnostics
+    ) { cfg, fsDiag, demoDiag ->
+        if (cfg.useFirestoreDataSource) fsDiag else demoDiag
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), BoardingSyncDiagnostics())
+
+    val tripHistoryDiagnostics: StateFlow<TripHistoryDiagnostics> = combine(
+        configState,
+        firestoreTripRepository.diagnostics,
+        demoTripRepository.diagnostics
+    ) { cfg, fsDiag, demoDiag ->
+        if (cfg.useFirestoreDataSource) fsDiag else demoDiag
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), TripHistoryDiagnostics())
+
     val selectedBus: StateFlow<BusSummary?> = combine(
         dataState,
         prefsState
@@ -174,6 +267,68 @@ class TransportViewModel(
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = null
     )
+
+    val boardingScreenState: StateFlow<BoardingScreenState> = combine(
+        selectedBus,
+        tripState,
+        _boardingShift,
+        _boardingRecords,
+        boardingDiagnostics
+    ) { bus, trip, chosenShift, records, diag ->
+        Triple(Triple(bus, trip, chosenShift), records, diag)
+    }.combine(
+        combine(
+            _otherDriverRunningTrip,
+            _boardingLoading,
+            _isNetworkOnline,
+            _activeUndo,
+            _conflictNotice
+        ) { otherTrip, loading, online, undo, conflict ->
+            listOf<Any?>(otherTrip, loading, online, undo, conflict)
+        }
+    ) { left, extras ->
+        val (bus, trip, chosenShift) = left.first
+        val records = left.second
+        val diag = left.third
+        val otherTrip = extras[0] as BusLiveSnapshot?
+        val loading = extras[1] as Boolean
+        val online = extras[2] as Boolean
+        val undo = extras[3] as BoardingUndoToken?
+        val conflict = extras[4] as BoardingConflictNotice?
+
+        val isTripOnBus = trip.isTripActiveOrStarting && bus != null && trip.busKey == bus.busKey
+        val activeShift = if (isTripOnBus) {
+            BoardingStateMachine.normalizeShift(trip.shift)
+        } else {
+            chosenShift
+        }
+        val sections = if (bus != null) {
+            BoardingStateMachine.resolveStopsForShift(bus, activeShift)
+        } else {
+            emptyList()
+        }
+        val counters = BoardingStateMachine.computeCounters(sections, records)
+        val distinctShifts = bus?.routes?.filter { it.stops.isNotEmpty() }?.map { it.shift }?.distinct().orEmpty()
+        val showToggle = !isTripOnBus && (distinctShifts.size > 1 || distinctShifts.contains(RouteShift.BOTH))
+        val validUndo = undo?.takeIf { !it.isExpired(timeProvider.nowMs()) }
+
+        BoardingScreenState(
+            busName = bus?.busName?.ifBlank { bus.busKey }.orEmpty(),
+            shift = activeShift,
+            showShiftToggle = showToggle,
+            sections = sections,
+            records = records,
+            counters = counters,
+            nearestStopOrder = if (isTripOnBus) trip.nearestStopOrder else null,
+            isBlockedByOtherDriver = otherTrip != null,
+            isLoading = loading,
+            isNetworkOnline = online || !configState.value.useFirestoreDataSource,
+            isDemoMode = !configState.value.useFirestoreDataSource,
+            syncDiagnostics = diag,
+            activeUndo = validUndo,
+            conflictNotice = conflict
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), BoardingScreenState())
 
     init {
         configManager.initializeAsync()
@@ -252,6 +407,22 @@ class TransportViewModel(
         }
 
         viewModelScope.launch {
+            firestoreBoardingRepository.initializeDiagnostics()
+            demoBoardingRepository.initializeDiagnostics()
+            firestoreTripRepository.initializeDiagnostics()
+            demoTripRepository.initializeDiagnostics()
+        }
+
+        // Persist completed trip summaries (user stop, notification stop, auto-end, or crash recovery)
+        viewModelScope.launch {
+            tripStateMachine.completedTripSummary.collect { summary ->
+                if (summary != null) {
+                    handleCompletedSummary(summary = summary, openSummaryScreen = false)
+                }
+            }
+        }
+
+        viewModelScope.launch {
             TripControllerRegistry.autoEndedMessageFlag.collect { autoEnded ->
                 if (autoEnded) {
                     TripControllerRegistry.consumeAutoEndedNotice()
@@ -263,6 +434,12 @@ class TransportViewModel(
 
     private fun activeLiveRepository(): BusLiveRepository =
         if (configState.value.useFirestoreDataSource) firestoreLiveRepository else demoLiveRepository
+
+    private fun activeBoardingRepository(): ChildBusStatusRepository =
+        if (configState.value.useFirestoreDataSource) firestoreBoardingRepository else demoBoardingRepository
+
+    private fun activeTripRepository(): BusTripRepository =
+        if (configState.value.useFirestoreDataSource) firestoreTripRepository else demoTripRepository
 
     fun refreshNetworkConnectivity(): Boolean {
         val online = !configState.value.useFirestoreDataSource || FirebaseRuntime.isNetworkConnected(appContext)
@@ -281,6 +458,14 @@ class TransportViewModel(
                         buses = dataState.value.buses,
                         repository = activeLiveRepository()
                     )
+                    val todayIso = IstDateClassifier.todayIst(timeProvider.nowMs()).toIsoString()
+                    val flushed = activeBoardingRepository().flushPendingQueue(
+                        busKey = bus.busKey,
+                        dateIso = todayIso,
+                        currentRecords = _boardingRecords.value
+                    )
+                    _boardingRecords.value = flushed
+                    activeTripRepository().flushPendingTrips()
                 }
             }
         }
@@ -357,17 +542,385 @@ class TransportViewModel(
         }
     }
 
-    fun endRunningTrip(onlineMessage: String, offlineQueuedMessage: String, onFinished: () -> Unit = {}) {
-        viewModelScope.launch {
-            val res = tripStateMachine.endTrip(TripEndReason.USER_TAP)
-            val writeResult = res.getOrNull()
-            if (writeResult is BusLiveWriteResult.QueuedOfflineEnd) {
-                showBanner(offlineQueuedMessage)
-            } else if (res.isSuccess) {
-                showBanner(onlineMessage)
+    fun unmarkedOrNotDroppedCountForActiveTrip(): Int {
+        val counters = boardingScreenState.value.counters
+        return counters.waiting + counters.boarded
+    }
+
+    private suspend fun handleCompletedSummary(
+        summary: BusTripSummary,
+        openSummaryScreen: Boolean
+    ): BusTripSummary = completedSummaryMutex.withLock {
+        val key = "${summary.busKey}_${summary.tripId}"
+        val saved = if (lastHandledCompletedTripKey == key) {
+            _endSummaryToDisplay.value ?: summary
+        } else {
+            lastHandledCompletedTripKey = key
+            val submitted = activeTripRepository().submitCompletedTrip(summary)
+            tripStateMachine.consumeCompletedTripSummary()
+            selectedBus.value?.let { bus ->
+                if (bus.busKey == submitted.busKey) {
+                    val cached = activeTripRepository().loadCachedHistory(bus.busKey)
+                    _historyState.value = _historyState.value.copy(trips = cached)
+                }
             }
-            onFinished()
+            submitted
         }
+        if (openSummaryScreen) {
+            _endSummaryToDisplay.value = saved
+        }
+        saved
+    }
+
+    fun endRunningTrip(onlineMessage: String, offlineQueuedMessage: String, onFinished: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            _isFinishingTripFromScreen.value = true
+            try {
+                val counters = boardingScreenState.value.counters
+                tripStateMachine.updateBoardingCounts(
+                    boardedCount = counters.boarded + counters.dropped,
+                    droppedCount = counters.dropped,
+                    absentCount = counters.absent
+                )
+                val res = tripStateMachine.endTrip(TripEndReason.USER_TAP)
+                val writeResult = res.getOrNull()
+                if (writeResult is BusLiveWriteResult.QueuedOfflineEnd) {
+                    showBanner(offlineQueuedMessage)
+                } else if (res.isSuccess) {
+                    showBanner(onlineMessage)
+                }
+                val summary = tripStateMachine.completedTripSummary.value
+                val producedSummary = if (summary != null) {
+                    handleCompletedSummary(summary = summary, openSummaryScreen = true)
+                    true
+                } else {
+                    false
+                }
+                onFinished(producedSummary)
+            } finally {
+                _isFinishingTripFromScreen.value = false
+            }
+        }
+    }
+
+    fun dismissEndSummary() {
+        _endSummaryToDisplay.value = null
+    }
+
+    fun openBoardingForSelectedBus(shiftOverride: RouteShift? = null) {
+        val bus = selectedBus.value ?: return
+        val trip = tripState.value
+        val activeShift = when {
+            shiftOverride != null -> BoardingStateMachine.normalizeShift(shiftOverride)
+            trip.isTripActiveOrStarting && trip.busKey == bus.busKey -> BoardingStateMachine.normalizeShift(trip.shift)
+            else -> {
+                val firstShift = bus.routes.firstOrNull { it.stops.isNotEmpty() }?.shift
+                BoardingStateMachine.normalizeShift(firstShift ?: RouteShift.MORNING)
+            }
+        }
+        _boardingShift.value = activeShift
+        refreshBoardingData()
+    }
+
+    fun selectBoardingShift(shift: RouteShift) {
+        _boardingShift.value = BoardingStateMachine.normalizeShift(shift)
+    }
+
+    fun refreshBoardingData() {
+        val bus = selectedBus.value ?: return
+        val uid = _session.value.uid
+        val repo = activeBoardingRepository()
+        val todayIso = IstDateClassifier.todayIst(timeProvider.nowMs()).toIsoString()
+
+        viewModelScope.launch {
+            _boardingLoading.value = true
+            try {
+                val cached = repo.loadCachedToday(bus.busKey, todayIso)
+                if (_boardingRecords.value.isEmpty() && cached.isNotEmpty()) {
+                    _boardingRecords.value = cached
+                }
+                if (refreshNetworkConnectivity()) {
+                    refreshSelectedBusLiveConflict(bus)
+                    val flushed = repo.flushPendingQueue(
+                        busKey = bus.busKey,
+                        dateIso = todayIso,
+                        currentRecords = _boardingRecords.value
+                    )
+                    _boardingRecords.value = flushed
+
+                    val serverRes = repo.fetchServerToday(bus, todayIso)
+                    val serverRecords = serverRes.getOrNull()
+                    if (serverRecords != null) {
+                        val pendingOps = repo.loadPendingOpsMap()
+                        val studentNames = bus.routes.flatMap { it.stops }
+                            .flatMap { it.students }
+                            .associate { it.childKey to it.childName }
+                        val (merged, conflict) = BoardingStateMachine.mergeServerRecords(
+                            localRecords = flushed,
+                            serverRecords = serverRecords,
+                            pendingOpsByChildKey = pendingOps,
+                            currentUid = uid,
+                            studentNamesByKey = studentNames
+                        )
+                        _boardingRecords.value = merged
+                        repo.saveLocalRecordsSnapshot(bus.busKey, todayIso, merged)
+                        if (conflict != null) {
+                            _conflictNotice.value = conflict
+                        }
+                    }
+                }
+                syncBoardingCountsToTripStateMachine()
+            } finally {
+                _boardingLoading.value = false
+            }
+        }
+    }
+
+    fun retryBoardingSync() {
+        val bus = selectedBus.value ?: return
+        val todayIso = IstDateClassifier.todayIst(timeProvider.nowMs()).toIsoString()
+        viewModelScope.launch {
+            if (!refreshNetworkConnectivity()) return@launch
+            val updated = activeBoardingRepository().flushPendingQueue(
+                busKey = bus.busKey,
+                dateIso = todayIso,
+                currentRecords = _boardingRecords.value,
+                forceRetry = true
+            )
+            _boardingRecords.value = updated
+        }
+    }
+
+    fun markStudentStatus(student: BusStudent, stopOrder: Int?, targetStatus: BoardingStatus) {
+        val bus = selectedBus.value ?: return
+        val uid = _session.value.uid
+        val screenState = boardingScreenState.value
+        val activeTripId = tripState.value.takeIf { it.isTripActiveOrStarting && it.busKey == bus.busKey }
+            ?.tripId ?: "DAY_${IstDateClassifier.todayIst(timeProvider.nowMs()).toCompactString()}"
+        val todayIst = IstDateClassifier.todayIst(timeProvider.nowMs())
+        val docId = BoardingStateMachine.docId(student.childKey, todayIst)
+
+        viewModelScope.launch {
+            val repo = activeBoardingRepository()
+            val pendingOps = repo.loadPendingOpsMap()
+            val existingRec = _boardingRecords.value[student.childKey]
+            val hasUnsentCreate = pendingOps[student.childKey]?.docId == docId && existingRec?.serverExists != true
+
+            when (
+                val res = BoardingStateMachine.applySingleMark(
+                    bus = bus,
+                    driverUid = uid,
+                    tripId = activeTripId,
+                    shift = screenState.shift,
+                    childKey = student.childKey,
+                    childName = student.childName,
+                    stopOrder = stopOrder,
+                    targetStatus = targetStatus,
+                    existingRecord = existingRec,
+                    hasUnsentCreatePending = hasUnsentCreate,
+                    isBlockedByOtherDriver = screenState.isBlockedByOtherDriver,
+                    nowMs = timeProvider.nowMs()
+                )
+            ) {
+                is MarkTransitionResult.Applied -> {
+                    _activeUndo.value = res.undoToken
+                    val updated = repo.enqueueAndSync(
+                        bus = bus,
+                        dateIso = todayIst.toIsoString(),
+                        ops = res.ops,
+                        cancelDocIds = res.cancelPendingDocIds,
+                        currentRecords = _boardingRecords.value
+                    )
+                    _boardingRecords.value = updated
+                    syncBoardingCountsToTripStateMachine()
+                }
+                is MarkTransitionResult.Rejected -> Unit
+            }
+        }
+    }
+
+    fun markStopAllBoarded(stop: BusStop) {
+        val bus = selectedBus.value ?: return
+        val uid = _session.value.uid
+        val screenState = boardingScreenState.value
+        val activeTripId = tripState.value.takeIf { it.isTripActiveOrStarting && it.busKey == bus.busKey }
+            ?.tripId ?: "DAY_${IstDateClassifier.todayIst(timeProvider.nowMs()).toCompactString()}"
+        val todayIst = IstDateClassifier.todayIst(timeProvider.nowMs())
+
+        viewModelScope.launch {
+            val repo = activeBoardingRepository()
+            val pendingOps = repo.loadPendingOpsMap()
+            val unsentIds = pendingOps.values.map { it.docId }.toSet()
+            val studentsAtStop = screenState.sections.firstOrNull { it.stop.order == stop.order }?.students.orEmpty()
+
+            when (
+                val res = BoardingStateMachine.applyStopAllBoarded(
+                    bus = bus,
+                    driverUid = uid,
+                    tripId = activeTripId,
+                    shift = screenState.shift,
+                    stopOrder = stop.order,
+                    studentsAtStop = studentsAtStop,
+                    records = _boardingRecords.value,
+                    unsentCreateDocIds = unsentIds,
+                    isBlockedByOtherDriver = screenState.isBlockedByOtherDriver,
+                    nowMs = timeProvider.nowMs()
+                )
+            ) {
+                is MarkTransitionResult.Applied -> {
+                    _activeUndo.value = res.undoToken
+                    val updated = repo.enqueueAndSync(
+                        bus = bus,
+                        dateIso = todayIst.toIsoString(),
+                        ops = res.ops,
+                        cancelDocIds = res.cancelPendingDocIds,
+                        currentRecords = _boardingRecords.value
+                    )
+                    _boardingRecords.value = updated
+                    syncBoardingCountsToTripStateMachine()
+                }
+                is MarkTransitionResult.Rejected -> Unit
+            }
+        }
+    }
+
+    fun markSchoolDropAll(schoolStopOrder: Int?) {
+        val bus = selectedBus.value ?: return
+        val uid = _session.value.uid
+        val screenState = boardingScreenState.value
+        val activeTripId = tripState.value.takeIf { it.isTripActiveOrStarting && it.busKey == bus.busKey }
+            ?.tripId ?: "DAY_${IstDateClassifier.todayIst(timeProvider.nowMs()).toCompactString()}"
+        val todayIst = IstDateClassifier.todayIst(timeProvider.nowMs())
+
+        viewModelScope.launch {
+            val repo = activeBoardingRepository()
+            when (
+                val res = BoardingStateMachine.applySchoolDropAllBoarded(
+                    bus = bus,
+                    driverUid = uid,
+                    tripId = activeTripId,
+                    shift = screenState.shift,
+                    schoolStopOrder = schoolStopOrder,
+                    records = _boardingRecords.value,
+                    isBlockedByOtherDriver = screenState.isBlockedByOtherDriver,
+                    nowMs = timeProvider.nowMs()
+                )
+            ) {
+                is MarkTransitionResult.Applied -> {
+                    _activeUndo.value = res.undoToken
+                    val updated = repo.enqueueAndSync(
+                        bus = bus,
+                        dateIso = todayIst.toIsoString(),
+                        ops = res.ops,
+                        cancelDocIds = res.cancelPendingDocIds,
+                        currentRecords = _boardingRecords.value
+                    )
+                    _boardingRecords.value = updated
+                    syncBoardingCountsToTripStateMachine()
+                }
+                is MarkTransitionResult.Rejected -> Unit
+            }
+        }
+    }
+
+    fun undoLastBoardingMark() {
+        val bus = selectedBus.value ?: return
+        val token = _activeUndo.value ?: return
+        val uid = _session.value.uid
+        val screenState = boardingScreenState.value
+        val activeTripId = tripState.value.takeIf { it.isTripActiveOrStarting && it.busKey == bus.busKey }
+            ?.tripId ?: "DAY_${IstDateClassifier.todayIst(timeProvider.nowMs()).toCompactString()}"
+        val todayIst = IstDateClassifier.todayIst(timeProvider.nowMs())
+
+        viewModelScope.launch {
+            val repo = activeBoardingRepository()
+            val pendingOps = repo.loadPendingOpsMap()
+            val unsentIds = pendingOps.values.map { it.docId }.toSet()
+
+            when (
+                val res = BoardingStateMachine.applyUndo(
+                    bus = bus,
+                    driverUid = uid,
+                    tripId = activeTripId,
+                    shift = screenState.shift,
+                    token = token,
+                    currentRecords = _boardingRecords.value,
+                    unsentDocIds = unsentIds,
+                    nowMs = timeProvider.nowMs()
+                )
+            ) {
+                is MarkTransitionResult.Applied -> {
+                    _activeUndo.value = null
+                    val updated = repo.enqueueAndSync(
+                        bus = bus,
+                        dateIso = todayIst.toIsoString(),
+                        ops = res.ops,
+                        cancelDocIds = res.cancelPendingDocIds,
+                        currentRecords = _boardingRecords.value
+                    )
+                    _boardingRecords.value = updated
+                    syncBoardingCountsToTripStateMachine()
+                }
+                is MarkTransitionResult.Rejected -> {
+                    _activeUndo.value = null
+                }
+            }
+        }
+    }
+
+    fun dismissConflictNotice() {
+        _conflictNotice.value = null
+    }
+
+    fun openTripHistory() {
+        refreshTripHistory()
+    }
+
+    fun refreshTripHistory() {
+        val bus = selectedBus.value ?: return
+        val tripRepo = activeTripRepository()
+        viewModelScope.launch {
+            _historyState.value = _historyState.value.copy(isRefreshing = true)
+            val cached = tripRepo.loadCachedHistory(bus.busKey)
+            if (cached.isNotEmpty()) {
+                _historyState.value = _historyState.value.copy(trips = cached)
+            }
+            val online = refreshNetworkConnectivity()
+            if (online) {
+                tripRepo.flushPendingTrips()
+                val res = tripRepo.fetch7DayHistory(bus.orgId, bus.busKey)
+                val trips = res.getOrNull()
+                if (trips != null) {
+                    _historyState.value = TripHistoryUiState(
+                        trips = trips,
+                        isRefreshing = false,
+                        isOfflineCachedFallback = false
+                    )
+                    return@launch
+                }
+            }
+            val latestCached = tripRepo.loadCachedHistory(bus.busKey)
+            _historyState.value = TripHistoryUiState(
+                trips = latestCached,
+                isRefreshing = false,
+                isOfflineCachedFallback = !online
+            )
+        }
+    }
+
+    fun selectHistoryTrip(trip: BusTripSummary?) {
+        _selectedHistoryTrip.value = trip
+    }
+
+    private fun syncBoardingCountsToTripStateMachine() {
+        val bus = selectedBus.value ?: return
+        val sections = BoardingStateMachine.resolveStopsForShift(bus, _boardingShift.value)
+        val counters = BoardingStateMachine.computeCounters(sections, _boardingRecords.value)
+        tripStateMachine.updateBoardingCounts(
+            boardedCount = counters.boarded + counters.dropped,
+            droppedCount = counters.dropped,
+            absentCount = counters.absent
+        )
     }
 
     fun recoverInterruptedTrip(onlineMessage: String, offlineQueuedMessage: String) {
@@ -559,8 +1112,18 @@ class TransportViewModel(
                 tripStateMachine.endTrip(TripEndReason.SIGN_OUT_OR_UNLINK)
             }
             listenerController.clearAll()
+            firestoreBoardingRepository.clearAllLocal()
+            demoBoardingRepository.clearAllLocal()
+            firestoreTripRepository.clearAllLocal()
+            demoTripRepository.clearAllLocal()
             demoDataSource.resetDemo()
             preferences.clearSessionAndData()
+            _boardingRecords.value = emptyMap()
+            _activeUndo.value = null
+            _conflictNotice.value = null
+            _historyState.value = TripHistoryUiState()
+            _selectedHistoryTrip.value = null
+            _endSummaryToDisplay.value = null
             _session.value = DriverSessionInfo()
             _isAppUnlocked.value = false
             _addBusState.value = AddBusUiState.Idle

@@ -107,3 +107,22 @@ Publish changes par click karna na bhulein.
    - Airplane mode ON karein: **Waiting for network** chip dikhega aur koi offline ping queue nahi hoga; **End trip** offline tap karne par app local end queue save karke wapas online aane par automatically `status: "ENDED"` bhej dega.
    - Online **End trip** tap karne par `busLive/{busKey}` par `status: "ENDED"` ho jaayega aur `lat`, `lng`, `accuracyM`, `speedKmh`, `headingDeg`, `nextStopOrder`, `atStop` delete ho jaayenge.
 
+---
+
+## 8. Phone Par T3 (Boarding / Drop, 7-Day History, Driver Docs) aur Firestore TTL Check
+1. **Demo Mode Check (`use_firestore_data_source = false`):**
+   - Home card par **Driver Documents** (License, Medical, Police, Training expiry dates), **Boarding & Drop**, aur **Trip History (7d)** buttons dikhne chahiye (sirf linked driver ko).
+   - **Boarding & Drop** open karein -> ek student par tap karke **Board -> Drop** aur dusre student ke **Edit** icon se **Absent** mark karein; **Undo** banner se 2 minute ke andar undo test karein.
+   - Bulk **"Mark all waiting at stop boarded"** aur **"Reached school: drop all boarded"** confirmations test karein.
+   - Trip start karke **End trip** tap karein -> agar kuch bacche Waiting/Boarded hain toh unmarked prompt aayega; **End trip anyway** tap karne par **Trip Summary** screen khulni chahiye aur summary **Trip History (7d)** mein dikhni chahiye.
+2. **Live Firestore Verification (`M12` Rules Required):**
+   - Boarding mark karne par `organisations/{orgId}/childBusStatus/{childKey}_{yyyyMMdd}` document `expireAtMs` (date + 8 days) ke saath dikhna chahiye.
+   - Trip end karne par `organisations/{orgId}/busTrips/{busKey}_{tripId}` document `distanceKm`, `stopsReached`, counts aur `expireAtMs` (endedAtMs + 8 days) ke saath dikhna chahiye (bina kisi raw GPS points array ke).
+   - Offline mark karke Airplane mode band karne par **All synced ✓** banner/pill auto-flush hona chahiye aur **Settings -> Link check -> Boarding & History** card mein counts update dikhne chahiye.
+3. **Firestore TTL Policies Enable Karein (8-Day Auto-Cleanup):**
+   - Note: Client app `expireAtMs` field write karta hai, lekin automated deletion ke liye Firebase/Google Cloud Console mein TTL policy enabled hona zaroori hai (unconfirmed on current database edition until aap console mein verify karein).
+   - Google Cloud Console -> **Firestore -> Databases -> `ai-studio-android-cpirepor-c096c7ab-e70c-4a6e-a857-45480b7c6954` -> Time-to-live (TTL)** par jaakar two policies add/verify karein:
+     1. Collection group: **`childBusStatus`**, Timestamp field: **`expireAtMs`**
+     2. Collection group: **`busTrips`**, Timestamp field: **`expireAtMs`**
+
+

@@ -58,6 +58,14 @@ data class VehicleChecks(
 )
 
 @Keep
+data class DriverChecks(
+    val licenseExpiry: String? = null,
+    val medicalExpiry: String? = null,
+    val policeVerificationExpiry: String? = null,
+    val trainingExpiry: String? = null
+)
+
+@Keep
 data class BusSummary(
     val schemaVersion: Int = 1,
     val orgId: String = "",
@@ -67,6 +75,8 @@ data class BusSummary(
     val busName: String = "",
     val busNumber: String = "",
     val driverUids: List<String> = emptyList(),
+    val childKeys: List<String> = emptyList(),
+    val hasExplicitChildKeys: Boolean = false,
     val status: BusStatus = BusStatus.UNKNOWN,
     val updatedAtMs: Long? = null,
     val publishedAtMs: Long? = null,
@@ -74,7 +84,8 @@ data class BusSummary(
     val truncated: Boolean = false,
     val lastLinkCode: String? = null,
     val routes: List<BusRoute> = emptyList(),
-    val vehicleChecks: VehicleChecks? = null
+    val vehicleChecks: VehicleChecks? = null,
+    val driverChecks: DriverChecks? = null
 ) {
     val totalStops: Int
         get() = routes.sumOf { it.stops.size }
@@ -84,6 +95,26 @@ data class BusSummary(
 
     val hasAnyStops: Boolean
         get() = routes.any { it.stops.isNotEmpty() }
+
+    /**
+     * Authoritative student allow-list for boarding/drop marks.
+     * When busSummaries.childKeys is present on the document, enforces it strictly;
+     * falls back to route-assigned students when older M10 summaries omit childKeys.
+     */
+    fun allowedChildKeys(): Set<String> {
+        if (hasExplicitChildKeys || childKeys.isNotEmpty()) {
+            return childKeys.asSequence()
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .toSet()
+        }
+        return routes.asSequence()
+            .flatMap { it.stops.asSequence() }
+            .flatMap { it.students.asSequence() }
+            .map { it.childKey.trim() }
+            .filter { it.isNotBlank() }
+            .toSet()
+    }
 }
 
 @Keep

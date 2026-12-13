@@ -19,7 +19,7 @@ class NoExtraFirestoreWritesTest {
     }
 
     @Test
-    fun `only DriverLinkRepository and BusLiveRepository contain Firestore write operations`() {
+    fun `only whitelisted T1-T3 repositories contain Firestore write operations`() {
         val mainRoot = locateMainJavaRoot()
         val ktFiles = mainRoot.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
@@ -30,7 +30,9 @@ class NoExtraFirestoreWritesTest {
         for (file in ktFiles) {
             val normalizedPath = file.invariantSeparatorsPath
             val isAllowedWriter = normalizedPath.endsWith("/data/DriverLinkRepository.kt") ||
-                normalizedPath.endsWith("/data/BusLiveRepository.kt")
+                normalizedPath.endsWith("/data/BusLiveRepository.kt") ||
+                normalizedPath.endsWith("/data/ChildBusStatusRepository.kt") ||
+                normalizedPath.endsWith("/data/BusTripRepository.kt")
             if (isAllowedWriter) continue
 
             file.readLines().forEachIndexed { idx, line ->
@@ -48,7 +50,7 @@ class NoExtraFirestoreWritesTest {
         }
 
         assertTrue(
-            "Found disallowed write/mutation calls outside DriverLinkRepository.kt / BusLiveRepository.kt:\n${violations.joinToString("\n")}",
+            "Found disallowed write/mutation calls outside DriverLinkRepository.kt, BusLiveRepository.kt, ChildBusStatusRepository.kt, or BusTripRepository.kt:\n${violations.joinToString("\n")}",
             violations.isEmpty()
         )
     }

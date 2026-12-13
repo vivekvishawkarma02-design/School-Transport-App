@@ -6,6 +6,7 @@ import com.example.model.BusStatus
 import com.example.model.BusStop
 import com.example.model.BusStudent
 import com.example.model.BusSummary
+import com.example.model.DriverChecks
 import com.example.model.MappedBusResult
 import com.example.model.RouteShift
 import com.example.model.VehicleChecks
@@ -67,8 +68,16 @@ object BusSummaryMapper {
         val truncated = coerceBoolean(raw["truncated"]) ?: false
         val lastLinkCode = coerceString(raw["lastLinkCode"])?.takeIf { it.isNotEmpty() }
 
+        val hasExplicitChildKeys = raw.containsKey("childKeys")
+        val childKeys = if (hasExplicitChildKeys) {
+            parseChildKeys(raw["childKeys"], warnings)
+        } else {
+            emptyList()
+        }
+
         val routes = parseRoutes(raw["routes"], warnings)
         val vehicleChecks = parseVehicleChecks(raw["vehicleChecks"], warnings)
+        val driverChecks = parseDriverChecks(raw["driverChecks"], warnings)
 
         return MappedBusResult(
             bus = BusSummary(
@@ -80,6 +89,8 @@ object BusSummaryMapper {
                 busName = busName,
                 busNumber = busNumber,
                 driverUids = driverUids,
+                childKeys = childKeys,
+                hasExplicitChildKeys = hasExplicitChildKeys,
                 status = status,
                 updatedAtMs = updatedAtMs,
                 publishedAtMs = publishedAtMs,
@@ -87,7 +98,8 @@ object BusSummaryMapper {
                 truncated = truncated,
                 lastLinkCode = lastLinkCode,
                 routes = routes,
-                vehicleChecks = vehicleChecks
+                vehicleChecks = vehicleChecks,
+                driverChecks = driverChecks
             ),
             warnings = warnings
         )
@@ -272,6 +284,38 @@ object BusSummaryMapper {
             fitnessExpiry = fitness,
             pucExpiry = puc,
             permitExpiry = permit
+        )
+    }
+
+    private fun parseChildKeys(raw: Any?, warnings: MutableList<String>): List<String> {
+        val rawList = coerceList(raw)
+        val cleaned = rawList.mapNotNull { coerceString(it)?.takeIf { s -> s.isNotBlank() } }.distinct()
+        return if (cleaned.size > BusContractCaps.MAX_STUDENTS_PER_BUS) {
+            warnings += "childKeys exceeded cap (${cleaned.size} > ${BusContractCaps.MAX_STUDENTS_PER_BUS}); clamped"
+            cleaned.take(BusContractCaps.MAX_STUDENTS_PER_BUS)
+        } else {
+            cleaned
+        }
+    }
+
+    private fun parseDriverChecks(raw: Any?, warnings: MutableList<String>): DriverChecks? {
+        val map = coerceMap(raw) ?: return null
+        val license = sanitizeIsoDate(coerceString(map["licenseExpiry"]), "licenseExpiry", warnings)
+        val medical = sanitizeIsoDate(coerceString(map["medicalExpiry"]), "medicalExpiry", warnings)
+        val police = sanitizeIsoDate(
+            coerceString(map["policeVerificationExpiry"]),
+            "policeVerificationExpiry",
+            warnings
+        )
+        val training = sanitizeIsoDate(coerceString(map["trainingExpiry"]), "trainingExpiry", warnings)
+        if (license == null && medical == null && police == null && training == null) {
+            return null
+        }
+        return DriverChecks(
+            licenseExpiry = license,
+            medicalExpiry = medical,
+            policeVerificationExpiry = police,
+            trainingExpiry = training
         )
     }
 
