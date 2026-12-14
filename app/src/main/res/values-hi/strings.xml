@@ -330,4 +330,44 @@
     <string name="trip_stopped_access_lost">ट्रिप रोकी गई — स्कूल एक्सेस निष्क्रिय</string>
     <string name="demo_sim_access_removed_title">सदस्यता हटने का डेमो सिमुलेशन</string>
     <string name="demo_sim_access_removed_subtitle">Firestore को छुए बिना सभी राईट पर स्कूल-एक्सेस हटने (PERMISSION_DENIED) का परीक्षण करें।</string>
+
+    <!-- T7: वाहन प्लान नियम, मैनुअल स्टॉप और विज्ञापन -->
+    <string name="plan_badge_gps">GPS</string>
+    <string name="plan_badge_manual">मैनुअल स्टॉप</string>
+    <string name="plan_badge_over_limit">प्लान में नहीं</string>
+    <string name="plan_badge_expired">प्लान समाप्त</string>
+    <string name="plan_over_limit_message">यह वाहन आपके स्कूल के प्लान में शामिल नहीं है। स्कूल कार्यालय से बात करें।</string>
+    <string name="plan_static_upgrade_notice">विज्ञापन बंद करने या GPS चालू करने के लिए अपने स्कूल से बात करें।</string>
+    <string name="plan_expired_message">आपके स्कूल का प्लान समाप्त हो गया है।</string>
+    <string name="plan_clock_tamper_message">फ़ोन की घड़ी पीछे गई है; समय जांचें या ऑनलाइन सिंक करें।</string>
+
+    <string name="trip_consent_manual_subtitle">%1$s की मैनुअल ट्रिप की पुष्टि करें</string>
+    <string name="trip_consent_manual_shared_body">स्कूल और अभिभावकों के लिए केवल मैनुअल स्टॉप टिक, बोर्डिंग निशान और ट्रिप सारांश। कोई GPS लोकेशन साझा नहीं होती।</string>
+    <string name="trip_consent_manual_not_shared_body">आपका फ़ोन GPS, बैकग्राउंड लोकेशन, संपर्क, फ़ोटो और अन्य ऐप साझा नहीं किए जाते।</string>
+    <string name="trip_consent_manual_agree_button">मैनुअल ट्रिप शुरू करें</string>
+
+    <string name="trip_manual_instruction">हर स्टॉप पर पहुंचने पर उसे निशान लगाएं</string>
+    <string name="trip_manual_reached_button">%1$s पहुंच गए</string>
+    <string name="trip_manual_stop_done">पहुंच गए</string>
+    <string name="trip_manual_undo">वापस लें</string>
+    <string name="trip_manual_stops_progress">%1$d / %2$d स्टॉप चिह्नित</string>
+    <string name="trip_manual_summary_note">मैनुअल ट्रिप · कोई GPS पिंग नहीं</string>
+
+    <string name="plan_ad_banner_desc">प्रायोजित बैनर</string>
+    <string name="plan_ad_demo_banner_label">विज्ञापन स्थान (मुफ़्त प्लान प्रीव्यू)</string>
+    <string name="rewarded_gate_title">ट्रिप से पहले छोटा विज्ञापन</string>
+    <string name="rewarded_gate_body">मुफ़्त वाहन प्लान पर ट्रिप शुरू करने के लिए छोटे विज्ञापन देखें। विज्ञापन न लोड होने पर आप सीधे आगे बढ़ सकते हैं।</string>
+    <string name="rewarded_gate_progress">%1$d / %2$d क्रेडिट मिले</string>
+    <string name="rewarded_gate_watch_button">छोटा विज्ञापन देखें</string>
+    <string name="rewarded_gate_loading_button">विज्ञापन लोड हो रहा है…</string>
+    <string name="rewarded_gate_retry_note">विज्ञापन लोड नहीं हो सका (%1$s)। आप फिर प्रयास कर सकते हैं।</string>
+    <string name="rewarded_gate_fail_open_notice">विज्ञापन उपलब्ध नहीं है — अब आप ट्रिप शुरू कर सकते हैं।</string>
+    <string name="rewarded_gate_continue_button">ट्रिप शुरू करें</string>
+
+    <string name="ad_privacy_options_title">विज्ञापन गोपनीयता विकल्प</string>
+    <string name="ad_privacy_options_subtitle">अपनी विज्ञापन सहमति समीक्षा करें या बदलें।</string>
+    <string name="demo_sim_plan_gating_title">प्लान गेटिंग डेमो सिमुलेशन</string>
+    <string name="demo_sim_plan_gating_subtitle">Demo मोड में PAID / FREE / OVER_LIMIT नियम और डेमो विज्ञापन चालू करें।</string>
+    <string name="demo_sim_rewarded_fail_title">रिवार्डेड विज्ञापन विफलता डेमो</string>
+    <string name="demo_sim_rewarded_fail_subtitle">Demo मोड में 3 विफलताओं के बाद फ़ेल-ओपन प्रवाह जांचें।</string>
 </resources>

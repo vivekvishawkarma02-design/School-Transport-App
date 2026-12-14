@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -48,6 +50,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.ads.AdScreenSurface
+import com.example.ads.TransportAdsConfig
+import com.example.ads.TransportAdsPolicy
+import com.example.ads.TransportBannerSlot
+import com.example.data.AccountDeletionState
 import com.example.data.DataSourceKind
 import com.example.data.FirebaseRuntime
 import com.example.data.GoogleAuthHelper
@@ -161,6 +168,7 @@ private fun SchoolTransportRoot(
     val endSummaryToDisplay by viewModel.endSummaryToDisplay.collectAsStateWithLifecycle()
     val isFinishingTripFromScreen by viewModel.isFinishingTripFromScreen.collectAsStateWithLifecycle()
     val accessState by viewModel.accessState.collectAsStateWithLifecycle()
+    val planAndAdsState by viewModel.planCoordinator.uiState.collectAsStateWithLifecycle()
     val orgJoinState by orgJoinViewModel.uiState.collectAsStateWithLifecycle()
     val initialJoinRoute by orgJoinViewModel.shouldOpenInitialJoinOrWaiting.collectAsStateWithLifecycle()
     var isAppForeground by remember { mutableStateOf(false) }
@@ -306,30 +314,82 @@ private fun SchoolTransportRoot(
                     }
                 }
 
+                val adSurface = if (deletionState !is AccountDeletionState.Idle) {
+                    AdScreenSurface.SETTINGS_DELETE_ACCOUNT
+                } else {
+                    mapRouteToAdSurface(currentRoute)
+                }
+                val consentOk = planAndAdsState.consentState.canRequestAds || planAndAdsState.isDemoMode
+                val isBannerShown = TransportAdsPolicy.shouldShowBanner(
+                    plan = planAndAdsState.resolvedPlan,
+                    config = planAndAdsState.effectiveConfig,
+                    consentCanRequestAds = consentOk,
+                    units = TransportAdsConfig.current(),
+                    surface = adSurface,
+                    isTripRunning = tripState.isTripActiveOrStarting
+                )
+
+                LaunchedEffect(
+                    isAppForeground,
+                    session.uid,
+                    isAppUnlocked,
+                    planAndAdsState.resolvedPlan.effectiveTier,
+                    planAndAdsState.effectiveConfig.planGatingEnabled
+                ) {
+                    if (isAppForeground && session.uid.isNotBlank() && isAppUnlocked) {
+                        viewModel.planCoordinator.onActivityForeground(activity, adSurface)
+                    }
+                }
+
                 TransportBackdrop(modifier = Modifier.fillMaxSize()) {
                     Scaffold(
                         containerColor = Color.Transparent,
                         bottomBar = {
-                            if (showFloatingBar) {
-                                FloatingTransportBottomBar(
-                                    selectedTab = selectedTab,
-                                    onSelectTab = { tab ->
-                                        val dest = when (tab) {
-                                            MainTab.HOME -> AppRoutes.HOME
-                                            MainTab.STUDENTS -> AppRoutes.STUDENTS
-                                            MainTab.SETTINGS -> AppRoutes.SETTINGS
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                if (isBannerShown) {
+                                    TransportBannerSlot(
+                                        resolvedPlan = planAndAdsState.resolvedPlan,
+                                        config = planAndAdsState.effectiveConfig,
+                                        consentCanRequestAds = consentOk,
+                                        surface = adSurface,
+                                        isTripRunning = tripState.isTripActiveOrStarting,
+                                        isDemoMode = planAndAdsState.isDemoMode,
+                                        modifier = if (!showFloatingBar) Modifier.navigationBarsPadding() else Modifier
+                                    )
+                                }
+                                if (showFloatingBar) {
+                                    FloatingTransportBottomBar(
+                                        selectedTab = selectedTab,
+                                        onSelectTab = { tab ->
+                                            val dest = when (tab) {
+                                                MainTab.HOME -> AppRoutes.HOME
+                                                MainTab.STUDENTS -> AppRoutes.STUDENTS
+                                                MainTab.SETTINGS -> AppRoutes.SETTINGS
+                                            }
+                                            navController.navigate(dest) {
+                                                popUpTo(AppRoutes.HOME) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
                                         }
-                                        navController.navigate(dest) {
-                                            popUpTo(AppRoutes.HOME) { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
-                    ) { _ ->
-                        Box(modifier = Modifier.fillMaxSize()) {
+                    ) { innerPadding ->
+                        val nonTabbedBannerPad = if (isBannerShown && !showFloatingBar) {
+                            innerPadding.calculateBottomPadding()
+                        } else {
+                            0.dp
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(bottom = nonTabbedBannerPad)
+                        ) {
                             NavHost(
                                 navController = navController,
                                 startDestination = AppRoutes.HOME
@@ -354,7 +414,7 @@ private fun SchoolTransportRoot(
                                         isCheckingLiveConflict = isCheckingLiveConflict,
                                         isNetworkOnline = isNetworkOnline,
                                         onStartTripClick = { bus, shift ->
-                                            viewModel.prepareStartTrip(bus) {
+                                            viewModel.prepareStartTrip(bus, shift) {
                                                 navController.navigate(AppRoutes.tripConsent(bus.busKey, shift))
                                             }
                                         },
@@ -391,7 +451,20 @@ private fun SchoolTransportRoot(
                                             }
                                         },
                                         accessState = accessState,
-                                        onCheckAgainAccess = { viewModel.checkAccessAgain() }
+                                        onCheckAgainAccess = { viewModel.checkAccessAgain() },
+                                        resolvedPlan = planAndAdsState.resolvedPlan,
+                                        planGatingEnabled = planAndAdsState.effectiveConfig.planGatingEnabled,
+                                        hasAdBannerBelow = isBannerShown,
+                                        pendingRewardedGate = planAndAdsState.pendingGate,
+                                        onWatchRewardedAd = {
+                                            viewModel.planCoordinator.watchRewardedAdInGate(activity)
+                                        },
+                                        onContinueFailOpenGate = {
+                                            viewModel.planCoordinator.continueFromFailOpenGate()
+                                        },
+                                        onDismissRewardedGate = {
+                                            viewModel.planCoordinator.dismissRewardedGate()
+                                        }
                                     )
                                 }
 
@@ -406,7 +479,8 @@ private fun SchoolTransportRoot(
                                             navController.navigate(AppRoutes.ORG_JOIN) {
                                                 launchSingleTop = true
                                             }
-                                        }
+                                        },
+                                        hasAdBannerBelow = isBannerShown
                                     )
                                 }
 
@@ -449,7 +523,20 @@ private fun SchoolTransportRoot(
                                             }
                                         },
                                         demoMembershipRemoved = accessState.demoMembershipRemoved,
-                                        onSetDemoMembershipRemoved = { viewModel.setDemoMembershipRemoved(it) }
+                                        onSetDemoMembershipRemoved = { viewModel.setDemoMembershipRemoved(it) },
+                                        hasAdBannerBelow = isBannerShown,
+                                        isPrivacyOptionsRequired = planAndAdsState.consentState.isPrivacyOptionsRequired,
+                                        onOpenAdPrivacyOptions = {
+                                            viewModel.planCoordinator.showPrivacyOptionsForm(activity)
+                                        },
+                                        demoPlanGatingEnabled = planAndAdsState.demoPlanGatingOverride,
+                                        onSetDemoPlanGatingEnabled = {
+                                            viewModel.planCoordinator.setDemoPlanGatingOverride(it)
+                                        },
+                                        demoSimulateRewardedFailure = planAndAdsState.demoSimulateRewardedFailure,
+                                        onSetDemoSimulateRewardedFailure = {
+                                            viewModel.planCoordinator.setDemoSimulateRewardedFailure(it)
+                                        }
                                     )
                                 }
 
@@ -619,7 +706,8 @@ private fun SchoolTransportRoot(
                                         tripHistoryDiagnostics = tripHistoryDiagnostics,
                                         orgJoinState = orgJoinState,
                                         accessState = accessState,
-                                        isIgnoringBatteryOptimizations = viewModel.isIgnoringBatteryOptimizations()
+                                        isIgnoringBatteryOptimizations = viewModel.isIgnoringBatteryOptimizations(),
+                                        planAndAdsState = planAndAdsState
                                     )
                                 }
 
@@ -638,12 +726,14 @@ private fun SchoolTransportRoot(
                                     if (bus == null) {
                                         LaunchedEffect(Unit) { navController.popBackStack() }
                                     } else {
+                                        val consentPlan = viewModel.planCoordinator.resolveForBus(bus)
                                         TripConsentFlowScreen(
                                             bus = bus,
                                             shift = shift,
                                             locationNoticeUrl = config.locationNoticeUrl,
                                             isDemoMode = !config.useFirestoreDataSource ||
                                                 dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO,
+                                            tripMode = consentPlan.tripMode,
                                             onAllReadyStartTrip = {
                                                 viewModel.startConfirmedTrip(bus, shift) {
                                                     navController.navigate(AppRoutes.TRIP_RUNNING) {
@@ -680,6 +770,14 @@ private fun SchoolTransportRoot(
                                         },
                                         accessState = accessState,
                                         onCheckAgainAccess = { viewModel.checkAccessAgain() },
+                                        planGatingEnabled = planAndAdsState.effectiveConfig.planGatingEnabled,
+                                        resolvedPlan = planAndAdsState.resolvedPlan,
+                                        onMarkManualStopReached = { stopOrder ->
+                                            viewModel.markManualStopReached(stopOrder)
+                                        },
+                                        onUndoManualStop = {
+                                            viewModel.undoLastManualStop()
+                                        },
                                         onEndTripConfirmed = {
                                             viewModel.endRunningTrip(
                                                 onlineMessage = strings.str(R.string.trip_ended_banner),
@@ -744,8 +842,10 @@ private fun SchoolTransportRoot(
                                             busName = matchingBus?.busName?.ifBlank { summary.busKey } ?: summary.busKey,
                                             routeStops = routeStops,
                                             onDone = {
-                                                viewModel.dismissEndSummary()
-                                                navController.popBackStack()
+                                                viewModel.planCoordinator.showPostSummaryInterstitial(activity) {
+                                                    viewModel.dismissEndSummary()
+                                                    navController.popBackStack()
+                                                }
                                             }
                                         )
                                     }
@@ -872,4 +972,21 @@ private fun AppLockGateScreen(
             }
         }
     }
+}
+
+private fun mapRouteToAdSurface(route: String): AdScreenSurface = when {
+    route == AppRoutes.HOME -> AdScreenSurface.HOME
+    route == AppRoutes.STUDENTS -> AdScreenSurface.STUDENTS
+    route == AppRoutes.SETTINGS -> AdScreenSurface.SETTINGS
+    route == AppRoutes.ORG_JOIN -> AdScreenSurface.ORG_JOIN
+    route == AppRoutes.ORG_WAITING -> AdScreenSurface.ORG_WAITING
+    route == AppRoutes.ADD_BUS -> AdScreenSurface.ADD_BUS
+    route == AppRoutes.LINK_CHECK -> AdScreenSurface.LINK_CHECK
+    route == AppRoutes.TRIP_SUMMARY -> AdScreenSurface.END_SUMMARY
+    route == AppRoutes.TRIP_HISTORY || route == AppRoutes.TRIP_HISTORY_DETAIL -> AdScreenSurface.TRIP_HISTORY
+    route.startsWith("stop_detail") -> AdScreenSurface.STOP_DETAIL
+    route.startsWith("trip_consent") -> AdScreenSurface.TRIP_CONSENT
+    route == AppRoutes.TRIP_RUNNING -> AdScreenSurface.TRIP_RUNNING
+    route.startsWith(AppRoutes.BOARDING_BASE) -> AdScreenSurface.BOARDING
+    else -> AdScreenSurface.HOME
 }

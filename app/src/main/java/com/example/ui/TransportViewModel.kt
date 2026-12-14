@@ -62,6 +62,7 @@ import com.example.model.BusSummary
 import com.example.model.BusTripSummary
 import com.example.model.ChildBusStatusRecord
 import com.example.model.RouteShift
+import com.example.model.TripMode
 import com.example.ui.screens.BoardingScreenState
 import com.example.ui.screens.TripHistoryUiState
 import kotlinx.coroutines.delay
@@ -153,14 +154,11 @@ class TransportViewModel(
         authDeletionRunner = FirebaseAuthDeletionRunner { FirebaseRuntime.authOrNull(appContext) },
         localDataWiper = LocalDataWiper {
             listenerController.clearAll()
-            firestoreBoardingRepository.clearAllLocal()
-            demoBoardingRepository.clearAllLocal()
-            firestoreTripRepository.clearAllLocal()
-            demoTripRepository.clearAllLocal()
-            demoDataSource.resetDemo()
-            DemoAccessSimulation.setMembershipRemoved(false)
-            accessMonitor.resetOnSignOut()
-            preferences.clearSessionAndData()
+            firestoreBoardingRepository.clearAllLocal(); demoBoardingRepository.clearAllLocal()
+            firestoreTripRepository.clearAllLocal(); demoTripRepository.clearAllLocal()
+            demoDataSource.resetDemo(); DemoAccessSimulation.setMembershipRemoved(false)
+            accessMonitor.resetOnSignOut(); preferences.clearSessionAndData()
+            planCoordinator.wipeAllOnSignOutOrDelete()
             GoogleAuthHelper.signOutSafely(appContext)
         },
         connectivityChecker = ConnectivityChecker { FirebaseRuntime.isNetworkConnected(appContext) },
@@ -248,10 +246,10 @@ class TransportViewModel(
             val savedKey = prefs.selectedBusKey
             buses.firstOrNull { it.busKey == savedKey } ?: buses.first()
         }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = null
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
+
+    val planCoordinator: PlanAndAdsCoordinator = PlanAndAdsCoordinator(
+        appContext, viewModelScope, timeProvider, configState, selectedBus, tripState, repos.trustedClockGateway
     )
 
     val boardingScreenState: StateFlow<BoardingScreenState> = combine(
@@ -320,14 +318,9 @@ class TransportViewModel(
         configManager.initializeAsync()
 
         viewModelScope.launch {
-            configState.collect { cfg ->
+            planCoordinator.uiState.collect { u ->
                 tripStateMachine.updatePolicyConfig(
-                    PingPolicyConfig(
-                        pingNearSeconds = cfg.pingNearSeconds,
-                        pingFarSeconds = cfg.pingFarSeconds,
-                        nearRadiusM = cfg.nearRadiusM,
-                        tripMaxMinutes = cfg.tripMaxMinutes
-                    )
+                    PingPolicyConfig.forResolvedPlan(u.effectiveConfig, u.resolvedPlan.effectiveTier, u.effectiveConfig.planGatingEnabled)
                 )
             }
         }
@@ -475,18 +468,15 @@ class TransportViewModel(
 
     suspend fun refreshSelectedBusLiveConflict(bus: BusSummary): Boolean {
         val uid = _session.value.uid
-        if (uid.isBlank() || uid !in bus.driverUids) {
+        if (uid.isBlank() || uid !in bus.driverUids || planCoordinator.resolveForBus(bus).tripMode == TripMode.MANUAL) {
             _otherDriverRunningTrip.value = null
             return false
         }
         val online = refreshNetworkConnectivity()
-        if (!online) {
-            return false
-        }
+        if (!online) return false
         _isCheckingLiveConflict.value = true
         return try {
-            val res = activeLiveRepository().fetchLiveStatus(bus.orgId, bus.busKey)
-            val snap = res.getOrNull()
+            val snap = activeLiveRepository().fetchLiveStatus(bus.orgId, bus.busKey).getOrNull()
             val otherRunning = snap != null &&
                 snap.isActivelyRunning(timeProvider.nowMs()) &&
                 snap.driverUid.isNotBlank() &&
@@ -498,13 +488,18 @@ class TransportViewModel(
         }
     }
 
-    fun prepareStartTrip(bus: BusSummary, onReady: () -> Unit) {
-        viewModelScope.launch {
-            val conflict = refreshSelectedBusLiveConflict(bus)
-            if (!conflict && refreshNetworkConnectivity()) {
-                onReady()
+    fun prepareStartTrip(bus: BusSummary, shift: RouteShift = RouteShift.MORNING, onReady: () -> Unit) {
+        planCoordinator.prepareTripStartFlow(
+            bus = bus,
+            shift = shift,
+            refreshConflictAndStartGps = { target -> refreshSelectedBusLiveConflict(target) },
+            onProceedToConsent = {
+                val isManual = planCoordinator.resolveForBus(bus).tripMode == TripMode.MANUAL
+                if (isManual || (_otherDriverRunningTrip.value == null && refreshNetworkConnectivity())) {
+                    onReady()
+                }
             }
-        }
+        )
     }
 
     fun startConfirmedTrip(bus: BusSummary, shift: RouteShift, onStarted: () -> Unit) {
@@ -514,14 +509,10 @@ class TransportViewModel(
         val stops = resolveStopsForShift(bus, shift)
         if (stops.isEmpty()) return
 
-        val cfg = configState.value
-        val policyCfg = PingPolicyConfig(
-            pingNearSeconds = cfg.pingNearSeconds,
-            pingFarSeconds = cfg.pingFarSeconds,
-            nearRadiusM = cfg.nearRadiusM,
-            tripMaxMinutes = cfg.tripMaxMinutes
-        )
-        val locationSource = if (isDemo) {
+        val cfg = planCoordinator.effectiveConfig()
+        val resolved = planCoordinator.resolveForBus(bus)
+        val policyCfg = PingPolicyConfig.forResolvedPlan(cfg, resolved.effectiveTier, cfg.planGatingEnabled)
+        val locationSource = if (resolved.tripMode == TripMode.MANUAL || isDemo) {
             DemoLocationWalkerSource(stops = stops, timeProvider = timeProvider)
         } else {
             PlayServicesLocationSource(appContext, timeProvider)
@@ -529,20 +520,20 @@ class TransportViewModel(
 
         viewModelScope.launch {
             val res = tripStateMachine.startTrip(
-                bus = bus,
-                driverUid = uid,
-                shift = shift,
-                stops = stops,
-                repository = activeLiveRepository(),
-                locationSource = locationSource,
-                config = policyCfg,
-                isDemoMode = isDemo
+                bus = bus, driverUid = uid, shift = shift, stops = stops,
+                repository = activeLiveRepository(), locationSource = locationSource,
+                config = policyCfg, isDemoMode = isDemo,
+                tripMode = resolved.tripMode, vehicleTier = resolved.effectiveTier
             )
             if (res.isSuccess) {
+                planCoordinator.onTripStartedConsumeGateCreditsIfNeeded()
                 onStarted()
             }
         }
     }
+
+    fun markManualStopReached(stopOrder: Int) = tripStateMachine.markManualStopReached(stopOrder)
+    fun undoLastManualStop() = tripStateMachine.undoLastManualStop()
 
     fun unmarkedOrNotDroppedCountForActiveTrip(): Int {
         val counters = boardingScreenState.value.counters
@@ -1114,23 +1105,14 @@ class TransportViewModel(
                 tripStateMachine.endTrip(TripEndReason.SIGN_OUT_OR_UNLINK)
             }
             listenerController.clearAll()
-            firestoreBoardingRepository.clearAllLocal()
-            demoBoardingRepository.clearAllLocal()
-            firestoreTripRepository.clearAllLocal()
-            demoTripRepository.clearAllLocal()
-            demoDataSource.resetDemo()
-            DemoAccessSimulation.setMembershipRemoved(false)
-            accessMonitor.resetOnSignOut()
-            preferences.clearSessionAndData()
-            _boardingRecords.value = emptyMap()
-            _activeUndo.value = null
-            _conflictNotice.value = null
-            _historyState.value = TripHistoryUiState()
-            _selectedHistoryTrip.value = null
-            _endSummaryToDisplay.value = null
-            _session.value = DriverSessionInfo()
-            _isAppUnlocked.value = false
-            _addBusState.value = AddBusUiState.Idle
+            firestoreBoardingRepository.clearAllLocal(); demoBoardingRepository.clearAllLocal()
+            firestoreTripRepository.clearAllLocal(); demoTripRepository.clearAllLocal()
+            demoDataSource.resetDemo(); DemoAccessSimulation.setMembershipRemoved(false)
+            accessMonitor.resetOnSignOut(); preferences.clearSessionAndData()
+            planCoordinator.wipeAllOnSignOutOrDelete()
+            _boardingRecords.value = emptyMap(); _activeUndo.value = null; _conflictNotice.value = null
+            _historyState.value = TripHistoryUiState(); _selectedHistoryTrip.value = null; _endSummaryToDisplay.value = null
+            _session.value = DriverSessionInfo(); _isAppUnlocked.value = false; _addBusState.value = AddBusUiState.Idle
             GoogleAuthHelper.signOutSafely(appContext)
         }
     }

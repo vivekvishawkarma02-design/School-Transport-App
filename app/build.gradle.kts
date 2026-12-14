@@ -29,12 +29,29 @@ android {
     val supportEmail = project.findProperty("SUPPORT_EMAIL")?.toString() ?: ""
     val locationNoticeUrl = project.findProperty("LOCATION_NOTICE_URL")?.toString() ?: ""
 
+    fun readSecretProp(key: String): String =
+      (System.getenv(key) ?: project.findProperty(key)?.toString() ?: "").trim()
+
+    val admobAppIdTransport = readSecretProp("ADMOB_APP_ID_TRANSPORT")
+    val admobBannerTransport = readSecretProp("ADMOB_BANNER_TRANSPORT")
+    val admobInterstitialTransport = readSecretProp("ADMOB_INTERSTITIAL_TRANSPORT")
+    val admobAppOpenTransport = readSecretProp("ADMOB_APPOPEN_TRANSPORT")
+    val admobRewardedTransport = readSecretProp("ADMOB_REWARDED_TRANSPORT")
+    val testAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
+
     buildConfigField("Boolean", "USE_FIRESTORE_DATA_SOURCE", "false")
     buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId.replace("\"", "\\\"")}\"")
     buildConfigField("String", "PRIVACY_POLICY_URL", "\"${privacyPolicyUrl.replace("\"", "\\\"")}\"")
     buildConfigField("String", "TERMS_URL", "\"${termsUrl.replace("\"", "\\\"")}\"")
     buildConfigField("String", "SUPPORT_EMAIL", "\"${supportEmail.replace("\"", "\\\"")}\"")
     buildConfigField("String", "LOCATION_NOTICE_URL", "\"${locationNoticeUrl.replace("\"", "\\\"")}\"")
+    buildConfigField("String", "ADMOB_APP_ID_TRANSPORT", "\"${admobAppIdTransport.replace("\"", "\\\"")}\"")
+    buildConfigField("String", "ADMOB_BANNER_TRANSPORT", "\"${admobBannerTransport.replace("\"", "\\\"")}\"")
+    buildConfigField("String", "ADMOB_INTERSTITIAL_TRANSPORT", "\"${admobInterstitialTransport.replace("\"", "\\\"")}\"")
+    buildConfigField("String", "ADMOB_APPOPEN_TRANSPORT", "\"${admobAppOpenTransport.replace("\"", "\\\"")}\"")
+    buildConfigField("String", "ADMOB_REWARDED_TRANSPORT", "\"${admobRewardedTransport.replace("\"", "\\\"")}\"")
+
+    manifestPlaceholders["ADMOB_APPLICATION_ID"] = admobAppIdTransport.ifBlank { testAdMobAppId }
 
     if (!file("google-services.json").exists()) {
       resValue("string", "default_web_client_id", googleWebClientId)
@@ -74,6 +91,7 @@ android {
     }
     debug {
       buildConfigField("Boolean", "ALLOW_TEST_TAGS", "true")
+      manifestPlaceholders["ADMOB_APPLICATION_ID"] = "ca-app-pub-3940256099942544~3347511713"
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
@@ -111,7 +129,16 @@ android {
 secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
-  ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+  ignoreList.addAll(
+    listOf(
+      "FIREBASE_APPCHECK_DEBUG_TOKEN",
+      "ADMOB_APP_ID_TRANSPORT",
+      "ADMOB_BANNER_TRANSPORT",
+      "ADMOB_INTERSTITIAL_TRANSPORT",
+      "ADMOB_APPOPEN_TRANSPORT",
+      "ADMOB_REWARDED_TRANSPORT"
+    )
+  )
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
@@ -162,6 +189,8 @@ dependencies {
   // implementation(libs.moshi.kotlin)
   // implementation(libs.okhttp)
   implementation(libs.play.services.location)
+  implementation(libs.play.services.ads)
+  implementation(libs.user.messaging.platform)
   // implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)

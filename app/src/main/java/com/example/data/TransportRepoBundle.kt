@@ -15,9 +15,11 @@ class TransportRepoBundle(
     isUploadPausedProvider: () -> Boolean,
     onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit
 ) {
+    val trustedClockGateway: TrustedClockGateway = DataStoreTrustedClockGateway(appContext)
+
     val firestoreDataSource: FirestoreBusDataSource? by lazy {
         FirebaseRuntime.firestoreOrNull(appContext)?.let { db ->
-            FirestoreBusDataSource(db, timeProvider)
+            FirestoreBusDataSource(db, timeProvider, trustedClockGateway)
         }
     }
 

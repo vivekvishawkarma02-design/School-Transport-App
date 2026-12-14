@@ -78,6 +78,7 @@ object BusSummaryMapper {
         val routes = parseRoutes(raw["routes"], warnings)
         val vehicleChecks = parseVehicleChecks(raw["vehicleChecks"], warnings)
         val driverChecks = parseDriverChecks(raw["driverChecks"], warnings)
+        val vehiclePlan = VehiclePlanResolver.parse(raw, warnings)
 
         return MappedBusResult(
             bus = BusSummary(
@@ -99,7 +100,8 @@ object BusSummaryMapper {
                 lastLinkCode = lastLinkCode,
                 routes = routes,
                 vehicleChecks = vehicleChecks,
-                driverChecks = driverChecks
+                driverChecks = driverChecks,
+                vehiclePlan = vehiclePlan
             ),
             warnings = warnings
         )

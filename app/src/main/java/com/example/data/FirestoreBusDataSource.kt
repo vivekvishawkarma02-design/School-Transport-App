@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.map
 
 class FirestoreBusDataSource(
     private val db: FirebaseFirestore,
-    private val timeProvider: TimeProvider
+    private val timeProvider: TimeProvider,
+    private val trustedClockGateway: TrustedClockGateway? = null
 ) : BusDataSource {
 
     override val kind: DataSourceKind = DataSourceKind.FIRESTORE
@@ -40,12 +41,29 @@ class FirestoreBusDataSource(
                     if (uid in mapped.bus.driverUids) mapped.bus else null
                 }.sortedBy { it.busName.ifBlank { it.busNumber } }
 
+                val nowMs = timeProvider.nowMs()
+                val latestServerDocTs = buses.maxOfOrNull { bus ->
+                    maxOf(
+                        bus.vehiclePlan.planUpdatedAtMs ?: 0L,
+                        bus.publishedAtMs ?: 0L,
+                        bus.updatedAtMs ?: 0L
+                    )
+                }?.takeIf { it > 0L }
+                trustedClockGateway?.let { gateway ->
+                    gateway.recordServerReadObservation(
+                        isFromCache = querySnapshot.metadata.isFromCache,
+                        serverDocTimestampMs = latestServerDocTs,
+                        deviceWallNowMs = nowMs
+                    )
+                    gateway.cacheVehiclePlans(buses)
+                }
+
                 BusSyncEvent(
                     buses = buses,
                     isFromCache = querySnapshot.metadata.isFromCache,
                     approxPayloadBytes = totalBytes,
                     parseWarnings = warnings,
-                    receivedAtMs = timeProvider.nowMs()
+                    receivedAtMs = nowMs
                 )
             }
             .catch { error ->

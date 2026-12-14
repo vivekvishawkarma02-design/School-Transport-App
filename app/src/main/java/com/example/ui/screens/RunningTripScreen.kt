@@ -71,9 +71,12 @@ import com.example.data.TripLifecyclePhase
 import com.example.data.TripSessionState
 import com.example.data.TripSyncChip
 import com.example.domain.IstDateClassifier
+import com.example.domain.ResolvedVehiclePlan
 import com.example.domain.SystemTimeProvider
 import com.example.domain.TimeProvider
 import com.example.model.BusStop
+import com.example.model.TripMode
+import com.example.model.VehicleTier
 import com.example.ui.LocalAppStrings
 import com.example.ui.components.AccessInactiveTopBanner
 import com.example.ui.components.CenterConfirmDialog
@@ -82,6 +85,7 @@ import com.example.ui.components.PillGroup
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TransportBackdrop
 import com.example.ui.components.TransportCard
+import com.example.ui.components.VehiclePlanStatusChips
 import com.example.ui.components.appTestTag
 import com.example.ui.theme.LocalTransportColors
 import kotlinx.coroutines.delay
@@ -96,6 +100,10 @@ fun RunningTripScreen(
     onOpenBoarding: () -> Unit = {},
     accessState: DriverAccessState = DriverAccessState(),
     onCheckAgainAccess: () -> Unit = {},
+    planGatingEnabled: Boolean = false,
+    resolvedPlan: ResolvedVehiclePlan = ResolvedVehiclePlan(),
+    onMarkManualStopReached: (Int) -> Unit = {},
+    onUndoManualStop: () -> Unit = {},
     timeProvider: TimeProvider = SystemTimeProvider,
     keepScreenOnEnabled: Boolean = true,
     modifier: Modifier = Modifier
@@ -134,9 +142,15 @@ fun RunningTripScreen(
         IstDateClassifier.formatLastUpdated(tripState.lastPingAtMs, nowMs)
     }
 
-    val nextStop = remember(tripState.stops, tripState.nextStopOrder) {
-        tripState.stops.firstOrNull { it.order == tripState.nextStopOrder }
-            ?: tripState.stops.firstOrNull()
+    val isManualMode = tripState.tripMode == TripMode.MANUAL
+    val nextStop = remember(tripState.stops, tripState.nextStopOrder, tripState.manualStopOrdersReached, isManualMode) {
+        if (isManualMode) {
+            tripState.stops.firstOrNull { it.order !in tripState.manualStopOrdersReached }
+                ?: tripState.stops.lastOrNull()
+        } else {
+            tripState.stops.firstOrNull { it.order == tripState.nextStopOrder }
+                ?: tripState.stops.firstOrNull()
+        }
     }
 
     TransportBackdrop(modifier = modifier.fillMaxSize()) {
@@ -292,92 +306,131 @@ fun RunningTripScreen(
                             }
                         }
 
-                        PillGroup {
-                            when (tripState.syncChip) {
-                                TripSyncChip.SENDING_OK -> StatusPill(
-                                    text = strings.str(R.string.trip_chip_sending),
-                                    icon = Icons.Rounded.CheckCircle,
-                                    containerColor = transportColors.successContainer,
-                                    contentColor = transportColors.onSuccessContainer
-                                )
-                                TripSyncChip.WAITING_NETWORK -> StatusPill(
-                                    text = strings.str(R.string.trip_chip_waiting_network),
-                                    icon = Icons.Rounded.CloudOff,
-                                    containerColor = transportColors.warningContainer,
-                                    contentColor = transportColors.onWarningContainer
-                                )
-                                TripSyncChip.GPS_WEAK -> StatusPill(
-                                    text = strings.str(R.string.trip_chip_gps_weak),
-                                    icon = Icons.Rounded.GpsNotFixed,
-                                    containerColor = transportColors.warningContainer,
-                                    contentColor = transportColors.onWarningContainer
-                                )
-                                TripSyncChip.BUDGET_REACHED -> StatusPill(
-                                    text = strings.str(R.string.trip_chip_budget_reached),
-                                    icon = Icons.Rounded.WarningAmber,
-                                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                                    contentColor = MaterialTheme.colorScheme.onErrorContainer
-                                )
-                            }
-                        }
+                        VehiclePlanStatusChips(
+                            resolvedPlan = resolvedPlan.copy(
+                                effectiveTier = tripState.vehicleTier,
+                                tripMode = tripState.tripMode
+                            ),
+                            planGatingEnabled = planGatingEnabled || isManualMode
+                        )
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Schedule,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        if (isManualMode) {
+                            Text(
+                                text = strings.str(R.string.trip_manual_instruction),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.appTestTag("manual_trip_instruction")
                             )
                             Text(
-                                text = if (tripState.lastPingAtMs == null) {
-                                    strings.str(R.string.trip_last_sent_pending)
-                                } else {
-                                    "${strings.str(R.string.trip_last_sent_label)} ${
-                                        if (strings.isHindi) lastSentDisplay.formattedTextHi else lastSentDisplay.formattedTextEn
-                                    }"
-                                },
+                                text = strings.str(
+                                    R.string.trip_manual_stops_progress,
+                                    tripState.manualStopOrdersReached.size,
+                                    tripState.stops.size
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        }
+                            if (tripState.vehicleTier == VehicleTier.OVER_LIMIT) {
+                                Text(
+                                    text = strings.str(R.string.plan_over_limit_message),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                            Text(
+                                text = strings.str(R.string.plan_static_upgrade_notice),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            PillGroup {
+                                when (tripState.syncChip) {
+                                    TripSyncChip.SENDING_OK -> StatusPill(
+                                        text = strings.str(R.string.trip_chip_sending),
+                                        icon = Icons.Rounded.CheckCircle,
+                                        containerColor = transportColors.successContainer,
+                                        contentColor = transportColors.onSuccessContainer
+                                    )
+                                    TripSyncChip.WAITING_NETWORK -> StatusPill(
+                                        text = strings.str(R.string.trip_chip_waiting_network),
+                                        icon = Icons.Rounded.CloudOff,
+                                        containerColor = transportColors.warningContainer,
+                                        contentColor = transportColors.onWarningContainer
+                                    )
+                                    TripSyncChip.GPS_WEAK -> StatusPill(
+                                        text = strings.str(R.string.trip_chip_gps_weak),
+                                        icon = Icons.Rounded.GpsNotFixed,
+                                        containerColor = transportColors.warningContainer,
+                                        contentColor = transportColors.onWarningContainer
+                                    )
+                                    TripSyncChip.BUDGET_REACHED -> StatusPill(
+                                        text = strings.str(R.string.trip_chip_budget_reached),
+                                        icon = Icons.Rounded.WarningAmber,
+                                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                            }
 
-                        if (!tripState.hasStopCoordinates) {
                             Row(
-                                verticalAlignment = Alignment.Top,
+                                verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Info,
+                                    imageVector = Icons.Rounded.Schedule,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = strings.str(R.string.trip_time_only_fallback_note),
+                                    text = if (tripState.lastPingAtMs == null) {
+                                        strings.str(R.string.trip_last_sent_pending)
+                                    } else {
+                                        "${strings.str(R.string.trip_last_sent_label)} ${
+                                            if (strings.isHindi) lastSentDisplay.formattedTextHi else lastSentDisplay.formattedTextEn
+                                        }"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
 
-                        if (tripState.budgetLimitNotice) {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = transportColors.warningContainer
-                            ) {
-                                Text(
-                                    text = strings.str(
-                                        R.string.trip_budget_notice,
-                                        tripState.budgetSnapshot.tripPingsSent,
-                                        SharedWriteBudget.MAX_PINGS_PER_TRIP
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = transportColors.onWarningContainer,
-                                    modifier = Modifier.padding(12.dp)
-                                )
+                            if (!tripState.hasStopCoordinates) {
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Info,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = strings.str(R.string.trip_time_only_fallback_note),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            if (tripState.budgetLimitNotice) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = transportColors.warningContainer
+                                ) {
+                                    Text(
+                                        text = strings.str(
+                                            R.string.trip_budget_notice,
+                                            tripState.budgetSnapshot.tripPingsSent,
+                                            SharedWriteBudget.MAX_PINGS_PER_TRIP
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = transportColors.onWarningContainer,
+                                        modifier = Modifier.padding(12.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -447,7 +500,38 @@ fun RunningTripScreen(
                     }
                 }
 
-                // Stop List with Nearest Stop Highlighted
+                val undoOrder = tripState.manualStopUndoOrder
+                val undoValid = isManualMode && undoOrder != null &&
+                    (tripState.manualStopUndoExpiresAtMs == null || nowMs <= tripState.manualStopUndoExpiresAtMs)
+                if (undoValid && undoOrder != null) {
+                    val undoStopName = tripState.stops.firstOrNull { it.order == undoOrder }?.stopName ?: "#$undoOrder"
+                    item {
+                        TransportCard(modifier = Modifier.appTestTag("manual_stop_undo_card")) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${strings.str(R.string.trip_manual_stop_done)}: $undoStopName",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                OutlinedButton(
+                                    onClick = onUndoManualStop,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .appTestTag("manual_stop_undo_button")
+                                ) {
+                                    Text(strings.str(R.string.trip_manual_undo))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Stop List with Manual Tick or Nearest Stop Highlighted
                 item {
                     TransportCard(modifier = Modifier.appTestTag("running_stops_list_card")) {
                         Text(
@@ -458,13 +542,24 @@ fun RunningTripScreen(
                             if (idx > 0) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                             }
-                            val isNearest = tripState.nearestStopOrder == stop.order ||
-                                (tripState.nearestStopOrder == null && idx == 0)
-                            RunningStopRow(
-                                stop = stop,
-                                isNearest = isNearest,
-                                nearestBadge = strings.str(R.string.trip_nearest_stop_badge)
-                            )
+                            if (isManualMode) {
+                                val isReached = stop.order in tripState.manualStopOrdersReached
+                                ManualStopRow(
+                                    stop = stop,
+                                    isReached = isReached,
+                                    doneLabel = strings.str(R.string.trip_manual_stop_done),
+                                    reachedButtonLabel = strings.str(R.string.trip_manual_reached_button, stop.stopName),
+                                    onMarkReached = { onMarkManualStopReached(stop.order) }
+                                )
+                            } else {
+                                val isNearest = tripState.nearestStopOrder == stop.order ||
+                                    (tripState.nearestStopOrder == null && idx == 0)
+                                RunningStopRow(
+                                    stop = stop,
+                                    isNearest = isNearest,
+                                    nearestBadge = strings.str(R.string.trip_nearest_stop_badge)
+                                )
+                            }
                         }
                     }
                 }
@@ -626,6 +721,89 @@ private fun RunningStopRow(
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.appTestTag("nearest_stop_badge")
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ManualStopRow(
+    stop: BusStop,
+    isReached: Boolean,
+    doneLabel: String,
+    reachedButtonLabel: String,
+    onMarkReached: () -> Unit
+) {
+    val transportColors = LocalTransportColors.current
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (isReached) transportColors.successContainer.copy(alpha = 0.35f) else Color.Transparent
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.size(30.dp),
+                    shape = CircleShape,
+                    color = if (isReached) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stop.order.toString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isReached) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stop.stopName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (isReached) FontWeight.Bold else FontWeight.Medium
+                    )
+                    if (!stop.plannedTime.isNullOrBlank()) {
+                        Text(
+                            text = stop.plannedTime,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                if (isReached) {
+                    StatusPill(
+                        text = doneLabel,
+                        icon = Icons.Rounded.CheckCircle,
+                        containerColor = transportColors.successContainer,
+                        contentColor = transportColors.onSuccessContainer,
+                        modifier = Modifier.appTestTag("manual_stop_done_${stop.order}")
+                    )
+                }
+            }
+            if (!isReached) {
+                FilledTonalButton(
+                    onClick = onMarkReached,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .appTestTag("manual_reached_stop_${stop.order}")
+                ) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = reachedButtonLabel,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

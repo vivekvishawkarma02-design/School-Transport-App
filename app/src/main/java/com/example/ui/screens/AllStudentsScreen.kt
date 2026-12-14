@@ -57,6 +57,7 @@ fun AllStudentsScreen(
     onNavigateAddBus: () -> Unit,
     hasActiveOrgMembership: Boolean = true,
     onNavigateJoinOrg: () -> Unit = {},
+    hasAdBannerBelow: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -113,7 +114,12 @@ fun AllStudentsScreen(
             .fillMaxSize()
             .statusBarsPadding()
             .appTestTag("all_students_screen"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 12.dp,
+            bottom = if (hasAdBannerBelow) 184.dp else 112.dp
+        ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

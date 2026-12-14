@@ -231,7 +231,7 @@ fun EndOfTripSummaryScreen(
                             )
                         }
 
-                        if (!summary.hasStopCoordinates) {
+                        if (!summary.hasStopCoordinates && summary.stopsReached.isEmpty()) {
                             Row(
                                 verticalAlignment = Alignment.Top,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)

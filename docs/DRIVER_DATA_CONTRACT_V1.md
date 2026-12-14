@@ -49,6 +49,14 @@ This document specifies the exact Firestore data contract consumed by **School T
   - `medicalExpiry`: `String?`
   - `policeVerificationExpiry`: `String?`
   - `trainingExpiry`: `String?`
+- **T7 / M14 Optional Plan Metadata (Read-only, never written by Driver App):**
+  - May appear at top-level or nested under `plan: { ... }`; missing/malformed fields default safely (`FREE` when `plan_gating_enabled = true`).
+  - `planTier` / `tier`: `"PAID" | "FREE" | "OVER_LIMIT"`
+  - `planSource` / `source`: `String?`
+  - `planValidUntilMs` / `validUntilMs`: `Long? | Timestamp?` (epoch ms)
+  - `planGraceUntilMs` / `graceUntilMs`: `Long? | Timestamp?` (epoch ms; client uses `max(validUntilMs, graceUntilMs)`)
+  - `maxVehicles`, `activePaidVehicles`, `vehicleRank`: `Int?`
+  - `planUpdatedAtMs` / `updatedAtMs`: `Long? | Timestamp?`
 
 ### Privacy Exclusions
 - No phone numbers, home addresses, document numbers, fee records, or exam marks exist in the summary.

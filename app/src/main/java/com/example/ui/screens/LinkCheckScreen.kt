@@ -50,6 +50,7 @@ import com.example.model.BusSummary
 import com.example.ui.DriverSessionInfo
 import com.example.ui.LocalAppStrings
 import com.example.ui.OrgJoinUiState
+import com.example.ui.PlanAndAdsUiState
 import com.example.ui.components.TransportBackdrop
 import com.example.ui.components.TransportCard
 import com.example.ui.components.appTestTag
@@ -68,6 +69,7 @@ fun LinkCheckScreen(
     orgJoinState: OrgJoinUiState = OrgJoinUiState(),
     accessState: DriverAccessState = DriverAccessState(),
     isIgnoringBatteryOptimizations: Boolean = false,
+    planAndAdsState: PlanAndAdsUiState = PlanAndAdsUiState(),
     timeProvider: TimeProvider = SystemTimeProvider,
     modifier: Modifier = Modifier
 ) {
@@ -309,6 +311,42 @@ fun LinkCheckScreen(
                             "TTL expireAt timestamp",
                             if (boardingDiagnostics.hasExpireAtTimestampField) "Enabled" else "Off (pre-M13)"
                         )
+                    }
+                }
+
+                item {
+                    TransportCard(modifier = Modifier.appTestTag("link_check_plan_ads_card")) {
+                        val p = planAndAdsState.resolvedPlan
+                        val effCfg = planAndAdsState.effectiveConfig
+                        val validText = p.validUntilMs?.let { IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn } ?: "—"
+                        val graceText = p.effectiveGraceUntilMs?.let { IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn } ?: "—"
+                        val trustedText = planAndAdsState.trustedClock.lastTrustedServerMs
+                            ?.let { IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn } ?: "—"
+                        val failOpenText = planAndAdsState.adDiagnostics.lastFailOpenReason
+                            ?: "None (failures=${planAndAdsState.adDiagnostics.consecutiveRewardedFailures})"
+
+                        Text(
+                            text = "Plan & Ads",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        DiagRow("plan_gating_enabled", effCfg.planGatingEnabled.toString())
+                        DiagRow("ads_enabled_transport", effCfg.adsEnabledTransport.toString())
+                        DiagRow("Tier (raw / effective)", "${p.rawTier.name} / ${p.effectiveTier.name}")
+                        DiagRow("Trip mode", p.tripMode.name)
+                        DiagRow("Resolution reason", p.reason.name)
+                        DiagRow("Plan valid until (IST)", validText)
+                        DiagRow("Plan grace until (IST)", graceText)
+                        DiagRow("Clock tamper suspected", p.isClockTamperSuspected.toString())
+                        DiagRow("Last trusted server time", trustedText)
+                        DiagRow(
+                            "UMP consent",
+                            "${planAndAdsState.consentState.statusLabel} (canRequest=${planAndAdsState.consentState.canRequestAds})"
+                        )
+                        DiagRow(
+                            "Rewarded credits",
+                            "${planAndAdsState.rewardedCredits.credits} / ${effCfg.freeTripAdCreditsRequired}"
+                        )
+                        DiagRow("Rewarded fail-open", failOpenText)
                     }
                 }
 

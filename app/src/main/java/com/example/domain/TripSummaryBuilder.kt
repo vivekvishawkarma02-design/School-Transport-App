@@ -22,6 +22,7 @@ class TripSummaryBuilder {
     private var startedAtMs: Long = 0L
     private var stops: List<BusStop> = emptyList()
     private var hasStopCoordinates: Boolean = false
+    private var isManualMode: Boolean = false
 
     private var lastAcceptedSample: LocationSample? = null
     private var lastGoodFixOrStartMs: Long = 0L
@@ -29,6 +30,16 @@ class TripSummaryBuilder {
 
     private val arrivalMap = LinkedHashMap<Int, StopArrivalState>()
     private var currentlyInsideStopOrder: Int? = null
+
+    data class ManualStopUndoToken(
+        val stopOrder: Int,
+        val createdNewRecord: Boolean,
+        val previousActiveStopOrder: Int?,
+        val previousDepartedAtMs: Long?,
+        val expiresAtMs: Long
+    ) {
+        fun isExpired(nowMs: Long): Boolean = nowMs > expiresAtMs
+    }
 
     private data class StopArrivalState(
         val order: Int,
@@ -43,7 +54,8 @@ class TripSummaryBuilder {
         driverUid: String,
         shift: RouteShift,
         startedAtMs: Long,
-        stops: List<BusStop>
+        stops: List<BusStop>,
+        isManualMode: Boolean = false
     ) {
         this.orgId = orgId
         this.busKey = busKey
@@ -53,6 +65,7 @@ class TripSummaryBuilder {
         this.startedAtMs = startedAtMs
         this.stops = stops.sortedBy { it.order }
         this.hasStopCoordinates = this.stops.any { it.hasCoordinates }
+        this.isManualMode = isManualMode
         this.lastAcceptedSample = null
         this.lastGoodFixOrStartMs = startedAtMs
         this.cumulativeMeters = 0.0
@@ -146,13 +159,61 @@ class TripSummaryBuilder {
         }
     }
 
+    fun markManualStopReached(stopOrder: Int, nowMs: Long): ManualStopUndoToken? {
+        if (!isManualMode) return null
+        if (stops.none { it.order == stopOrder }) return null
+
+        val prevOrder = currentlyInsideStopOrder?.takeIf { it != stopOrder }
+        val prevState = prevOrder?.let { arrivalMap[it] }
+        val prevDepartedBefore = prevState?.departedAtMs
+        if (prevState != null && (prevState.departedAtMs == null || nowMs > prevState.departedAtMs!!)) {
+            prevState.departedAtMs = nowMs
+        }
+
+        val existing = arrivalMap[stopOrder]
+        val createdNew = if (existing == null && arrivalMap.size < MAX_STOPS_REACHED) {
+            arrivalMap[stopOrder] = StopArrivalState(
+                order = stopOrder,
+                arrivedAtMs = nowMs,
+                departedAtMs = null
+            )
+            true
+        } else {
+            false
+        }
+        currentlyInsideStopOrder = stopOrder
+        return ManualStopUndoToken(
+            stopOrder = stopOrder,
+            createdNewRecord = createdNew,
+            previousActiveStopOrder = prevOrder,
+            previousDepartedAtMs = prevDepartedBefore,
+            expiresAtMs = nowMs + MANUAL_STOP_UNDO_WINDOW_MS
+        )
+    }
+
+    fun undoManualStopReached(token: ManualStopUndoToken, nowMs: Long): Boolean {
+        if (!isManualMode || token.isExpired(nowMs)) return false
+        if (token.createdNewRecord) {
+            arrivalMap.remove(token.stopOrder)
+        }
+        val prevOrder = token.previousActiveStopOrder
+        if (prevOrder != null) {
+            arrivalMap[prevOrder]?.departedAtMs = token.previousDepartedAtMs
+        }
+        currentlyInsideStopOrder = prevOrder
+        return true
+    }
+
+    fun reachedStopOrderSet(): Set<Int> = arrivalMap.keys.toSet()
+
     fun currentDistanceKm(): Double {
+        if (isManualMode) return 0.0
         val km = (cumulativeMeters / 1000.0).coerceIn(0.0, MAX_DISTANCE_KM)
         return (km * 10.0).roundToLong() / 10.0
     }
 
     fun currentStopsReached(): List<StopArrivalRecord> {
-        if (!hasStopCoordinates) return emptyList()
+        if (!isManualMode && !hasStopCoordinates) return emptyList()
         return arrivalMap.values
             .take(MAX_STOPS_REACHED)
             .map { StopArrivalRecord(order = it.order, arrivedAtMs = it.arrivedAtMs, departedAtMs = it.departedAtMs) }
@@ -200,6 +261,7 @@ class TripSummaryBuilder {
         const val STOP_GEOFENCE_METERS = 100.0
         const val MAX_DISTANCE_KM = 500.0
         const val MAX_STOPS_REACHED = 40
+        const val MANUAL_STOP_UNDO_WINDOW_MS = 120_000L
 
         fun buildRecoverySummary(
             orgId: String,

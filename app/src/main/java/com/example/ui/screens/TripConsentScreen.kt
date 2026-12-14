@@ -62,6 +62,7 @@ import com.example.R
 import com.example.location.DeviceLocationHelpers
 import com.example.model.BusSummary
 import com.example.model.RouteShift
+import com.example.model.TripMode
 import com.example.ui.LocalAppStrings
 import com.example.ui.components.DemoDataChip
 import com.example.ui.components.TransportBackdrop
@@ -85,6 +86,7 @@ fun TripConsentFlowScreen(
     isDemoMode: Boolean,
     onAllReadyStartTrip: () -> Unit,
     onBack: () -> Unit,
+    tripMode: TripMode = TripMode.GPS,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -186,18 +188,23 @@ fun TripConsentFlowScreen(
                         locationNoticeUrl = locationNoticeUrl,
                         onOpenNoticeUrl = { url -> openExternalHttpsUrl(context, url) },
                         onAgreeClick = {
-                            val next = evaluatePostConsentStep()
-                            val fineReady = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-                            val notifReady = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                                hasPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                            val gpsReady = isDemoMode || DeviceLocationHelpers.isLocationEnabled(context)
-                            if (fineReady && notifReady && gpsReady) {
+                            if (tripMode == TripMode.MANUAL) {
                                 onAllReadyStartTrip()
                             } else {
-                                step = next
+                                val next = evaluatePostConsentStep()
+                                val fineReady = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+                                val notifReady = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                                    hasPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                                val gpsReady = isDemoMode || DeviceLocationHelpers.isLocationEnabled(context)
+                                if (fineReady && notifReady && gpsReady) {
+                                    onAllReadyStartTrip()
+                                } else {
+                                    step = next
+                                }
                             }
                         },
                         onCancel = onBack,
+                        tripMode = tripMode,
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
@@ -278,6 +285,7 @@ fun TripConsentContent(
     onOpenNoticeUrl: (String) -> Unit,
     onAgreeClick: () -> Unit,
     onCancel: () -> Unit,
+    tripMode: TripMode = TripMode.GPS,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -310,7 +318,11 @@ fun TripConsentContent(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = strings.str(R.string.trip_consent_subtitle, busLabel),
+                            text = if (tripMode == TripMode.MANUAL) {
+                                strings.str(R.string.trip_consent_manual_subtitle, busLabel)
+                            } else {
+                                strings.str(R.string.trip_consent_subtitle, busLabel)
+                            },
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
@@ -326,12 +338,20 @@ fun TripConsentContent(
 
                 DisclosureBlock(
                     heading = strings.str(R.string.trip_consent_shared_heading),
-                    body = strings.str(R.string.trip_consent_shared_body)
+                    body = if (tripMode == TripMode.MANUAL) {
+                        strings.str(R.string.trip_consent_manual_shared_body)
+                    } else {
+                        strings.str(R.string.trip_consent_shared_body)
+                    }
                 )
 
                 DisclosureBlock(
                     heading = strings.str(R.string.trip_consent_not_shared_heading),
-                    body = strings.str(R.string.trip_consent_not_shared_body)
+                    body = if (tripMode == TripMode.MANUAL) {
+                        strings.str(R.string.trip_consent_manual_not_shared_body)
+                    } else {
+                        strings.str(R.string.trip_consent_not_shared_body)
+                    }
                 )
 
                 DisclosureBlock(
@@ -387,7 +407,13 @@ fun TripConsentContent(
                 ) {
                     Icon(Icons.Rounded.LocationOn, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.str(R.string.trip_consent_agree_button))
+                    Text(
+                        if (tripMode == TripMode.MANUAL) {
+                            strings.str(R.string.trip_consent_manual_agree_button)
+                        } else {
+                            strings.str(R.string.trip_consent_agree_button)
+                        }
+                    )
                 }
 
                 OutlinedButton(

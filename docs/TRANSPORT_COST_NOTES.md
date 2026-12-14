@@ -63,3 +63,11 @@ Assuming a typical school bus runs **2 trips/day** (Morning + Evening):
 4. **8-Day TTL Cleanup (`expireAtMs`):**
    - Every `childBusStatus` (`date + 8 days`) and `busTrips` (`endedAtMs + 8 days`) document includes `expireAtMs` so Firestore TTL can automatically expire old daily status and weekly summary docs without custom cron jobs.
 
+---
+
+## 5. T7 Plan-Gating Cost Impact (`plan_gating_enabled = true`)
+
+- **`PAID` Vehicles:** `PingPolicyConfig.forResolvedPlan(...)` enforces **`120s` (2-minute) ping interval** for both near and far pings (stationary suppression + accuracy + daily caps stay active), reducing live-tracking writes during steady routes (`~1` start + `~30` pings + `1` end = **`~32` `busLive` writes per 60-minute trip** -> **`~64` writes/bus/day** across 2 trips).
+- **`FREE` & `OVER_LIMIT` Vehicles:** **`0` `busLive` writes** and **`0` pre-trip `busLive` conflict reads** (`TripMode.MANUAL`), saving 100% of live GPS location writes while retaining boarding/drop marks and manual-stop `busTrips` summaries.
+
+

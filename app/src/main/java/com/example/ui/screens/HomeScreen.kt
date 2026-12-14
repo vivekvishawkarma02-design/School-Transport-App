@@ -70,6 +70,7 @@ import com.example.data.TripSessionState
 import com.example.domain.DriverChecksClassifier
 import com.example.domain.ExpirySeverity
 import com.example.domain.IstDateClassifier
+import com.example.domain.ResolvedVehiclePlan
 import com.example.domain.SystemTimeProvider
 import com.example.domain.TimeProvider
 import com.example.domain.VehicleCheckDisplay
@@ -81,15 +82,20 @@ import com.example.model.BusStatus
 import com.example.model.BusStop
 import com.example.model.BusSummary
 import com.example.model.RouteShift
+import com.example.model.TripMode
 import com.example.ui.LocalAppStrings
+import com.example.ui.RewardedGateDialogState
 import com.example.ui.components.AccessInactiveTopBanner
 import com.example.ui.components.DemoDataChip
 import com.example.ui.components.DriverChecksCard
 import com.example.ui.components.HomeBoardingAndHistoryCard
 import com.example.ui.components.LogoLoadingCard
 import com.example.ui.components.PillGroup
+import com.example.ui.components.RewardedTripGateDialog
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TransportCard
+import com.example.ui.components.VehiclePlanNoticesCard
+import com.example.ui.components.VehiclePlanStatusChips
 import com.example.ui.components.appTestTag
 import com.example.ui.theme.LocalTransportColors
 
@@ -123,6 +129,13 @@ fun HomeScreen(
     onOpenWaitingStatus: () -> Unit = {},
     accessState: DriverAccessState = DriverAccessState(),
     onCheckAgainAccess: () -> Unit = {},
+    resolvedPlan: ResolvedVehiclePlan = ResolvedVehiclePlan(),
+    planGatingEnabled: Boolean = false,
+    hasAdBannerBelow: Boolean = false,
+    pendingRewardedGate: RewardedGateDialogState? = null,
+    onWatchRewardedAd: () -> Unit = {},
+    onContinueFailOpenGate: () -> Unit = {},
+    onDismissRewardedGate: () -> Unit = {},
     timeProvider: TimeProvider = SystemTimeProvider,
     modifier: Modifier = Modifier
 ) {
@@ -158,7 +171,12 @@ fun HomeScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .appTestTag("home_screen"),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = if (hasAdBannerBelow) 184.dp else 112.dp
+            ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -443,6 +461,8 @@ fun HomeScreen(
                     isFromCache = dataState.isFromCache,
                     isDemoSource = isDemoSource,
                     tripState = tripState,
+                    resolvedPlan = resolvedPlan,
+                    planGatingEnabled = planGatingEnabled,
                     otherDriverRunningTrip = otherDriverRunningTrip,
                     isCheckingLiveConflict = isCheckingLiveConflict,
                     isNetworkOnline = isNetworkOnline,
@@ -452,6 +472,15 @@ fun HomeScreen(
                     onStartTripClick = onStartTripClick,
                     onViewRunningTrip = onViewRunningTrip
                 )
+            }
+
+            if (planGatingEnabled) {
+                item {
+                    VehiclePlanNoticesCard(
+                        resolvedPlan = resolvedPlan,
+                        planGatingEnabled = true
+                    )
+                }
             }
 
             val isLinkedDriver = currentUid.isNotBlank() && currentUid in selectedBus.driverUids
@@ -491,6 +520,15 @@ fun HomeScreen(
         }
         }
     }
+
+    if (pendingRewardedGate != null) {
+        RewardedTripGateDialog(
+            state = pendingRewardedGate,
+            onWatchAd = onWatchRewardedAd,
+            onContinueFailOpen = onContinueFailOpenGate,
+            onDismiss = onDismissRewardedGate
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -501,6 +539,8 @@ private fun BusSummaryHeaderCard(
     isFromCache: Boolean,
     isDemoSource: Boolean,
     tripState: TripSessionState,
+    resolvedPlan: ResolvedVehiclePlan,
+    planGatingEnabled: Boolean,
     otherDriverRunningTrip: BusLiveSnapshot?,
     isCheckingLiveConflict: Boolean,
     isNetworkOnline: Boolean,
@@ -619,6 +659,11 @@ private fun BusSummaryHeaderCard(
             }
         }
 
+        VehiclePlanStatusChips(
+            resolvedPlan = resolvedPlan,
+            planGatingEnabled = planGatingEnabled
+        )
+
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -684,12 +729,13 @@ private fun BusSummaryHeaderCard(
                 }
 
                 val isOtherTripActive = tripState.isTripActiveOrStarting && tripState.busKey != bus.busKey
+                val isManualMode = planGatingEnabled && resolvedPlan.tripMode == TripMode.MANUAL
                 val disabledReason = when {
                     bus.status != BusStatus.ACTIVE -> strings.str(R.string.trip_disabled_inactive)
                     !bus.hasAnyStops -> strings.str(R.string.trip_disabled_no_stops)
-                    !isDemoSource && !isNetworkOnline -> strings.str(R.string.trip_disabled_offline)
-                    otherDriverRunningTrip != null -> strings.str(R.string.trip_disabled_other_driver)
-                    isCheckingLiveConflict -> strings.str(R.string.trip_checking_status)
+                    !isManualMode && !isDemoSource && !isNetworkOnline -> strings.str(R.string.trip_disabled_offline)
+                    !isManualMode && otherDriverRunningTrip != null -> strings.str(R.string.trip_disabled_other_driver)
+                    !isManualMode && isCheckingLiveConflict -> strings.str(R.string.trip_checking_status)
                     else -> null
                 }
 

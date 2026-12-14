@@ -1,6 +1,7 @@
 package com.example.model
 
 import androidx.annotation.Keep
+import com.example.domain.VehiclePlan
 
 @Keep
 enum class BusStatus {
@@ -14,6 +15,19 @@ enum class RouteShift {
     MORNING,
     EVENING,
     BOTH
+}
+
+@Keep
+enum class TripMode {
+    GPS,
+    MANUAL
+}
+
+@Keep
+enum class VehicleTier {
+    PAID,
+    FREE,
+    OVER_LIMIT
 }
 
 @Keep
@@ -85,7 +99,8 @@ data class BusSummary(
     val lastLinkCode: String? = null,
     val routes: List<BusRoute> = emptyList(),
     val vehicleChecks: VehicleChecks? = null,
-    val driverChecks: DriverChecks? = null
+    val driverChecks: DriverChecks? = null,
+    val vehiclePlan: VehiclePlan = VehiclePlan()
 ) {
     val totalStops: Int
         get() = routes.sumOf { it.stops.size }

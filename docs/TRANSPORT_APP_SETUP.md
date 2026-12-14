@@ -50,6 +50,11 @@ GitHub repo -> **Settings -> Secrets and variables -> Actions -> New repository 
 | `STORE_PASSWORD` | Upload keystore ka store password |
 | `KEY_PASSWORD` | Upload key ka password |
 | `KEY_ALIAS` *(optional)* | Agar alias `"upload"` se alag hai toh daalein; warna default `"upload"` use hoga |
+| `ADMOB_APP_ID_TRANSPORT` *(optional)* | AdMob Android App ID (`ca-app-pub-...~...`) release APK/AAB ke liye; blank rehne par ads OFF rehte hain |
+| `ADMOB_BANNER_TRANSPORT` *(optional)* | Banner Ad Unit ID (`ca-app-pub-.../...`) for FREE/OVER_LIMIT vehicles |
+| `ADMOB_INTERSTITIAL_TRANSPORT` *(optional)* | Interstitial Ad Unit ID (`ca-app-pub-.../...`) trip summary ke baad ke liye |
+| `ADMOB_APPOPEN_TRANSPORT` *(optional)* | App Open Ad Unit ID (`ca-app-pub-.../...`) startup cadence ke liye |
+| `ADMOB_REWARDED_TRANSPORT` *(optional)* | Rewarded Ad Unit ID (`ca-app-pub-.../...`) optional FREE/OVER_LIMIT trip start gate ke liye |
 
 > Agar `release-aab.yml` run karte waqt koi required secret missing hoga toh workflow turant clear error dekar fail ho jayega.
 
@@ -73,6 +78,13 @@ Firebase Console -> **Engage -> Remote Config** mein ye parameters add/verify ka
 | `join_requested_role` | `"OTHER"` *(M13 `"single"` mode value)* | `joinRequests/{uid}.requestedRole` value sent when `join_role_mode = "single"` |
 | `join_role_mode` | `"single"` *(later `"by_choice"` after M13 deploys)* | `"single"` sends `join_requested_role`; `"by_choice"` sends `"DRIVER"` / `"HELPER"` / `"OTHER"` from driver's choice |
 | `write_expire_at_timestamp` | `false` *(later `true` for Firestore TTL)* | Writes Firestore `Timestamp` field `expireAt` alongside `expireAtMs` on `childBusStatus` CREATE and `busTrips` CREATE |
+| `plan_gating_enabled` | `false` *(default OFF; `true` when M14 ready)* | Enables `PAID` / `FREE` / `OVER_LIMIT` gating & ads rules (`false` = today's GPS behavior, zero ads) |
+| `ads_enabled_transport` | `true` | Global ads kill-switch inside `FREE` / `OVER_LIMIT` when `plan_gating_enabled = true` |
+| `transport_banner_refresh_sec` | `60` *(clamped `30..300`)* | Anchored banner refresh cadence (seconds) |
+| `transport_startup_interval_min` | `30` *(clamped `10..240`)* | Minimum gap (minutes) between startup App Open ads |
+| `transport_interstitial_min_gap_min` | `5` *(clamped `1..60`)* | Minimum gap (minutes) between post-summary interstitial ads |
+| `free_trip_ad_credits_required` | `4` *(clamped `0..6`)* | Rewarded ad credits required before starting a free trip (`0` = no gate) |
+| `rewarded_gate_fail_open` | `true` | Fail-open after 3 failures or 60s wait so driver is never stuck |
 
 Publish changes par click karna na bhulein.
 
@@ -163,3 +175,18 @@ Publish changes par click karna na bhulein.
    - **Settings** screen par **"Simulate membership removed (Demo)"** switch ON karein.
    - Koi active trip chalayein ya **Boarding & Drop** / **Add Bus** par write attempt karein -> turant local trip pause/stop hoga, pending boarding marks aur trip summary DataStore mein safe rahenge, aur **Home** / **Trip Running** ke top par full-width banner (`"Your school access is not active..."`) aur **"Check again"** button dikhega.
    - Switch wapas OFF karke **"Check again"** tap karein -> pending marks aur trip summary automatically order mein upload ho jaayenge aur **Settings -> Link check -> Access** card clear ho jaayega.
+
+---
+
+## 11. T7: Plan Gating & Ads Testing Guide (Hinglish)
+
+1. **Default Safe Behaviour (`plan_gating_enabled = false`):**
+   - Naya update lagane par jab tak Remote Config mein `plan_gating_enabled = true` nahi karte, har bus pehle jaisa hi chalega (live GPS ON, koi ad nahi, koi AdMob SDK initialize nahi).
+2. **Demo Mode Mein Sab Tiers Check Karein (`Settings -> Simulate plan gating (Demo)` ON karein):**
+   - **Bus 07 (`PAID`):** Home par **"GPS"** chip dikhegi, zero ads dikhenge, aur trip har **2 minute (120s)** par GPS bhejega.
+   - **Bus 08 (`FREE`):** Home par **"Manual stops"** chip + static line (`"To remove ads or enable GPS, talk to your school."`) + Demo ad slot dikhega. **Start trip** dabane par **Quick ad before trip** dialog khulega (4 Demo rewarded ads dekhein ya **"Simulate rewarded ad failure (Demo)"** ON karke 3 failures ke baad fail-open message `"Ad not available — you can start the trip now."` dekh kar trip shuru karein). Running screen par GPS ke bina **"Reached [stop name]"** aur **Undo** test karein.
+   - **Bus 09 (`OVER_LIMIT`):** **"Not in plan"** + **"Manual stops"** chip aur shaant sandesh (`"This vehicle is not covered by your school's plan. Ask your school office."`) dikhega.
+   - **Bus 10 (`PAID` Expired):** **"Plan expired"** + **"Manual stops"** chip aur `"Your school's plan has expired."` dikhega.
+3. **Production AdMob & M14 Cutover:**
+   - GitHub Secrets mein 5 `ADMOB_*_TRANSPORT` keys add karein, M14 main app update se `busSummaries` par `planTier` publish hone dein, phir Firebase Remote Config mein `plan_gating_enabled = true` Publish karein. Details ke liye `docs/TRANSPORT_PLAN_BEHAVIOUR.md` dekhein.
+

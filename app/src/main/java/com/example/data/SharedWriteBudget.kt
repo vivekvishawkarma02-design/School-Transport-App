@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.IstDateClassifier
 import com.example.domain.TimeProvider
 import com.example.model.RouteShift
+import com.example.model.TripMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,7 +28,8 @@ data class PersistedActiveTrip(
     val shift: RouteShift,
     val startedAtMs: Long,
     val pingsSent: Int,
-    val lastPingAtMs: Long?
+    val lastPingAtMs: Long?,
+    val tripMode: TripMode = TripMode.GPS
 )
 
 data class PendingEndWrite(
@@ -124,6 +126,8 @@ class DataStoreTripBudgetStore(context: Context) : TripBudgetStore {
         val startedAtMs = prefs[KEY_STARTED_AT_MS] ?: 0L
         val pingsSent = prefs[KEY_PINGS_SENT] ?: 0
         val lastPing = prefs[KEY_LAST_PING_MS]?.takeIf { it > 0L }
+        val modeName = prefs[KEY_TRIP_MODE] ?: TripMode.GPS.name
+        val tripMode = enumValues<TripMode>().firstOrNull { it.name == modeName } ?: TripMode.GPS
         return PersistedActiveTrip(
             orgId = orgId,
             busKey = busKey,
@@ -132,7 +136,8 @@ class DataStoreTripBudgetStore(context: Context) : TripBudgetStore {
             shift = shift,
             startedAtMs = startedAtMs,
             pingsSent = pingsSent,
-            lastPingAtMs = lastPing
+            lastPingAtMs = lastPing,
+            tripMode = tripMode
         )
     }
 
@@ -147,6 +152,7 @@ class DataStoreTripBudgetStore(context: Context) : TripBudgetStore {
                 prefs.remove(KEY_STARTED_AT_MS)
                 prefs.remove(KEY_PINGS_SENT)
                 prefs.remove(KEY_LAST_PING_MS)
+                prefs.remove(KEY_TRIP_MODE)
             } else {
                 prefs[KEY_TRIP_ID] = trip.tripId
                 prefs[KEY_ORG_ID] = trip.orgId
@@ -155,6 +161,7 @@ class DataStoreTripBudgetStore(context: Context) : TripBudgetStore {
                 prefs[KEY_SHIFT] = trip.shift.name
                 prefs[KEY_STARTED_AT_MS] = trip.startedAtMs
                 prefs[KEY_PINGS_SENT] = trip.pingsSent
+                prefs[KEY_TRIP_MODE] = trip.tripMode.name
                 if (trip.lastPingAtMs != null) {
                     prefs[KEY_LAST_PING_MS] = trip.lastPingAtMs
                 } else {
@@ -214,6 +221,7 @@ class DataStoreTripBudgetStore(context: Context) : TripBudgetStore {
         private val KEY_STARTED_AT_MS = longPreferencesKey("active_trip_started_at_ms")
         private val KEY_PINGS_SENT = intPreferencesKey("active_trip_pings_sent")
         private val KEY_LAST_PING_MS = longPreferencesKey("active_trip_last_ping_ms")
+        private val KEY_TRIP_MODE = stringPreferencesKey("active_trip_mode")
 
         private val KEY_PENDING_END_TRIP_ID = stringPreferencesKey("pending_end_trip_id")
         private val KEY_PENDING_END_ORG_ID = stringPreferencesKey("pending_end_org_id")

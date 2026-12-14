@@ -48,7 +48,14 @@ data class AppConfigState(
     val tripMaxMinutes: Int = DEFAULT_TRIP_MAX_MINUTES,
     val joinRequestedRoleRaw: String = DEFAULT_JOIN_REQUESTED_ROLE,
     val joinRoleModeRaw: String = DEFAULT_JOIN_ROLE_MODE,
-    val writeExpireAtTimestamp: Boolean = DEFAULT_WRITE_EXPIRE_AT_TIMESTAMP
+    val writeExpireAtTimestamp: Boolean = DEFAULT_WRITE_EXPIRE_AT_TIMESTAMP,
+    val planGatingEnabled: Boolean = DEFAULT_PLAN_GATING_ENABLED,
+    val adsEnabledTransport: Boolean = DEFAULT_ADS_ENABLED_TRANSPORT,
+    val transportBannerRefreshSec: Int = DEFAULT_BANNER_REFRESH_SEC,
+    val transportStartupIntervalMin: Int = DEFAULT_STARTUP_INTERVAL_MIN,
+    val transportInterstitialMinGapMin: Int = DEFAULT_INTERSTITIAL_MIN_GAP_MIN,
+    val freeTripAdCreditsRequired: Int = DEFAULT_FREE_TRIP_AD_CREDITS_REQUIRED,
+    val rewardedGateFailOpen: Boolean = DEFAULT_REWARDED_GATE_FAIL_OPEN
 ) {
     val effectiveJoinRequestedRole: String
         get() = com.example.domain.OrgJoinPayloadBuilder.resolveRequestedRole(joinRequestedRoleRaw)
@@ -77,6 +84,22 @@ data class AppConfigState(
         const val DEFAULT_JOIN_ROLE_MODE = "single"
         const val DEFAULT_WRITE_EXPIRE_AT_TIMESTAMP = false
 
+        const val DEFAULT_PLAN_GATING_ENABLED = false
+        const val DEFAULT_ADS_ENABLED_TRANSPORT = true
+        const val DEFAULT_BANNER_REFRESH_SEC = 60
+        const val MIN_BANNER_REFRESH_SEC = 30
+        const val MAX_BANNER_REFRESH_SEC = 300
+        const val DEFAULT_STARTUP_INTERVAL_MIN = 30
+        const val MIN_STARTUP_INTERVAL_MIN = 10
+        const val MAX_STARTUP_INTERVAL_MIN = 240
+        const val DEFAULT_INTERSTITIAL_MIN_GAP_MIN = 5
+        const val MIN_INTERSTITIAL_MIN_GAP_MIN = 1
+        const val MAX_INTERSTITIAL_MIN_GAP_MIN = 60
+        const val DEFAULT_FREE_TRIP_AD_CREDITS_REQUIRED = 4
+        const val MIN_FREE_TRIP_AD_CREDITS_REQUIRED = 0
+        const val MAX_FREE_TRIP_AD_CREDITS_REQUIRED = 6
+        const val DEFAULT_REWARDED_GATE_FAIL_OPEN = true
+
         fun clampPingNearSeconds(raw: Long): Int =
             raw.coerceIn(MIN_PING_NEAR_SECONDS.toLong(), MAX_PING_NEAR_SECONDS.toLong()).toInt()
 
@@ -93,6 +116,71 @@ data class AppConfigState(
             is Boolean -> raw
             is String -> raw.trim().equals("true", ignoreCase = true)
             else -> false
+        }
+
+        fun parsePlanGatingEnabled(raw: Any?): Boolean = when (raw) {
+            is Boolean -> raw
+            is String -> raw.trim().equals("true", ignoreCase = true)
+            else -> false
+        }
+
+        fun parseAdsEnabledTransport(raw: Any?): Boolean = when (raw) {
+            is Boolean -> raw
+            is String -> {
+                val t = raw.trim()
+                when {
+                    t.isEmpty() -> DEFAULT_ADS_ENABLED_TRANSPORT
+                    t.equals("true", ignoreCase = true) -> true
+                    t.equals("false", ignoreCase = true) -> false
+                    else -> false
+                }
+            }
+            null -> DEFAULT_ADS_ENABLED_TRANSPORT
+            else -> false
+        }
+
+        fun parseRewardedGateFailOpen(raw: Any?): Boolean = when (raw) {
+            is Boolean -> raw
+            is String -> {
+                val t = raw.trim()
+                when {
+                    t.isEmpty() -> DEFAULT_REWARDED_GATE_FAIL_OPEN
+                    t.equals("true", ignoreCase = true) -> true
+                    t.equals("false", ignoreCase = true) -> false
+                    else -> DEFAULT_REWARDED_GATE_FAIL_OPEN
+                }
+            }
+            null -> DEFAULT_REWARDED_GATE_FAIL_OPEN
+            else -> DEFAULT_REWARDED_GATE_FAIL_OPEN
+        }
+
+        fun clampBannerRefreshSec(raw: Any?): Int = parseLongOrNull(raw)
+            ?.coerceIn(MIN_BANNER_REFRESH_SEC.toLong(), MAX_BANNER_REFRESH_SEC.toLong())
+            ?.toInt()
+            ?: DEFAULT_BANNER_REFRESH_SEC
+
+        fun clampStartupIntervalMin(raw: Any?): Int = parseLongOrNull(raw)
+            ?.coerceIn(MIN_STARTUP_INTERVAL_MIN.toLong(), MAX_STARTUP_INTERVAL_MIN.toLong())
+            ?.toInt()
+            ?: DEFAULT_STARTUP_INTERVAL_MIN
+
+        fun clampInterstitialMinGapMin(raw: Any?): Int = parseLongOrNull(raw)
+            ?.coerceIn(MIN_INTERSTITIAL_MIN_GAP_MIN.toLong(), MAX_INTERSTITIAL_MIN_GAP_MIN.toLong())
+            ?.toInt()
+            ?: DEFAULT_INTERSTITIAL_MIN_GAP_MIN
+
+        fun clampFreeTripCreditsRequired(raw: Any?): Int = parseLongOrNull(raw)
+            ?.coerceIn(MIN_FREE_TRIP_AD_CREDITS_REQUIRED.toLong(), MAX_FREE_TRIP_AD_CREDITS_REQUIRED.toLong())
+            ?.toInt()
+            ?: DEFAULT_FREE_TRIP_AD_CREDITS_REQUIRED
+
+        private fun parseLongOrNull(raw: Any?): Long? = when (raw) {
+            is Number -> {
+                val d = raw.toDouble()
+                if (d.isFinite()) d.toLong() else null
+            }
+            is String -> raw.trim().toLongOrNull()
+            else -> null
         }
 
         fun normalizeJoinRoleMode(raw: String?): String =
@@ -159,7 +247,14 @@ class AppConfigManager(context: Context) {
                     KEY_TRIP_MAX_MINUTES to AppConfigState.DEFAULT_TRIP_MAX_MINUTES.toLong(),
                     KEY_JOIN_REQUESTED_ROLE to AppConfigState.DEFAULT_JOIN_REQUESTED_ROLE,
                     KEY_JOIN_ROLE_MODE to AppConfigState.DEFAULT_JOIN_ROLE_MODE,
-                    KEY_WRITE_EXPIRE_AT_TIMESTAMP to AppConfigState.DEFAULT_WRITE_EXPIRE_AT_TIMESTAMP
+                    KEY_WRITE_EXPIRE_AT_TIMESTAMP to AppConfigState.DEFAULT_WRITE_EXPIRE_AT_TIMESTAMP,
+                    KEY_PLAN_GATING_ENABLED to AppConfigState.DEFAULT_PLAN_GATING_ENABLED,
+                    KEY_ADS_ENABLED_TRANSPORT to AppConfigState.DEFAULT_ADS_ENABLED_TRANSPORT,
+                    KEY_TRANSPORT_BANNER_REFRESH_SEC to AppConfigState.DEFAULT_BANNER_REFRESH_SEC.toLong(),
+                    KEY_TRANSPORT_STARTUP_INTERVAL_MIN to AppConfigState.DEFAULT_STARTUP_INTERVAL_MIN.toLong(),
+                    KEY_TRANSPORT_INTERSTITIAL_MIN_GAP_MIN to AppConfigState.DEFAULT_INTERSTITIAL_MIN_GAP_MIN.toLong(),
+                    KEY_FREE_TRIP_AD_CREDITS_REQUIRED to AppConfigState.DEFAULT_FREE_TRIP_AD_CREDITS_REQUIRED.toLong(),
+                    KEY_REWARDED_GATE_FAIL_OPEN to AppConfigState.DEFAULT_REWARDED_GATE_FAIL_OPEN
                 )
                 rc.setDefaultsAsync(defaults).await()
 
@@ -210,13 +305,44 @@ class AppConfigManager(context: Context) {
         )
         val writeExpireAtTimestamp = try {
             val rawVal = rc.getValue(KEY_WRITE_EXPIRE_AT_TIMESTAMP).asString()
-            if (rawVal.isNotBlank()) {
-                AppConfigState.parseWriteExpireAtFlag(rawVal)
-            } else {
-                false
-            }
+            if (rawVal.isNotBlank()) AppConfigState.parseWriteExpireAtFlag(rawVal) else false
         } catch (_: Exception) {
             false
+        }
+        val planGatingEnabled = try {
+            AppConfigState.parsePlanGatingEnabled(rc.getValue(KEY_PLAN_GATING_ENABLED).asString())
+        } catch (_: Exception) {
+            AppConfigState.DEFAULT_PLAN_GATING_ENABLED
+        }
+        val adsEnabledTransport = try {
+            AppConfigState.parseAdsEnabledTransport(rc.getValue(KEY_ADS_ENABLED_TRANSPORT).asString())
+        } catch (_: Exception) {
+            AppConfigState.DEFAULT_ADS_ENABLED_TRANSPORT
+        }
+        val bannerRefreshSec = try {
+            AppConfigState.clampBannerRefreshSec(rc.getValue(KEY_TRANSPORT_BANNER_REFRESH_SEC).asString())
+        } catch (_: Exception) {
+            AppConfigState.DEFAULT_BANNER_REFRESH_SEC
+        }
+        val startupIntervalMin = try {
+            AppConfigState.clampStartupIntervalMin(rc.getValue(KEY_TRANSPORT_STARTUP_INTERVAL_MIN).asString())
+        } catch (_: Exception) {
+            AppConfigState.DEFAULT_STARTUP_INTERVAL_MIN
+        }
+        val interstitialMinGapMin = try {
+            AppConfigState.clampInterstitialMinGapMin(rc.getValue(KEY_TRANSPORT_INTERSTITIAL_MIN_GAP_MIN).asString())
+        } catch (_: Exception) {
+            AppConfigState.DEFAULT_INTERSTITIAL_MIN_GAP_MIN
+        }
+        val freeTripAdCreditsRequired = try {
+            AppConfigState.clampFreeTripCreditsRequired(rc.getValue(KEY_FREE_TRIP_AD_CREDITS_REQUIRED).asString())
+        } catch (_: Exception) {
+            AppConfigState.DEFAULT_FREE_TRIP_AD_CREDITS_REQUIRED
+        }
+        val rewardedGateFailOpen = try {
+            AppConfigState.parseRewardedGateFailOpen(rc.getValue(KEY_REWARDED_GATE_FAIL_OPEN).asString())
+        } catch (_: Exception) {
+            AppConfigState.DEFAULT_REWARDED_GATE_FAIL_OPEN
         }
 
         val appCheckState = if (appCheckFlag) {
@@ -234,6 +360,8 @@ class AppConfigManager(context: Context) {
             crashlytics.setCustomKey("join_requested_role", joinRequestedRoleRaw)
             crashlytics.setCustomKey("join_role_mode", joinRoleModeRaw)
             crashlytics.setCustomKey("write_expire_at_timestamp", writeExpireAtTimestamp)
+            crashlytics.setCustomKey("plan_gating_enabled", planGatingEnabled)
+            crashlytics.setCustomKey("ads_enabled_transport", adsEnabledTransport)
         }
 
         _configState.value = AppConfigState(
@@ -251,7 +379,14 @@ class AppConfigManager(context: Context) {
             tripMaxMinutes = tripMaxMinutes,
             joinRequestedRoleRaw = joinRequestedRoleRaw,
             joinRoleModeRaw = joinRoleModeRaw,
-            writeExpireAtTimestamp = writeExpireAtTimestamp
+            writeExpireAtTimestamp = writeExpireAtTimestamp,
+            planGatingEnabled = planGatingEnabled,
+            adsEnabledTransport = adsEnabledTransport,
+            transportBannerRefreshSec = bannerRefreshSec,
+            transportStartupIntervalMin = startupIntervalMin,
+            transportInterstitialMinGapMin = interstitialMinGapMin,
+            freeTripAdCreditsRequired = freeTripAdCreditsRequired,
+            rewardedGateFailOpen = rewardedGateFailOpen
         )
     }
 
@@ -293,5 +428,12 @@ class AppConfigManager(context: Context) {
         const val KEY_JOIN_REQUESTED_ROLE = "join_requested_role"
         const val KEY_JOIN_ROLE_MODE = "join_role_mode"
         const val KEY_WRITE_EXPIRE_AT_TIMESTAMP = "write_expire_at_timestamp"
+        const val KEY_PLAN_GATING_ENABLED = "plan_gating_enabled"
+        const val KEY_ADS_ENABLED_TRANSPORT = "ads_enabled_transport"
+        const val KEY_TRANSPORT_BANNER_REFRESH_SEC = "transport_banner_refresh_sec"
+        const val KEY_TRANSPORT_STARTUP_INTERVAL_MIN = "transport_startup_interval_min"
+        const val KEY_TRANSPORT_INTERSTITIAL_MIN_GAP_MIN = "transport_interstitial_min_gap_min"
+        const val KEY_FREE_TRIP_AD_CREDITS_REQUIRED = "free_trip_ad_credits_required"
+        const val KEY_REWARDED_GATE_FAIL_OPEN = "rewarded_gate_fail_open"
     }
 }

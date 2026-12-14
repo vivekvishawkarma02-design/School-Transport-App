@@ -18,6 +18,8 @@ import com.example.model.BusSummary
 import com.example.model.BusTripSummary
 import com.example.model.RouteShift
 import com.example.model.TripEndedBy
+import com.example.model.TripMode
+import com.example.model.VehicleTier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -77,7 +79,12 @@ data class TripSessionState(
     val lastErrorMessage: String? = null,
     val unclosedTripRecovery: PersistedActiveTrip? = null,
     val pendingOfflineEnd: PendingEndWrite? = null,
-    val isDemoMode: Boolean = false
+    val isDemoMode: Boolean = false,
+    val tripMode: TripMode = TripMode.GPS,
+    val vehicleTier: VehicleTier = VehicleTier.PAID,
+    val manualStopOrdersReached: Set<Int> = emptySet(),
+    val manualStopUndoOrder: Int? = null,
+    val manualStopUndoExpiresAtMs: Long? = null
 ) {
     val isTripActiveOrStarting: Boolean
         get() = phase == TripLifecyclePhase.ACQUIRING_FIRST_FIX ||
@@ -123,6 +130,7 @@ class TripStateMachine(
     private var activeRepository: BusLiveRepository? = null
     private var locationJob: Job? = null
     private var autoEndWatchdogJob: Job? = null
+    private var manualUndoToken: TripSummaryBuilder.ManualStopUndoToken? = null
 
     fun updateBoardingCounts(boardedCount: Int, droppedCount: Int, absentCount: Int) {
         latestBoardedCount = boardedCount.coerceAtLeast(0)
@@ -200,7 +208,9 @@ class TripStateMachine(
         repository: BusLiveRepository,
         locationSource: LocationSource,
         config: PingPolicyConfig,
-        isDemoMode: Boolean
+        isDemoMode: Boolean,
+        tripMode: TripMode = TripMode.GPS,
+        vehicleTier: VehicleTier = VehicleTier.PAID
     ): Result<Unit> = lifecycleMutex.withLock {
         if (_state.value.isTripActiveOrStarting) {
             return Result.success(Unit)
@@ -219,6 +229,69 @@ class TripStateMachine(
                 )
             )
         }
+
+        if (tripMode == TripMode.MANUAL) {
+            val nowMs = timeProvider.nowMs()
+            val tripId = BusLiveRepository.generateTripId()
+            val orderedStops = stops.sortedBy { it.order }
+            activeBus = bus
+            activeRepository = null
+            manualUndoToken = null
+            pingPolicy.reset(tripStartedAtMs = nowMs)
+            summaryBuilder.reset(
+                orgId = bus.orgId,
+                busKey = bus.busKey,
+                tripId = tripId,
+                driverUid = driverUid,
+                shift = shift,
+                startedAtMs = nowMs,
+                stops = orderedStops,
+                isManualMode = true
+            )
+            _completedTripSummary.value = null
+            budget.savePersistedActiveTrip(
+                PersistedActiveTrip(
+                    orgId = bus.orgId,
+                    busKey = bus.busKey,
+                    driverUid = driverUid,
+                    tripId = tripId,
+                    shift = shift,
+                    startedAtMs = nowMs,
+                    pingsSent = 0,
+                    lastPingAtMs = null,
+                    tripMode = TripMode.MANUAL
+                )
+            )
+            _state.value = TripSessionState(
+                phase = TripLifecyclePhase.RUNNING,
+                busKey = bus.busKey,
+                orgId = bus.orgId,
+                busName = bus.busName.ifBlank { bus.busNumber.ifBlank { bus.busKey } },
+                driverUid = driverUid,
+                tripId = tripId,
+                shift = shift,
+                stops = orderedStops,
+                startedAtMs = nowMs,
+                lastPingAtMs = null,
+                nextStopOrder = orderedStops.firstOrNull()?.order,
+                hasStopCoordinates = orderedStops.any { it.hasCoordinates },
+                syncChip = TripSyncChip.SENDING_OK,
+                counters = PingPolicyCounters(),
+                budgetSnapshot = budget.snapshotFor(bus.busKey, 0),
+                budgetLimitNotice = false,
+                unclosedTripRecovery = null,
+                pendingOfflineEnd = _state.value.pendingOfflineEnd,
+                isDemoMode = isDemoMode,
+                tripMode = TripMode.MANUAL,
+                vehicleTier = vehicleTier,
+                manualStopOrdersReached = emptySet(),
+                manualStopUndoOrder = null,
+                manualStopUndoExpiresAtMs = null
+            )
+            startAutoEndWatchdog(config.clampedTripMaxMinutes)
+            return Result.success(Unit)
+        }
+
         val initialBudget = budget.snapshotFor(bus.busKey, 0)
         if (!initialBudget.canWritePing) {
             _state.value = _state.value.copy(
@@ -234,6 +307,7 @@ class TripStateMachine(
         val tripId = BusLiveRepository.generateTripId()
         activeBus = bus
         activeRepository = repository
+        manualUndoToken = null
         pingPolicy.updateConfig(config)
         pingPolicy.reset(tripStartedAtMs = nowMs)
         desiredAccuracy.value = DesiredLocationAccuracy.BALANCED
@@ -247,7 +321,8 @@ class TripStateMachine(
             driverUid = driverUid,
             shift = shift,
             startedAtMs = nowMs,
-            stops = orderedStops
+            stops = orderedStops,
+            isManualMode = false
         )
         _completedTripSummary.value = null
         val persisted = PersistedActiveTrip(
@@ -258,7 +333,8 @@ class TripStateMachine(
             shift = shift,
             startedAtMs = nowMs,
             pingsSent = 0,
-            lastPingAtMs = null
+            lastPingAtMs = null,
+            tripMode = TripMode.GPS
         )
         budget.savePersistedActiveTrip(persisted)
 
@@ -281,13 +357,67 @@ class TripStateMachine(
             budgetLimitNotice = false,
             unclosedTripRecovery = null,
             pendingOfflineEnd = _state.value.pendingOfflineEnd,
-            isDemoMode = isDemoMode
+            isDemoMode = isDemoMode,
+            tripMode = TripMode.GPS,
+            vehicleTier = vehicleTier
         )
 
         onStartPlatformService(_state.value.busName)
         startAutoEndWatchdog(config.clampedTripMaxMinutes)
         startLocationCollector(bus, driverUid, shift, tripId, orderedStops, repository, locationSource, isDemoMode)
         return Result.success(Unit)
+    }
+
+    fun markManualStopReached(stopOrder: Int): Boolean {
+        val current = _state.value
+        if (current.phase != TripLifecyclePhase.RUNNING || current.tripMode != TripMode.MANUAL) {
+            return false
+        }
+        val token = summaryBuilder.markManualStopReached(stopOrder, timeProvider.nowMs()) ?: return false
+        manualUndoToken = token
+        val reached = summaryBuilder.reachedStopOrderSet()
+        val nextStop = current.stops.firstOrNull { it.order > stopOrder && it.order !in reached }
+            ?: current.stops.firstOrNull { it.order !in reached }
+        val matched = current.stops.firstOrNull { it.order == stopOrder }
+        _state.value = current.copy(
+            manualStopOrdersReached = reached,
+            nearestStopOrder = stopOrder,
+            nearestStopName = matched?.stopName,
+            nextStopOrder = nextStop?.order,
+            atStop = true,
+            manualStopUndoOrder = token.stopOrder,
+            manualStopUndoExpiresAtMs = token.expiresAtMs
+        )
+        return true
+    }
+
+    fun undoLastManualStop(): Boolean {
+        val current = _state.value
+        val token = manualUndoToken ?: return false
+        if (current.phase != TripLifecyclePhase.RUNNING || current.tripMode != TripMode.MANUAL) {
+            return false
+        }
+        val restored = summaryBuilder.undoManualStopReached(token, timeProvider.nowMs())
+        manualUndoToken = null
+        if (!restored) {
+            _state.value = current.copy(manualStopUndoOrder = null, manualStopUndoExpiresAtMs = null)
+            return false
+        }
+        val reached = summaryBuilder.reachedStopOrderSet()
+        val nextStop = current.stops.firstOrNull { it.order !in reached }
+        val activeStop = token.previousActiveStopOrder?.let { ord ->
+            current.stops.firstOrNull { it.order == ord }
+        }
+        _state.value = current.copy(
+            manualStopOrdersReached = reached,
+            nearestStopOrder = activeStop?.order,
+            nearestStopName = activeStop?.stopName,
+            nextStopOrder = nextStop?.order,
+            atStop = activeStop != null,
+            manualStopUndoOrder = null,
+            manualStopUndoExpiresAtMs = null
+        )
+        return true
     }
 
     private fun startAutoEndWatchdog(tripMaxMinutes: Int) {
@@ -598,9 +728,11 @@ class TripStateMachine(
                 autoEndWatchdogJob?.cancel()
             }
             autoEndWatchdogJob = null
-            onStopPlatformService()
+            if (current.tripMode != TripMode.MANUAL) {
+                onStopPlatformService()
+            }
 
-            if (!current.isTripActiveOrStarting || repo == null || bus == null) {
+            if (!current.isTripActiveOrStarting || bus == null) {
                 budget.savePersistedActiveTrip(null)
                 _state.value = _state.value.copy(
                     phase = TripLifecyclePhase.IDLE,
@@ -611,18 +743,23 @@ class TripStateMachine(
 
             _state.value = current.copy(phase = TripLifecyclePhase.ENDING)
 
-            val writeRes = if (current.phase == TripLifecyclePhase.ACQUIRING_FIRST_FIX) {
-                // Never started on Firestore yet; just mark external generation cleared
-                repo.markExternalTripSession(null)
-                BusLiveWriteResult.Success
-            } else {
-                repo.endTrip(
-                    orgId = current.orgId,
-                    busKey = current.busKey,
-                    driverUid = current.driverUid,
-                    busDriverUids = bus.driverUids,
-                    tripId = current.tripId
-                )
+            val writeRes = when {
+                current.tripMode == TripMode.MANUAL -> BusLiveWriteResult.Success
+                repo == null -> BusLiveWriteResult.Success
+                current.phase == TripLifecyclePhase.ACQUIRING_FIRST_FIX -> {
+                    // Never started on Firestore yet; just mark external generation cleared
+                    repo.markExternalTripSession(null)
+                    BusLiveWriteResult.Success
+                }
+                else -> {
+                    repo.endTrip(
+                        orgId = current.orgId,
+                        busKey = current.busKey,
+                        driverUid = current.driverUid,
+                        busDriverUids = bus.driverUids,
+                        tripId = current.tripId
+                    )
+                }
             }
 
             val endedAtMs = timeProvider.nowMs()
@@ -702,13 +839,17 @@ class TripStateMachine(
         val bus = buses.firstOrNull { it.busKey == unclosed.busKey }
         val driverUids = bus?.driverUids ?: listOf(unclosed.driverUid)
 
-        val res = repository.endTrip(
-            orgId = unclosed.orgId,
-            busKey = unclosed.busKey,
-            driverUid = unclosed.driverUid,
-            busDriverUids = driverUids,
-            tripId = unclosed.tripId
-        )
+        val res = if (unclosed.tripMode == TripMode.MANUAL) {
+            BusLiveWriteResult.Success
+        } else {
+            repository.endTrip(
+                orgId = unclosed.orgId,
+                busKey = unclosed.busKey,
+                driverUid = unclosed.driverUid,
+                busDriverUids = driverUids,
+                tripId = unclosed.tripId
+            )
+        }
         val recoverySummary = TripSummaryBuilder.buildRecoverySummary(
             orgId = unclosed.orgId,
             busKey = unclosed.busKey,

@@ -103,6 +103,13 @@ fun SettingsScreen(
     onOpenWaitingStatus: () -> Unit = {},
     demoMembershipRemoved: Boolean = false,
     onSetDemoMembershipRemoved: (Boolean) -> Unit = {},
+    hasAdBannerBelow: Boolean = false,
+    isPrivacyOptionsRequired: Boolean = false,
+    onOpenAdPrivacyOptions: () -> Unit = {},
+    demoPlanGatingEnabled: Boolean = false,
+    onSetDemoPlanGatingEnabled: (Boolean) -> Unit = {},
+    demoSimulateRewardedFailure: Boolean = false,
+    onSetDemoSimulateRewardedFailure: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -128,7 +135,12 @@ fun SettingsScreen(
             .fillMaxSize()
             .statusBarsPadding()
             .appTestTag("settings_screen"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 12.dp,
+            bottom = if (hasAdBannerBelow) 184.dp else 112.dp
+        ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -507,6 +519,54 @@ fun SettingsScreen(
                             modifier = Modifier.appTestTag("demo_membership_removed_switch")
                         )
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.str(R.string.demo_sim_plan_gating_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = strings.str(R.string.demo_sim_plan_gating_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = demoPlanGatingEnabled,
+                            onCheckedChange = onSetDemoPlanGatingEnabled,
+                            modifier = Modifier.appTestTag("demo_plan_gating_switch")
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.str(R.string.demo_sim_rewarded_fail_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = strings.str(R.string.demo_sim_rewarded_fail_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = demoSimulateRewardedFailure,
+                            onCheckedChange = onSetDemoSimulateRewardedFailure,
+                            modifier = Modifier.appTestTag("demo_rewarded_fail_switch")
+                        )
+                    }
                 }
             }
         }
@@ -538,6 +598,17 @@ fun SettingsScreen(
                     label = strings.str(R.string.support_email_label),
                     value = config.supportEmail.ifBlank { strings.str(R.string.link_not_set_yet) }
                 )
+                if (isPrivacyOptionsRequired) {
+                    OutlinedButton(
+                        onClick = onOpenAdPrivacyOptions,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .appTestTag("ad_privacy_options_button")
+                    ) {
+                        Text(strings.str(R.string.ad_privacy_options_title))
+                    }
+                }
                 OutlinedButton(
                     onClick = { showLicensesDialog = true },
                     modifier = Modifier

@@ -7,6 +7,7 @@ import com.example.domain.LinkFailure
 import com.example.domain.LinkTokenParser
 import com.example.domain.TimeProvider
 import com.example.domain.TokenParseResult
+import com.example.domain.VehiclePlan
 import com.example.model.BusRoute
 import com.example.model.BusStatus
 import com.example.model.BusStop
@@ -15,6 +16,7 @@ import com.example.model.BusSummary
 import com.example.model.DriverChecks
 import com.example.model.RouteShift
 import com.example.model.VehicleChecks
+import com.example.model.VehicleTier
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,6 +85,17 @@ class DemoBusDataSource(
                 medicalExpiry = medicalDate,
                 policeVerificationExpiry = policeDate,
                 trainingExpiry = trainingDate
+            ),
+            vehiclePlan = VehiclePlan(
+                tier = VehicleTier.PAID,
+                hasExplicitTier = true,
+                planSource = "PAID",
+                validUntilMs = now + 30L * IstDateClassifier.MS_PER_DAY,
+                graceUntilMs = now + 33L * IstDateClassifier.MS_PER_DAY,
+                maxVehicles = 1,
+                activePaidVehicles = 1,
+                vehicleRank = 1,
+                planUpdatedAtMs = now - 60_000L
             ),
             routes = listOf(
                 BusRoute(
@@ -186,6 +199,83 @@ class DemoBusDataSource(
                 )
             )
         )
+    }
+
+    private fun buildDemoBusFleet(driverUid: String): List<BusSummary> {
+        val now = timeProvider.nowMs()
+        val paidBus = buildSampleBus(driverUid)
+        val morningStops = paidBus.routes.first().stops
+        val freeBus = paidBus.copy(
+            busKey = DEMO_FREE_BUS_KEY,
+            busName = "Bus 08 · Horizon Shuttle",
+            busNumber = "UP16 CD 2104",
+            lastLinkCode = "DEMOFR08",
+            vehiclePlan = VehiclePlan(
+                tier = VehicleTier.FREE,
+                hasExplicitTier = true,
+                planSource = "FREE",
+                maxVehicles = 1,
+                activePaidVehicles = 1,
+                vehicleRank = 1,
+                planUpdatedAtMs = now - 60_000L
+            ),
+            routes = listOf(
+                BusRoute(
+                    routeName = "Noida Ext → School Gate",
+                    shift = RouteShift.MORNING,
+                    stops = morningStops.take(4)
+                )
+            )
+        )
+        val overLimitBus = paidBus.copy(
+            busKey = DEMO_OVER_LIMIT_BUS_KEY,
+            busName = "Bus 09 · Valley Cruiser",
+            busNumber = "UP16 EF 7781",
+            lastLinkCode = "DEMOOL09",
+            vehiclePlan = VehiclePlan(
+                tier = VehicleTier.OVER_LIMIT,
+                hasExplicitTier = true,
+                planSource = "PAID",
+                validUntilMs = now + 20L * IstDateClassifier.MS_PER_DAY,
+                graceUntilMs = now + 23L * IstDateClassifier.MS_PER_DAY,
+                maxVehicles = 1,
+                activePaidVehicles = 1,
+                vehicleRank = 2,
+                planUpdatedAtMs = now - 60_000L
+            ),
+            routes = listOf(
+                BusRoute(
+                    routeName = "Kaushambi → School Gate",
+                    shift = RouteShift.MORNING,
+                    stops = morningStops.take(3)
+                )
+            )
+        )
+        val expiredBus = paidBus.copy(
+            busKey = DEMO_EXPIRED_BUS_KEY,
+            busName = "Bus 10 · Meadow Van",
+            busNumber = "UP16 GH 5520",
+            lastLinkCode = "DEMOEX10",
+            vehiclePlan = VehiclePlan(
+                tier = VehicleTier.PAID,
+                hasExplicitTier = true,
+                planSource = "TRIAL",
+                validUntilMs = now - 4L * IstDateClassifier.MS_PER_DAY,
+                graceUntilMs = now - 1L * IstDateClassifier.MS_PER_DAY,
+                maxVehicles = 2,
+                activePaidVehicles = 2,
+                vehicleRank = 1,
+                planUpdatedAtMs = now - 60_000L
+            ),
+            routes = listOf(
+                BusRoute(
+                    routeName = "Crossings → School Gate",
+                    shift = RouteShift.MORNING,
+                    stops = morningStops.take(3)
+                )
+            )
+        )
+        return listOf(paidBus, freeBus, overLimitBus, expiredBus)
     }
 
     val demoLiveStore: BusLiveStore = object : BusLiveStore {
@@ -350,7 +440,7 @@ class DemoBusDataSource(
 
     override fun observeDriverBuses(uid: String): Flow<BusSyncEvent> {
         if (demoBusState.value == null) {
-            demoBusState.value = listOf(buildSampleBus(uid))
+            demoBusState.value = buildDemoBusFleet(uid)
         }
         return demoBusState.map { list ->
             val active = (list ?: emptyList()).filter { uid in it.driverUids }
@@ -379,7 +469,9 @@ class DemoBusDataSource(
                         orgId = parsed.orgId,
                         lastLinkCode = parsed.code
                     )
-                    demoBusState.value = listOf(sample)
+                    demoBusState.value = buildDemoBusFleet(uid).map {
+                        if (it.busKey == DEMO_BUS_KEY) sample else it.copy(orgId = parsed.orgId)
+                    }
                     Result.success(sample.busKey)
                 }
             }
@@ -399,6 +491,9 @@ class DemoBusDataSource(
 
     companion object {
         const val DEMO_BUS_KEY = "bus_07_sunrise"
+        const val DEMO_FREE_BUS_KEY = "bus_08_horizon"
+        const val DEMO_OVER_LIMIT_BUS_KEY = "bus_09_valley"
+        const val DEMO_EXPIRED_BUS_KEY = "bus_10_meadow"
         const val DEMO_SAMPLE_TOKEN = "demo_school_01~DEMO2345"
     }
 }

@@ -12,6 +12,7 @@ Release builds (`bundleRelease`) enable `isMinifyEnabled = true` and `isShrinkRe
 | Credential Manager & Google ID | `-keep class androidx.credentials.** { *; }`, `-keep class com.google.android.libraries.identity.googleid.** { *; }` | Required because Play Services Credential Manager instantiates providers via reflection. |
 | Biometric | `-keep class androidx.biometric.** { *; }` | Preserves `BiometricPrompt` callbacks and Fragment lifecycle hooks. |
 | Play Services Location & Service | `-keep class com.google.android.gms.location.** { *; }`, `-dontwarn com.google.android.gms.location.**`, `-keep class com.example.location.BusTripForegroundService { *; }` | Keeps `FusedLocationProviderClient` callbacks and manifest-registered foreground `Service` intact under R8. |
+| Google Mobile Ads (AdMob) & UMP | `-keep class com.google.android.gms.ads.** { *; }`, `-keep class com.google.android.ump.** { *; }`, `-dontwarn com.google.android.gms.ads.**`, `-dontwarn com.google.android.ump.**` | Protects AdMob SDK/reflection mediation hooks and UMP consent forms under R8 release shrinking. |
 | Kotlin Coroutines | `MainDispatcherFactory`, `CoroutineExceptionHandler` | Preserves `ServiceLoader` discovery in `META-INF/services`. |
 
 ## Release Verification Checklist

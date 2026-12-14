@@ -9,6 +9,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 class ManifestPermissionAllowListTest {
 
+    // Deliberately updated for T7 (per-vehicle plan-gated ads): AD_ID is declared for Google Mobile Ads.
     private val allowedPermissions = setOf(
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
@@ -17,7 +18,8 @@ class ManifestPermissionAllowListTest {
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
         "android.permission.POST_NOTIFICATIONS",
-        "android.permission.USE_BIOMETRIC"
+        "android.permission.USE_BIOMETRIC",
+        "com.google.android.gms.permission.AD_ID"
     )
 
     private fun locateManifest(): File {
@@ -76,6 +78,10 @@ class ManifestPermissionAllowListTest {
         assertTrue(
             "POST_NOTIFICATIONS must be declared",
             "android.permission.POST_NOTIFICATIONS" in activePermissions
+        )
+        assertTrue(
+            "AD_ID must be declared for Google Mobile Ads (T7)",
+            "com.google.android.gms.permission.AD_ID" in activePermissions
         )
 
         val appNodes = doc.getElementsByTagName("application")

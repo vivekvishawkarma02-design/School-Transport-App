@@ -331,4 +331,44 @@
     <string name="trip_stopped_access_lost">Trip stopped — school access inactive</string>
     <string name="demo_sim_access_removed_title">Simulate membership removed (Demo)</string>
     <string name="demo_sim_access_removed_subtitle">Simulates school access removal (PERMISSION_DENIED) on writes without touching Firestore.</string>
+
+    <!-- T7: Vehicle Plan Gating, Manual Stops & Ads -->
+    <string name="plan_badge_gps">GPS</string>
+    <string name="plan_badge_manual">Manual stops</string>
+    <string name="plan_badge_over_limit">Not in plan</string>
+    <string name="plan_badge_expired">Plan expired</string>
+    <string name="plan_over_limit_message">This vehicle is not covered by your school\'s plan. Ask your school office.</string>
+    <string name="plan_static_upgrade_notice">To remove ads or enable GPS, talk to your school.</string>
+    <string name="plan_expired_message">Your school\'s plan has expired.</string>
+    <string name="plan_clock_tamper_message">Device time shifted backwards; verify time or sync online.</string>
+
+    <string name="trip_consent_manual_subtitle">Confirm manual trip for %1$s</string>
+    <string name="trip_consent_manual_shared_body">Only manual stop ticks, boarding marks, and trip summary for school &amp; parents. No GPS location is shared.</string>
+    <string name="trip_consent_manual_not_shared_body">Your phone GPS, background location, personal contacts, photos, and other apps are NOT accessed or uploaded.</string>
+    <string name="trip_consent_manual_agree_button">Start manual trip</string>
+
+    <string name="trip_manual_instruction">Mark each stop when you reach it</string>
+    <string name="trip_manual_reached_button">Reached %1$s</string>
+    <string name="trip_manual_stop_done">Reached</string>
+    <string name="trip_manual_undo">Undo</string>
+    <string name="trip_manual_stops_progress">%1$d / %2$d stops marked</string>
+    <string name="trip_manual_summary_note">Manual trip · no GPS pings</string>
+
+    <string name="plan_ad_banner_desc">Sponsored banner</string>
+    <string name="plan_ad_demo_banner_label">Ad space (FREE plan preview)</string>
+    <string name="rewarded_gate_title">Quick ad before trip</string>
+    <string name="rewarded_gate_body">Watch short ads to start this trip on the free vehicle plan. You can skip right in if ads cannot load.</string>
+    <string name="rewarded_gate_progress">%1$d / %2$d credits earned</string>
+    <string name="rewarded_gate_watch_button">Watch short ad</string>
+    <string name="rewarded_gate_loading_button">Loading ad…</string>
+    <string name="rewarded_gate_retry_note">Could not load ad (%1$s). You can try again.</string>
+    <string name="rewarded_gate_fail_open_notice">Ad not available — you can start the trip now.</string>
+    <string name="rewarded_gate_continue_button">Start trip</string>
+
+    <string name="ad_privacy_options_title">Ad privacy options</string>
+    <string name="ad_privacy_options_subtitle">Review or update your ad consent choice.</string>
+    <string name="demo_sim_plan_gating_title">Simulate plan gating (Demo)</string>
+    <string name="demo_sim_plan_gating_subtitle">Enables PAID / FREE / OVER_LIMIT rules and Demo ad slots.</string>
+    <string name="demo_sim_rewarded_fail_title">Simulate rewarded ad failure (Demo)</string>
+    <string name="demo_sim_rewarded_fail_subtitle">Tests the 3-failure rewarded gate fail-open flow in Demo Mode.</string>
 </resources>

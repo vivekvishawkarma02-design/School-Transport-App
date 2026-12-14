@@ -55,6 +55,32 @@ data class PingPolicyConfig(
 
     val clampedTripMaxMinutes: Int
         get() = AppConfigState.clampTripMaxMinutes(tripMaxMinutes.toLong())
+
+    companion object {
+        const val PAID_PLAN_PING_INTERVAL_SECONDS = 120
+
+        fun forResolvedPlan(
+            cfg: AppConfigState,
+            effectiveTier: com.example.model.VehicleTier,
+            planGatingEnabled: Boolean
+        ): PingPolicyConfig {
+            return if (planGatingEnabled && effectiveTier == com.example.model.VehicleTier.PAID) {
+                PingPolicyConfig(
+                    pingNearSeconds = PAID_PLAN_PING_INTERVAL_SECONDS,
+                    pingFarSeconds = PAID_PLAN_PING_INTERVAL_SECONDS,
+                    nearRadiusM = cfg.nearRadiusM,
+                    tripMaxMinutes = cfg.tripMaxMinutes
+                )
+            } else {
+                PingPolicyConfig(
+                    pingNearSeconds = cfg.pingNearSeconds,
+                    pingFarSeconds = cfg.pingFarSeconds,
+                    nearRadiusM = cfg.nearRadiusM,
+                    tripMaxMinutes = cfg.tripMaxMinutes
+                )
+            }
+        }
+    }
 }
 
 data class PingPolicyCounters(

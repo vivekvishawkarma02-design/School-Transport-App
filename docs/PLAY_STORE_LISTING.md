@@ -7,8 +7,9 @@
 ## 1. Store Metadata
 - **App Title (<= 30 chars):** `School Transport` (16 chars)
 - **Category:** Education / Maps & Navigation / Productivity (recommend **Productivity** or **Education**)
-- **Content Rating:** Everyone / 3+ (no user-generated public content, no ads, no social chat)
-- **Ads:** Contains Ads = **NO** (no AdMob or ad SDK included)
+- **Content Rating:** Everyone / 3+ (G-rated child-safe ads via `MAX_AD_CONTENT_RATING_G`, no user-generated public content, no social chat)
+- **Ads:** Contains Ads = **YES** (Google Mobile Ads / AdMob + Google UMP consent, displayed only when Remote Config `plan_gating_enabled = true` on `FREE` / `OVER_LIMIT` school vehicles; zero ads on `PAID` school vehicles)
+- **In-App Purchases:** **NO** (zero payment flows, pricing, or external purchase links)
 
 ### Short Description (English, <= 80 chars)
 `View your assigned school bus route, stops, and student list safely.`
@@ -24,11 +25,11 @@ Key features:
 • View today's morning and evening routes, ordered stops, planned timings, and student counts.
 • Search assigned students by name, class, section, or roll number at each stop or across the bus.
 • Check vehicle & driver document expiry dates (Insurance, Fitness, PUC, Permit, License, Medical, Police, Training) in IST dates.
-• Share live bus location strictly while a driver-started trip is running, with one-tap Stop from inside the app or the persistent notification.
+• Share live bus location on covered GPS school vehicles strictly while a driver-started trip is running, or mark stops manually (`Reached [stop]`) on manual/free plan vehicles — with one-tap Stop anytime.
 • Mark student boarding, drop, or absence with one tap (including offline queuing, bulk stop/school actions, and 2-minute undo).
 • View an automatic End-of-Trip Summary and 7-day Trip History (duration, distance km, stop arrival times, and attendance totals).
 • Works cleanly offline for saved routes, boarding queues, and cached trip history when mobile network is weak.
-• Built with privacy first: no parent phone numbers, no home addresses, no ads, and no background tracking between trips.
+• Built with privacy first: no parent phone numbers, no home addresses, and no background tracking between trips.
 
 ### Full Description (Hindi)
 School Transport अधिकृत स्कूल बस ड्राइवरों के लिए एक सरल और सुरक्षित ऐप है।
@@ -38,11 +39,11 @@ School Transport अधिकृत स्कूल बस ड्राइवर
 • आज के सुबह और शाम के रूट, क्रमबद्ध स्टॉप, तय समय और छात्रों की संख्या देखें।
 • प्रत्येक स्टॉप या पूरी बस के छात्रों को नाम, कक्षा या रोल नंबर से खोजें।
 • वाहन और ड्राइवर दस्तावेज़ (Insurance, Fitness, PUC, Permit, License, Medical, Police, Training) की वैधता जांचें।
-• केवल सक्रिय ट्रिप के दौरान लाइव बस लोकेशन साझा करें, और ऐप या नोटिफिकेशन से एक टैप में ट्रिप बंद करें।
+• GPS प्लान वाले स्कूल वाहनों पर केवल सक्रिय ट्रिप के दौरान लाइव लोकेशन साझा करें, या मैनुअल प्लान वाहनों पर एक टैप में स्टॉप चिह्नित करें।
 • एक टैप में छात्रों की बोर्डिंग, ड्रॉप या अनुपस्थिति दर्ज करें (ऑफ़लाइन सेव और 2 मिनट अनडू सहित)।
 • ट्रिप खत्म होने पर सारांश और पिछले 7 दिनों का ट्रिप इतिहास देखें।
 • कमज़ोर नेटवर्क में भी पहले से सहेजे गए रूट और इतिहास ऑफ़लाइन देखें।
-• गोपनीयता सर्वोपरि: ऐप में अभिभावकों के फ़ोन नंबर, घर का पता, विज्ञापन या ट्रिप के बाहर बैकग्राउंड ट्रैकिंग नहीं हैं।
+• गोपनीयता सर्वोपरि: ऐप में अभिभावकों के फ़ोन नंबर, घर का पता या ट्रिप के बाहर बैकग्राउंड ट्रैकिंग नहीं हैं।
 
 ---
 
@@ -59,7 +60,8 @@ School Transport अधिकृत स्कूल बस ड्राइवर
 | **Student Roster & Driver Checks Displayed (Read-only)** | Accessed (read-only) | No | Read from school-published `busSummaries` (child name, class, section, optional rollNo, optional https photoUrl, driver document expiry dates). Never includes parent phones/addresses. |
 | **Student Boarding & Drop Status (`childBusStatus`)** | **Yes** | **Yes (shared with school & that child's authorized guardians via M12 rules)** | Driver-marked boarding/drop/absent/not-boarded status, timestamps, and stop order, queued locally offline until synced (`ChildBusStatusRepository.kt`, 8-day TTL `expireAtMs`). App functionality. |
 | **Trip Summary History (`busTrips`)** | **Yes** | **Yes (shared with school admins via M12 rules)** | One trip summary doc written per finished trip: start/end time, distance km, stop arrival timestamps, and aggregate attendance counts (`BusTripRepository.kt`, 8-day TTL `expireAtMs`). No raw GPS point trail stored. App functionality. |
-| **Location — Precise Location** | **Yes (only during user-started trip)** | **Yes (only while trip is running: shared via `busLive/{busKey}` with school admins & parents of students on that bus)** | User-initiated trip sharing via `BusTripForegroundService` (`foregroundServiceType="location"`) + `FusedLocationProviderClient`. Never collected when no trip is running; no `ACCESS_BACKGROUND_LOCATION`. |
+| **Location — Precise Location** | **Yes (only on GPS-enabled trips during user-started trip)** | **Yes (only while GPS trip is running: shared via `busLive/{busKey}` with school admins & parents of students on that bus)** | User-initiated trip sharing via `BusTripForegroundService` (`foregroundServiceType="location"`) + `FusedLocationProviderClient`. Never collected on `FREE`/`OVER_LIMIT` manual vehicles or between trips; no `ACCESS_BACKGROUND_LOCATION`. |
+| **Device or Other IDs — Advertising ID (`AD_ID`) & Ad Interactions** | **Yes (via Google Mobile Ads / UMP SDK on eligible `FREE`/`OVER_LIMIT` sessions when `plan_gating_enabled = true`)** | **Yes (processed by Google AdMob / UMP SDK for ad delivery & consent)** | Configured via `com.google.android.gms.permission.AD_ID`, `DELAY_APP_MEASUREMENT_INIT=true`, and child-safe `RequestConfiguration` (`AdManager.kt`, `ConsentManager.kt`). Never initialized for `PAID` vehicles or when `plan_gating_enabled = false`. |
 | **Device Contacts / SMS / Call Logs** | **No** | **No** | App never accesses device contacts, SMS, call logs, or local media files. |
 | **App Activity & Diagnostics — Crash Logs** | Yes (Release builds) | No | Firebase Crashlytics (`AppConfigManager.kt`) logs non-PII crash diagnostics and non-PII flags. |
 | **App Info & Performance — Remote Config / App Check** | Yes | No | Firebase Remote Config & optional App Check (`AppConfigManager.kt`). |
