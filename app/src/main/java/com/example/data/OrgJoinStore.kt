@@ -61,7 +61,8 @@ interface OrgJoinStore {
 }
 
 class DemoOrgJoinStore(
-    private val timeProvider: TimeProvider
+    private val timeProvider: TimeProvider,
+    private val isMembershipRemovedProvider: () -> Boolean = { DemoAccessSimulation.isRemoved() }
 ) : OrgJoinStore {
     private val userDocs = LinkedHashMap<String, MutableMap<String, Any?>>()
     private val joinRequestDocs = LinkedHashMap<String, MutableMap<String, Any?>>()
@@ -124,6 +125,7 @@ class DemoOrgJoinStore(
     }
 
     override suspend fun getMemberDoc(orgId: String, uid: String): Map<String, Any?>? {
+        if (isMembershipRemovedProvider()) return null
         maybeAutoApproveDemoRequests(uid)
         return memberDocs["$orgId/$uid"]?.toMap()
     }

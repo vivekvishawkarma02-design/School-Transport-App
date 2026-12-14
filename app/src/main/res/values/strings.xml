@@ -323,4 +323,12 @@
     <string name="banner_join_request_sent">Join request sent to %1$s</string>
     <string name="banner_joined_school">Joined %1$s</string>
     <string name="banner_join_cancelled">Join request cancelled</string>
+
+    <!-- T6: Access Loss, Demo Simulation & M13 Prep -->
+    <string name="access_inactive_banner_text">Your school access is not active. Ask your school office. / आपका स्कूल-एक्सेस चालू नहीं है। स्कूल कार्यालय से संपर्क करें।</string>
+    <string name="access_check_again_button">Check again</string>
+    <string name="add_bus_check_approval_button">Go to School Approval / Join</string>
+    <string name="trip_stopped_access_lost">Trip stopped — school access inactive</string>
+    <string name="demo_sim_access_removed_title">Simulate membership removed (Demo)</string>
+    <string name="demo_sim_access_removed_subtitle">Simulates school access removal (PERMISSION_DENIED) on writes without touching Firestore.</string>
 </resources>

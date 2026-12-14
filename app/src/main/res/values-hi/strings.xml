@@ -322,4 +322,12 @@
     <string name="banner_join_request_sent">%1$s को जॉइन अनुरोध भेजा गया</string>
     <string name="banner_joined_school">%1$s से जुड़ गए</string>
     <string name="banner_join_cancelled">जॉइन अनुरोध रद्द किया गया</string>
+
+    <!-- T6: एक्सेस हटना, डेमो सिमुलेशन और M13 तैयारी -->
+    <string name="access_inactive_banner_text">Your school access is not active. Ask your school office. / आपका स्कूल-एक्सेस चालू नहीं है। स्कूल कार्यालय से संपर्क करें।</string>
+    <string name="access_check_again_button">फिर से जांचें</string>
+    <string name="add_bus_check_approval_button">स्कूल स्वीकृति / जुड़ने की स्क्रीन पर जाएं</string>
+    <string name="trip_stopped_access_lost">ट्रिप रोकी गई — स्कूल एक्सेस निष्क्रिय</string>
+    <string name="demo_sim_access_removed_title">सदस्यता हटने का डेमो सिमुलेशन</string>
+    <string name="demo_sim_access_removed_subtitle">Firestore को छुए बिना सभी राईट पर स्कूल-एक्सेस हटने (PERMISSION_DENIED) का परीक्षण करें।</string>
 </resources>

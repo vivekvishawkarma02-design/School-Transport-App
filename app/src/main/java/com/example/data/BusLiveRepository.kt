@@ -128,7 +128,8 @@ class BusLiveRepository(
     private val timeProvider: TimeProvider,
     private val isOnlineProvider: () -> Boolean,
     private val serverTimestampToken: () -> Any = { FieldValue.serverTimestamp() },
-    private val deleteFieldToken: () -> Any = { FieldValue.delete() }
+    private val deleteFieldToken: () -> Any = { FieldValue.delete() },
+    private val onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit = { _, _ -> }
 ) {
     private val writeMutex = Mutex()
 
@@ -186,7 +187,11 @@ class BusLiveRepository(
                 throw e
             } catch (e: Exception) {
                 handleFirestoreError(e, OperationType.WRITE, "organisations/${payload.orgId}/busLive/${payload.busKey}")
-                BusLiveWriteResult.Failure(FirestoreThrowableMapper.fromThrowable(e))
+                val failure = FirestoreThrowableMapper.fromWriteThrowable(e)
+                if (failure.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP) {
+                    onWritePermissionDenied(payload.orgId, "organisations/{orgId}/busLive")
+                }
+                BusLiveWriteResult.Failure(failure)
             }
         }
     }
@@ -242,7 +247,11 @@ class BusLiveRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, "organisations/${payload.orgId}/busLive/${payload.busKey}")
-            BusLiveWriteResult.Failure(FirestoreThrowableMapper.fromThrowable(e))
+            val failure = FirestoreThrowableMapper.fromWriteThrowable(e)
+            if (failure.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP) {
+                onWritePermissionDenied(payload.orgId, "organisations/{orgId}/busLive")
+            }
+            BusLiveWriteResult.Failure(failure)
         } finally {
             writeMutex.unlock()
         }
@@ -297,12 +306,17 @@ class BusLiveRepository(
                 } catch (e: Exception) {
                     lastError = e
                     handleFirestoreError(e, OperationType.UPDATE, "organisations/$orgId/busLive/$busKey")
+                    val immediate = FirestoreThrowableMapper.fromWriteThrowable(e)
+                    if (immediate.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP) {
+                        onWritePermissionDenied(orgId, "organisations/{orgId}/busLive")
+                        return@withLock BusLiveWriteResult.Failure(immediate)
+                    }
                 }
             }
 
             // Network flaky after retries -> queue single pending end write
             val err = lastError
-            val mapped = err?.let { FirestoreThrowableMapper.fromThrowable(it) }
+            val mapped = err?.let { FirestoreThrowableMapper.fromWriteThrowable(it) }
                 ?: LinkErrorMapper.fromLinkStatus(LinkErrorCode.UNKNOWN)
             if (mapped.code == LinkErrorCode.OFFLINE || mapped.code == LinkErrorCode.TIMEOUT) {
                 BusLiveWriteResult.QueuedOfflineEnd(

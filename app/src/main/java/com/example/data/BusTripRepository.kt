@@ -10,11 +10,13 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.BusTripMapper
 import com.example.domain.IstDateClassifier
+import com.example.domain.LinkErrorCode
 import com.example.domain.TimeProvider
 import com.example.model.BusTripSummary
 import com.example.model.RouteShift
 import com.example.model.StopArrivalRecord
 import com.example.model.TripEndedBy
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -31,6 +33,7 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Date
 import kotlin.math.roundToLong
 
 private val Context.tripHistoryDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -41,7 +44,8 @@ data class TripHistoryDiagnostics(
     val pendingTripsCount: Int = 0,
     val totalTripsWritten: Int = 0,
     val lastSyncTimeMs: Long? = null,
-    val lastErrorCode: String? = null
+    val lastErrorCode: String? = null,
+    val isPausedForAccess: Boolean = false
 )
 
 interface BusTripStore {
@@ -211,6 +215,7 @@ class DataStoreTripHistoryLocalStore(context: Context) : TripHistoryLocalStore {
                     put("expireAtMs", trip.expireAtMs)
                     put("isPendingUpload", trip.isPendingUpload)
                     put("hasStopCoordinates", trip.hasStopCoordinates)
+                    put("includeExpireAtTimestamp", trip.includeExpireAtTimestamp)
                     val stopsArr = JSONArray()
                     for (stop in trip.stopsReached) {
                         stopsArr.put(
@@ -272,7 +277,8 @@ class DataStoreTripHistoryLocalStore(context: Context) : TripHistoryLocalStore {
                         absentCount = obj.optInt("absentCount", 0),
                         expireAtMs = obj.optLong("expireAtMs", 0L),
                         isPendingUpload = obj.optBoolean("isPendingUpload", false),
-                        hasStopCoordinates = obj.optBoolean("hasStopCoordinates", stops.isNotEmpty())
+                        hasStopCoordinates = obj.optBoolean("hasStopCoordinates", stops.isNotEmpty()),
+                        includeExpireAtTimestamp = obj.optBoolean("includeExpireAtTimestamp", false)
                     )
                 )
             }
@@ -301,7 +307,11 @@ class BusTripRepository(
     private val localStore: TripHistoryLocalStore,
     private val timeProvider: TimeProvider,
     private val isOnlineProvider: () -> Boolean,
-    private val serverTimestampToken: () -> Any = { FieldValue.serverTimestamp() }
+    private val serverTimestampToken: () -> Any = { FieldValue.serverTimestamp() },
+    private val writeExpireAtTimestampProvider: () -> Boolean = { false },
+    private val timestampFactory: (Long) -> Any = { ms -> Timestamp(Date(ms)) },
+    private val isUploadPausedProvider: () -> Boolean = { false },
+    private val onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit = { _, _ -> }
 ) {
     private val mutex = Mutex()
 
@@ -316,7 +326,8 @@ class BusTripRepository(
                 pendingTripsCount = pending.size,
                 totalTripsWritten = total,
                 lastSyncTimeMs = lastSync,
-                lastErrorCode = lastErr
+                lastErrorCode = lastErr,
+                isPausedForAccess = isUploadPausedProvider()
             )
         }
     }
@@ -327,13 +338,20 @@ class BusTripRepository(
      */
     suspend fun submitCompletedTrip(summary: BusTripSummary): BusTripSummary = mutex.withLock {
         val pendingList = localStore.loadPendingTrips().associateBy { it.docId }.toMutableMap()
-        val withPendingFlag = summary.copy(isPendingUpload = true)
+        val prev = pendingList[summary.docId]
+        val withPendingFlag = summary.copy(
+            isPendingUpload = true,
+            includeExpireAtTimestamp = prev?.includeExpireAtTimestamp ?: writeExpireAtTimestampProvider()
+        )
         pendingList[withPendingFlag.docId] = withPendingFlag
         localStore.savePendingTrips(pendingList.values.toList())
         prependToLocalCacheLocked(withPendingFlag)
-        _diagnostics.value = _diagnostics.value.copy(pendingTripsCount = pendingList.size)
+        _diagnostics.value = _diagnostics.value.copy(
+            pendingTripsCount = pendingList.size,
+            isPausedForAccess = isUploadPausedProvider()
+        )
 
-        if (isOnlineProvider()) {
+        if (isOnlineProvider() && !isUploadPausedProvider()) {
             flushPendingLocked()
             val stillPending = localStore.loadPendingTrips().any { it.docId == withPendingFlag.docId }
             return@withLock withPendingFlag.copy(isPendingUpload = stillPending)
@@ -343,6 +361,10 @@ class BusTripRepository(
 
     suspend fun flushPendingTrips(): Boolean = mutex.withLock {
         if (!isOnlineProvider()) return@withLock false
+        if (isUploadPausedProvider()) {
+            _diagnostics.value = _diagnostics.value.copy(isPausedForAccess = true)
+            return@withLock false
+        }
         flushPendingLocked()
     }
 
@@ -393,14 +415,29 @@ class BusTripRepository(
 
     private suspend fun flushPendingLocked(): Boolean {
         val pending = localStore.loadPendingTrips()
-        if (pending.isEmpty()) return true
+        if (pending.isEmpty()) {
+            _diagnostics.value = _diagnostics.value.copy(
+                pendingTripsCount = 0,
+                isPausedForAccess = isUploadPausedProvider()
+            )
+            return true
+        }
+        if (isUploadPausedProvider()) {
+            _diagnostics.value = _diagnostics.value.copy(
+                pendingTripsCount = pending.size,
+                isPausedForAccess = true
+            )
+            return false
+        }
 
         val remaining = mutableListOf<BusTripSummary>()
         var uploadedAny = false
         var lastErr: String? = null
+        var pausedByPermission = false
         var (totalWritten, lastSyncMs, _) = localStore.loadMeta()
 
-        for (trip in pending) {
+        for (index in pending.indices) {
+            val trip = pending[index]
             if (!isOnlineProvider()) {
                 remaining += trip
                 continue
@@ -421,14 +458,24 @@ class BusTripRepository(
                     uploadedAny = true
                     markUploadedInCacheLocked(trip.copy(isPendingUpload = false))
                 } else {
-                    val failure = FirestoreThrowableMapper.fromThrowable(e)
+                    val failure = FirestoreThrowableMapper.fromWriteThrowable(e)
                     lastErr = failure.diagnosticCode
                     handleFirestoreError(
                         e,
                         OperationType.CREATE,
                         "organisations/${trip.orgId}/busTrips/${trip.docId}"
                     )
-                    remaining += trip
+                    if (failure.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP) {
+                        pausedByPermission = true
+                        onWritePermissionDenied(trip.orgId, "organisations/{orgId}/busTrips")
+                        remaining += trip
+                        for (restIndex in (index + 1) until pending.size) {
+                            remaining += pending[restIndex]
+                        }
+                        break
+                    } else {
+                        remaining += trip
+                    }
                 }
             }
         }
@@ -439,7 +486,8 @@ class BusTripRepository(
             pendingTripsCount = remaining.size,
             totalTripsWritten = totalWritten,
             lastSyncTimeMs = lastSyncMs,
-            lastErrorCode = if (remaining.isEmpty()) null else lastErr
+            lastErrorCode = if (remaining.isEmpty()) null else lastErr,
+            isPausedForAccess = pausedByPermission || isUploadPausedProvider()
         )
         return uploadedAny || remaining.isEmpty()
     }
@@ -503,6 +551,9 @@ class BusTripRepository(
         map["droppedCount"] = trip.droppedCount.coerceAtLeast(0)
         map["absentCount"] = trip.absentCount.coerceAtLeast(0)
         map["expireAtMs"] = trip.expireAtMs
+        if (trip.includeExpireAtTimestamp && trip.expireAtMs > 0L) {
+            map["expireAt"] = timestampFactory(trip.expireAtMs)
+        }
         map["serverTime"] = serverTimestampToken()
         return map
     }

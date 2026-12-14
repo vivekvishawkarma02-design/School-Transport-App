@@ -75,9 +75,10 @@ This document specifies the exact Firestore data contract consumed by **School T
 
 ## 3. Allowed Client Firestore Writes (Exhaustive)
 Exactly five repository files in `app/src/main/java` perform Firestore writes (verified by `NoExtraFirestoreWritesTest`):
-1. **`data/OrgJoinRepository.kt` (`T5`):**
+1. **`data/OrgJoinRepository.kt` (`T5`/`T6`):**
    - Joins an existing school (`orgCodes`, `users/{uid}`, `organisations/{orgId}/joinRequests/{uid}`, `invites/{CODE}`, `members/{uid}`) via Operations A–F documented in `docs/ORG_JOIN_FLOW.md`.
-   - Active membership is required by client UI before linking a bus (`T1` `AddBusScreen`). Server-side enforcement on bus/link docs belongs to main-app task **M13**.
+   - Active membership is required by client UI before linking a bus (`T1` `AddBusScreen`). Server-side enforcement on bus/link/live/boarding/trip docs belongs to main-app task **M13**. On `PERMISSION_DENIED` (`E-ACCESS-01`), the driver app stops any active trip locally without retry spam, performs at most one single-`get()` of `members/{uid}`, pauses local pending queues without dropping them, and auto-resumes uploads once active membership returns.
+   - Join Request `requestedRole` supports Remote Config `join_role_mode`: `"single"` (default; sends `join_requested_role` = `"OTHER"`) or `"by_choice"` (`"DRIVER"` / `"HELPER"` / `"OTHER"` after M13 rules deploy). Human role label stays in `message`.
 2. **`data/DriverLinkRepository.kt`:**
    - **Redeem Link Code:** Single `get()` of `organisations/{orgId}/driverLinkCodes/{CODE}`, followed by **one atomic `WriteBatch`** of two updates:
      - `driverLinkCodes/{CODE}`: `usesLeft` decremented by `FieldValue.increment(-1)`
@@ -154,9 +155,11 @@ Exactly five repository files in `app/src/main/java` perform Firestore writes (v
    - `updatedAtMs`: `Long`
    - `serverTime`: `FieldValue.serverTimestamp()`
    - `expireAtMs`: `Long` (end of IST day for `date + 8 days`, for Firestore TTL)
+   - `expireAt`: `Timestamp` *(optional, **behind Remote Config `write_expire_at_timestamp`**, default `false`)* — built from the **exact same epoch millis** as `expireAtMs`.
 
 2. **Subsequent Updates (`update()` — 7 Mutable Fields ONLY):**
    - Touches ONLY: `status`, `boardedAtMs`, `boardedStopOrder`, `droppedAtMs`, `droppedStopOrder`, `updatedAtMs`, `serverTime`.
+   - `expireAt` is **write-once on CREATE** and is NEVER added to the 7-key `update()` payload.
    - Cleared optional fields (e.g., during Undo from `DROPPED -> BOARDED` or correcting `BOARDED -> ABSENT`) emit `FieldValue.delete()` so only those 7 keys appear in the update payload.
 
 ### State Transitions & 2-Minute Undo
@@ -198,5 +201,6 @@ Exactly five repository files in `app/src/main/java` perform Firestore writes (v
 - `droppedCount`: `Int`
 - `absentCount`: `Int`
 - `expireAtMs`: `Long` (`endedAtMs + 8 days` in ms, for Firestore TTL)
+- `expireAt`: `Timestamp` *(optional, **behind Remote Config `write_expire_at_timestamp`**, default `false`)* — built from the **exact same epoch millis** as `expireAtMs`. Pending queue items capture this mode at creation time so idempotent re-sends keep identical fields except `serverTime`.
 - `serverTime`: `FieldValue.serverTimestamp()`
 

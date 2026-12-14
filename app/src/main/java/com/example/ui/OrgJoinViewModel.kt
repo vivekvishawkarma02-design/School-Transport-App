@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.DataStoreOrgSelectionLocalStore
+import com.example.data.DemoAccessSimulation
 import com.example.data.DemoOrgJoinStore
 import com.example.data.FirebaseRuntime
 import com.example.data.FirestoreOrgJoinStore
@@ -131,6 +132,7 @@ class OrgJoinViewModel(
     private var isForeground: Boolean = false
     private var isWaitingScreenVisible: Boolean = false
     private var remoteConfigRoleRaw: String = "OTHER"
+    private var remoteConfigRoleModeRaw: String = "single"
     private var initialCheckDoneForUid: String? = null
 
     private fun activeRepo(): OrgJoinRepository =
@@ -145,7 +147,8 @@ class OrgJoinViewModel(
         email: String,
         useFirestoreDataSource: Boolean,
         remoteJoinRequestedRole: String,
-        foreground: Boolean
+        foreground: Boolean,
+        remoteJoinRoleMode: String = "single"
     ) {
         val sessionChanged = uid != lastSessionUid || useFirestoreDataSource != lastUseFirestore
         lastSessionUid = uid
@@ -153,6 +156,7 @@ class OrgJoinViewModel(
         lastEmail = email
         lastUseFirestore = useFirestoreDataSource
         remoteConfigRoleRaw = remoteJoinRequestedRole
+        remoteConfigRoleModeRaw = remoteJoinRoleMode
         isForeground = foreground
 
         if (uid.isBlank()) {
@@ -489,7 +493,8 @@ class OrgJoinViewModel(
                     phone = current.phoneInput,
                     roleChoice = current.roleChoice,
                     freeMessage = current.freeMessageInput,
-                    remoteConfigRole = remoteConfigRoleRaw
+                    remoteConfigRole = remoteConfigRoleRaw,
+                    joinRoleMode = remoteConfigRoleModeRaw
                 )
             ) {
                 is OrgJoinActionOutcome.Success -> {
@@ -769,6 +774,18 @@ class OrgJoinViewModel(
         initialCheckDoneForUid = null
         _shouldOpenInitialJoinOrWaiting.value = null
         _uiState.value = OrgJoinUiState(isDemoMode = !lastUseFirestore)
+    }
+
+    suspend fun checkMemberActiveOnce(orgId: String, uid: String): Result<Boolean> {
+        if (!lastUseFirestore) {
+            if (DemoAccessSimulation.isRemoved()) {
+                return Result.success(false)
+            }
+            if (uid == "demo_driver_01" && orgId == DemoOrgJoinStore.DEMO_ORG_ID) {
+                return Result.success(true)
+            }
+        }
+        return activeRepo().isMemberActiveOnce(orgId, uid)
     }
 
     override fun onCleared() {

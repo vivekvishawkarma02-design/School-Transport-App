@@ -101,6 +101,8 @@ fun SettingsScreen(
     pendingRequests: List<PendingJoinRequest> = emptyList(),
     onNavigateJoinOrg: () -> Unit = {},
     onOpenWaitingStatus: () -> Unit = {},
+    demoMembershipRemoved: Boolean = false,
+    onSetDemoMembershipRemoved: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -477,6 +479,32 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = null
+                        )
+                    }
+                }
+                if (!config.useFirestoreDataSource) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.str(R.string.demo_sim_access_removed_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = strings.str(R.string.demo_sim_access_removed_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = demoMembershipRemoved,
+                            onCheckedChange = onSetDemoMembershipRemoved,
+                            modifier = Modifier.appTestTag("demo_membership_removed_switch")
                         )
                     }
                 }

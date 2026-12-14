@@ -11,6 +11,7 @@ enum class LinkErrorCode(val diagnosticCode: String) {
     ALREADY_LINKED("ERR_ALREADY_LINKED"),
     BUS_NOT_FOUND("ERR_BUS_NOT_FOUND"),
     DRIVER_LIMIT_REACHED("ERR_DRIVER_LIMIT_REACHED"),
+    NO_ACTIVE_DRIVER_MEMBERSHIP("E-ACCESS-01"),
     PERMISSION_DENIED("FIRESTORE_PERMISSION_DENIED"),
     TIMEOUT("ERR_TIMEOUT_12S"),
     OFFLINE("ERR_OFFLINE"),
@@ -147,6 +148,14 @@ object LinkErrorMapper {
             titleHi = "ड्राइवर स्लॉट पूरे हो चुके हैं",
             messageEn = "This bus already has the maximum 2 drivers linked. Ask your school to unlink an old driver first.",
             messageHi = "इस बस में पहले से अधिकतम 2 ड्राइवर जुड़े हैं। पहले पुराने ड्राइवर को हटाने के लिए स्कूल से कहें।"
+        )
+        LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP -> LinkFailure(
+            code = code,
+            diagnosticCode = extraDetail ?: code.diagnosticCode,
+            titleEn = "School access inactive",
+            titleHi = "स्कूल एक्सेस चालू नहीं है",
+            messageEn = "Your school must approve you as a Driver or Helper first. Ask your school office or open your approval status.",
+            messageHi = "पहले स्कूल द्वारा आपको ड्राइवर या हेल्पर के रूप में स्वीकृत करना जरूरी है। स्कूल कार्यालय से पूछें या अपनी स्वीकृति स्थिति देखें।"
         )
         LinkErrorCode.PERMISSION_DENIED -> LinkFailure(
             code = code,

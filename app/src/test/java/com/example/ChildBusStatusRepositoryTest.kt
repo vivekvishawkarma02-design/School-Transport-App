@@ -300,4 +300,113 @@ class ChildBusStatusRepositoryTest {
         assertEquals(0, repo.diagnostics.value.failedCount)
         assertEquals(0, repo.diagnostics.value.pendingCount)
     }
+
+    @Test
+    fun `CREATE writes expireAt Timestamp matching expireAtMs only when flag true and UPDATE never includes expireAt`() = runTest {
+        var now = baseNowMs
+        var writeTsFlag = false
+        val fakeStore = FakeChildBusStatusStore()
+        val repo = ChildBusStatusRepository(
+            store = fakeStore,
+            queueStore = InMemoryPendingMarkQueueStore(),
+            timeProvider = TimeProvider { now },
+            isOnlineProvider = { true },
+            serverTimestampToken = { "__SERVER_TS__" },
+            deleteFieldToken = { "__DELETE__" },
+            writeExpireAtTimestampProvider = { writeTsFlag }
+        )
+        val bus = sampleBus()
+        val dateIso = IstDateClassifier.todayIst(now).toIsoString()
+
+        // Flag FALSE (default): CREATE omits expireAt while keeping expireAtMs
+        val firstOff = BoardingStateMachine.applySingleMark(
+            bus = bus, driverUid = "d1", tripId = "T1", shift = RouteShift.MORNING,
+            childKey = "c1", childName = "Aarav", stopOrder = 1,
+            targetStatus = BoardingStatus.BOARDED, existingRecord = null,
+            hasUnsentCreatePending = false, isBlockedByOtherDriver = false, nowMs = now
+        ) as MarkTransitionResult.Applied
+        var records = repo.enqueueAndSync(bus, dateIso, firstOff.ops, emptyList(), emptyMap())
+        val firstCreate = fakeStore.createCalls.single().second
+        org.junit.Assert.assertFalse(firstCreate.containsKey("expireAt"))
+        assertTrue(firstCreate.containsKey("expireAtMs"))
+
+        // Flag TRUE: fresh CREATE writes expireAt Timestamp == expireAtMs, UPDATE keeps strictly 7 keys
+        writeTsFlag = true
+        now += 10_000L
+        val dropUpdate = BoardingStateMachine.applySingleMark(
+            bus = bus, driverUid = "d1", tripId = "T1", shift = RouteShift.MORNING,
+            childKey = "c1", childName = "Aarav", stopOrder = 2,
+            targetStatus = BoardingStatus.DROPPED, existingRecord = records["c1"],
+            hasUnsentCreatePending = false, isBlockedByOtherDriver = false, nowMs = now
+        ) as MarkTransitionResult.Applied
+        repo.enqueueAndSync(bus, dateIso, dropUpdate.ops, emptyList(), records)
+        val updateFields = fakeStore.updateCalls.single().second
+        org.junit.Assert.assertFalse(updateFields.containsKey("expireAt"))
+        assertEquals(7, updateFields.size)
+
+        val today = IstDateClassifier.todayIst(now)
+        val createOnOp = PendingMarkOp(
+            docId = "c2_${today.toCompactString()}",
+            orgId = "org1",
+            busKey = "bus_07",
+            childKey = "c2",
+            date = dateIso,
+            shift = RouteShift.MORNING,
+            tripId = "T1",
+            driverUid = "d1",
+            opType = PendingMarkOpType.CREATE,
+            status = BoardingStatus.BOARDED,
+            boardedAtMs = now,
+            boardedStopOrder = 1,
+            updatedAtMs = now,
+            expireAtMs = IstDateClassifier.expireAtMsForDatePlusDays(today, 8),
+            includeExpireAtTimestamp = true
+        )
+        val fieldsOn = repo.buildCreateFields(createOnOp)
+        val ts = fieldsOn["expireAt"] as com.google.firebase.Timestamp
+        assertEquals(createOnOp.expireAtMs, ts.toDate().time)
+        assertEquals(createOnOp.expireAtMs, fieldsOn["expireAtMs"])
+    }
+
+    @Test
+    fun `offline mark preserves queued includeExpireAtTimestamp across RC flip and DataStore round-trip`() = runTest {
+        var online = false
+        var writeTsFlag = true
+        val fakeStore = FakeChildBusStatusStore()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val dsQueue = com.example.data.DataStorePendingMarkQueueStore(ctx)
+        dsQueue.clearAll()
+
+        val repo = ChildBusStatusRepository(
+            store = fakeStore,
+            queueStore = dsQueue,
+            timeProvider = TimeProvider { baseNowMs },
+            isOnlineProvider = { online },
+            serverTimestampToken = { "__SERVER_TS__" },
+            deleteFieldToken = { "__DELETE__" },
+            writeExpireAtTimestampProvider = { writeTsFlag }
+        )
+        val bus = sampleBus()
+        val dateIso = IstDateClassifier.todayIst(baseNowMs).toIsoString()
+
+        val mark = BoardingStateMachine.applySingleMark(
+            bus = bus, driverUid = "d1", tripId = "T1", shift = RouteShift.MORNING,
+            childKey = "c1", childName = "Aarav", stopOrder = 1,
+            targetStatus = BoardingStatus.BOARDED, existingRecord = null,
+            hasUnsentCreatePending = false, isBlockedByOtherDriver = false, nowMs = baseNowMs
+        ) as MarkTransitionResult.Applied
+
+        var records = repo.enqueueAndSync(bus, dateIso, mark.ops, emptyList(), emptyMap())
+        assertEquals(true, dsQueue.loadPendingOps().single().includeExpireAtTimestamp)
+
+        // Flip RC flag OFF before flush; queued op must still write expireAt from its stored flag
+        writeTsFlag = false
+        online = true
+        repo.flushPendingQueue(bus.busKey, dateIso, records)
+        val created = fakeStore.createCalls.single().second
+        val ts = created["expireAt"] as com.google.firebase.Timestamp
+        assertEquals(created["expireAtMs"], ts.toDate().time)
+        dsQueue.clearAll()
+    }
 }
+

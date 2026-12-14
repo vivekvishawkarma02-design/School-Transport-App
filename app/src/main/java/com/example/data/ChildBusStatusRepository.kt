@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.IstDateClassifier
+import com.example.domain.LinkErrorCode
 import com.example.domain.TimeProvider
 import com.example.model.BoardingStatus
 import com.example.model.BusSummary
@@ -33,6 +34,7 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Date
 
 private val Context.boardingMarksDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "boarding_marks_cache"
@@ -46,7 +48,9 @@ data class BoardingSyncDiagnostics(
     val lastErrorCode: String? = null,
     val marksWrittenToday: Int = 0,
     val writtenDateIst: String = "",
-    val hasExpireAtMsField: Boolean = true
+    val hasExpireAtMsField: Boolean = true,
+    val hasExpireAtTimestampField: Boolean = false,
+    val isPausedForAccess: Boolean = false
 )
 
 interface ChildBusStatusStore {
@@ -210,7 +214,8 @@ class DataStorePendingMarkQueueStore(context: Context) : PendingMarkQueueStore {
                             expireAtMs = obj.optLong("expireAtMs"),
                             attempts = obj.optInt("attempts", 0),
                             nextRetryAtMs = obj.optLong("nextRetryAtMs", 0L),
-                            lastError = obj.optString("lastError").takeIf { it.isNotBlank() }
+                            lastError = obj.optString("lastError").takeIf { it.isNotBlank() },
+                            includeExpireAtTimestamp = obj.optBoolean("includeExpireAtTimestamp", false)
                         )
                     )
                 }
@@ -244,6 +249,7 @@ class DataStorePendingMarkQueueStore(context: Context) : PendingMarkQueueStore {
                     put("attempts", op.attempts)
                     put("nextRetryAtMs", op.nextRetryAtMs)
                     op.lastError?.let { put("lastError", it) }
+                    put("includeExpireAtTimestamp", op.includeExpireAtTimestamp)
                 }
             )
         }
@@ -376,7 +382,11 @@ class ChildBusStatusRepository(
     private val timeProvider: TimeProvider,
     private val isOnlineProvider: () -> Boolean,
     private val serverTimestampToken: () -> Any = { FieldValue.serverTimestamp() },
-    private val deleteFieldToken: () -> Any = { FieldValue.delete() }
+    private val deleteFieldToken: () -> Any = { FieldValue.delete() },
+    private val writeExpireAtTimestampProvider: () -> Boolean = { false },
+    private val timestampFactory: (Long) -> Any = { ms -> Timestamp(Date(ms)) },
+    private val isUploadPausedProvider: () -> Boolean = { false },
+    private val onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit = { _, _ -> }
 ) {
     private val mutex = Mutex()
 
@@ -395,7 +405,9 @@ class ChildBusStatusRepository(
                 lastErrorCode = lastErr,
                 marksWrittenToday = written,
                 writtenDateIst = todayIso,
-                hasExpireAtMsField = true
+                hasExpireAtMsField = true,
+                hasExpireAtTimestampField = writeExpireAtTimestampProvider(),
+                isPausedForAccess = isUploadPausedProvider()
             )
         }
     }
@@ -459,6 +471,7 @@ class ChildBusStatusRepository(
             existingOps.remove(cancelId)
         }
 
+        val currentExpireTsFlag = writeExpireAtTimestampProvider()
         for (newOp in ops) {
             val prev = existingOps[newOp.docId]
             val mergedOpType = if (
@@ -471,8 +484,10 @@ class ChildBusStatusRepository(
             } else {
                 newOp.opType
             }
+            val resolvedIncludeExpireAt = prev?.includeExpireAtTimestamp ?: currentExpireTsFlag
             existingOps[newOp.docId] = newOp.copy(
                 opType = mergedOpType,
+                includeExpireAtTimestamp = resolvedIncludeExpireAt,
                 attempts = 0,
                 nextRetryAtMs = 0L,
                 lastError = null
@@ -491,7 +506,7 @@ class ChildBusStatusRepository(
         queueStore.saveCachedRecords(bus.busKey, dateIso, updatedRecords.values.toList())
         refreshDiagnosticsLocked(updatedOpsList, lastErrorOverride = _diagnostics.value.lastErrorCode)
 
-        if (isOnlineProvider() && updatedOpsList.isNotEmpty()) {
+        if (isOnlineProvider() && !isUploadPausedProvider() && updatedOpsList.isNotEmpty()) {
             return@withLock flushQueueInternalLocked(bus.busKey, dateIso, updatedRecords, forceRetry = true)
         }
         return@withLock updatedRecords
@@ -531,6 +546,10 @@ class ChildBusStatusRepository(
             refreshDiagnosticsLocked(emptyList(), lastErrorOverride = null)
             return currentRecords
         }
+        if (isUploadPausedProvider()) {
+            refreshDiagnosticsLocked(ops, lastErrorOverride = _diagnostics.value.lastErrorCode ?: LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP.diagnosticCode)
+            return currentRecords
+        }
 
         _diagnostics.value = _diagnostics.value.copy(isSyncing = true)
         val nowMs = timeProvider.nowMs()
@@ -539,8 +558,10 @@ class ChildBusStatusRepository(
         var writtenCountDelta = 0
         var latestError: String? = null
         var anySucceeded = false
+        var pausedByPermission = false
 
-        for (op in ops) {
+        for (index in ops.indices) {
+            val op = ops[index]
             if (!forceRetry && op.nextRetryAtMs > nowMs) {
                 remainingOps += op
                 continue
@@ -586,26 +607,43 @@ class ChildBusStatusRepository(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val mapped = FirestoreThrowableMapper.fromThrowable(e)
+                val mapped = FirestoreThrowableMapper.fromWriteThrowable(e)
                 latestError = mapped.diagnosticCode
                 handleFirestoreError(
                     e,
                     OperationType.WRITE,
                     "organisations/${op.orgId}/childBusStatus/${op.docId}"
                 )
-                val nextAttempts = op.attempts + 1
-                val backoffMs = (2_000L * (1 shl nextAttempts.coerceAtMost(4))).coerceAtMost(60_000L)
-                remainingOps += op.copy(
-                    attempts = nextAttempts,
-                    nextRetryAtMs = timeProvider.nowMs() + backoffMs,
-                    lastError = mapped.diagnosticCode
-                )
-                val existingRec = updatedRecords[op.childKey]
-                if (existingRec != null && existingRec.updatedAtMs <= op.updatedAtMs) {
-                    updatedRecords[op.childKey] = existingRec.copy(
-                        syncState = MarkSyncState.FAILED,
+                if (mapped.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP) {
+                    pausedByPermission = true
+                    onWritePermissionDenied(op.orgId, "organisations/{orgId}/childBusStatus")
+                    remainingOps += op.copy(nextRetryAtMs = 0L, lastError = mapped.diagnosticCode)
+                    for (restIndex in (index + 1) until ops.size) {
+                        remainingOps += ops[restIndex]
+                    }
+                    val existingRec = updatedRecords[op.childKey]
+                    if (existingRec != null && existingRec.updatedAtMs <= op.updatedAtMs) {
+                        updatedRecords[op.childKey] = existingRec.copy(
+                            syncState = MarkSyncState.PENDING,
+                            lastError = mapped.diagnosticCode
+                        )
+                    }
+                    break
+                } else {
+                    val nextAttempts = op.attempts + 1
+                    val backoffMs = (2_000L * (1 shl nextAttempts.coerceAtMost(4))).coerceAtMost(60_000L)
+                    remainingOps += op.copy(
+                        attempts = nextAttempts,
+                        nextRetryAtMs = timeProvider.nowMs() + backoffMs,
                         lastError = mapped.diagnosticCode
                     )
+                    val existingRec = updatedRecords[op.childKey]
+                    if (existingRec != null && existingRec.updatedAtMs <= op.updatedAtMs) {
+                        updatedRecords[op.childKey] = existingRec.copy(
+                            syncState = MarkSyncState.FAILED,
+                            lastError = mapped.diagnosticCode
+                        )
+                    }
                 }
             }
         }
@@ -634,7 +672,9 @@ class ChildBusStatusRepository(
             lastErrorCode = errorToStore,
             marksWrittenToday = newWrittenTotal,
             writtenDateIst = todayIso,
-            hasExpireAtMsField = true
+            hasExpireAtMsField = true,
+            hasExpireAtTimestampField = writeExpireAtTimestampProvider(),
+            isPausedForAccess = pausedByPermission || isUploadPausedProvider()
         )
         return updatedRecords
     }
@@ -657,7 +697,9 @@ class ChildBusStatusRepository(
         _diagnostics.value = _diagnostics.value.copy(
             pendingCount = ops.size,
             failedCount = ops.count { !it.lastError.isNullOrBlank() && it.attempts > 0 },
-            lastErrorCode = if (ops.isEmpty()) null else lastErrorOverride
+            lastErrorCode = if (ops.isEmpty()) null else lastErrorOverride,
+            hasExpireAtTimestampField = writeExpireAtTimestampProvider(),
+            isPausedForAccess = isUploadPausedProvider()
         )
     }
 
@@ -725,6 +767,9 @@ class ChildBusStatusRepository(
         map["updatedAtMs"] = op.updatedAtMs
         map["serverTime"] = serverTimestampToken()
         map["expireAtMs"] = op.expireAtMs
+        if (op.includeExpireAtTimestamp && op.expireAtMs > 0L) {
+            map["expireAt"] = timestampFactory(op.expireAtMs)
+        }
         return map
     }
 

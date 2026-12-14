@@ -51,4 +51,13 @@ object FirestoreThrowableMapper {
         }
         return LinkErrorMapper.fromLinkStatus(LinkErrorCode.UNKNOWN, throwable.message ?: "ERR_UNKNOWN")
     }
+
+    fun fromWriteThrowable(throwable: Throwable): LinkFailure {
+        val causes = generateSequence(throwable) { it.cause }.toList()
+        val fs = causes.filterIsInstance<FirebaseFirestoreException>().firstOrNull()
+        if (fs != null && fs.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+            return LinkErrorMapper.fromLinkStatus(LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP)
+        }
+        return fromThrowable(throwable)
+    }
 }

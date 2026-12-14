@@ -28,7 +28,8 @@ sealed interface LinkActionResult {
 class DriverLinkRepository(
     private val dbProvider: () -> FirebaseFirestore?,
     private val timeProvider: TimeProvider,
-    private val isOnlineProvider: () -> Boolean
+    private val isOnlineProvider: () -> Boolean,
+    private val onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit = { _, _ -> }
 ) {
     private val linkMutex = Mutex()
 
@@ -79,7 +80,11 @@ class DriverLinkRepository(
                 throw e
             } catch (e: Exception) {
                 handleFirestoreError(e, OperationType.GET, codePath)
-                return LinkActionResult.Failure(FirestoreThrowableMapper.fromThrowable(e))
+                val failure = FirestoreThrowableMapper.fromWriteThrowable(e)
+                if (failure.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP) {
+                    onWritePermissionDenied(parsed.orgId, "organisations/{orgId}/driverLinkCodes")
+                }
+                return LinkActionResult.Failure(failure)
             }
 
             if (!codeSnap.exists()) {
@@ -141,7 +146,11 @@ class DriverLinkRepository(
                 throw e
             } catch (e: Exception) {
                 handleFirestoreError(e, OperationType.WRITE, "$codePath -> $busPath")
-                LinkActionResult.Failure(FirestoreThrowableMapper.fromThrowable(e))
+                val failure = FirestoreThrowableMapper.fromWriteThrowable(e)
+                if (failure.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP) {
+                    onWritePermissionDenied(parsed.orgId, "organisations/{orgId}/driverLinkCodes -> busSummaries")
+                }
+                LinkActionResult.Failure(failure)
             }
         } finally {
             linkMutex.unlock()
@@ -184,7 +193,11 @@ class DriverLinkRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, busPath)
-            Result.failure(LinkFailureException(FirestoreThrowableMapper.fromThrowable(e)))
+            val failure = FirestoreThrowableMapper.fromWriteThrowable(e)
+            if (failure.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP) {
+                onWritePermissionDenied(orgId, "organisations/{orgId}/busSummaries")
+            }
+            Result.failure(LinkFailureException(failure))
         }
     }
 

@@ -15,13 +15,24 @@ import com.example.model.BusSummary
 import com.example.model.DriverChecks
 import com.example.model.RouteShift
 import com.example.model.VehicleChecks
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
 class DemoBusDataSource(
-    private val timeProvider: TimeProvider
+    private val timeProvider: TimeProvider,
+    private val isMembershipRemovedProvider: () -> Boolean = { DemoAccessSimulation.isRemoved() }
 ) : BusDataSource {
+
+    private fun throwIfDemoAccessRemoved() {
+        if (isMembershipRemovedProvider()) {
+            throw FirebaseFirestoreException(
+                "Demo simulated PERMISSION_DENIED",
+                FirebaseFirestoreException.Code.PERMISSION_DENIED
+            )
+        }
+    }
 
     override val kind: DataSourceKind = DataSourceKind.DEMO
 
@@ -185,10 +196,12 @@ class DemoBusDataSource(
         }
 
         override suspend fun setStartDoc(orgId: String, busKey: String, fields: Map<String, Any>) {
+            throwIfDemoAccessRemoved()
             docs["$orgId/$busKey"] = LinkedHashMap<String, Any?>(fields)
         }
 
         override suspend fun updatePingDoc(orgId: String, busKey: String, fields: Map<String, Any>) {
+            throwIfDemoAccessRemoved()
             val current = docs.getOrPut("$orgId/$busKey") { LinkedHashMap() }
             for ((k, v) in fields) {
                 current[k] = v
@@ -196,6 +209,7 @@ class DemoBusDataSource(
         }
 
         override suspend fun updateEndDoc(orgId: String, busKey: String, fields: Map<String, Any>) {
+            throwIfDemoAccessRemoved()
             val current = docs.getOrPut("$orgId/$busKey") { LinkedHashMap() }
             for ((k, v) in fields) {
                 if (v is String || v is Number || v is Boolean) {
@@ -229,10 +243,12 @@ class DemoBusDataSource(
             docs["$orgId/$docId"]?.toMap()
 
         override suspend fun createDoc(orgId: String, docId: String, fields: Map<String, Any>) {
+            throwIfDemoAccessRemoved()
             docs["$orgId/$docId"] = LinkedHashMap<String, Any?>(fields)
         }
 
         override suspend fun updateDoc(orgId: String, docId: String, fields: Map<String, Any>) {
+            throwIfDemoAccessRemoved()
             val current = docs.getOrPut("$orgId/$docId") { LinkedHashMap() }
             for ((k, v) in fields) {
                 if (v is String || v is Number || v is Boolean) {
@@ -310,6 +326,7 @@ class DemoBusDataSource(
         }
 
         override suspend fun createTripSummary(orgId: String, docId: String, fields: Map<String, Any>) {
+            throwIfDemoAccessRemoved()
             ensureSeeded(orgId, (fields["busKey"] as? String) ?: DEMO_BUS_KEY)
             docs["$orgId/$docId"] = LinkedHashMap<String, Any?>(fields)
         }
@@ -348,6 +365,9 @@ class DemoBusDataSource(
     }
 
     fun demoLink(rawInput: String, uid: String): Result<String> {
+        if (isMembershipRemovedProvider()) {
+            return Result.failure(DemoLinkException(LinkErrorMapper.fromLinkStatus(LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP)))
+        }
         return when (val parsed = LinkTokenParser.parse(rawInput)) {
             is TokenParseResult.Valid -> {
                 val current = demoBusState.value.orEmpty()

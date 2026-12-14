@@ -131,4 +131,49 @@ class BusTripRepositoryTest {
         assertEquals(1, fetched.size)
         assertEquals("T_SERVER_2", fetched.single().tripId)
     }
+
+    @Test
+    fun `trip CREATE writes expireAt Timestamp matching expireAtMs when flag true and preserves flag across RC flip`() = runTest {
+        var online = false
+        var writeTsFlag = true
+        val fakeStore = FakeBusTripStore()
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val localStore = com.example.data.DataStoreTripHistoryLocalStore(ctx)
+        localStore.clearAll()
+
+        val repo = BusTripRepository(
+            store = fakeStore,
+            localStore = localStore,
+            timeProvider = TimeProvider { baseNowMs },
+            isOnlineProvider = { online },
+            serverTimestampToken = { "__SERVER_TS__" },
+            writeExpireAtTimestampProvider = { writeTsFlag }
+        )
+
+        val queued = repo.submitCompletedTrip(sampleSummary("T_EXP_1"))
+        assertTrue(queued.isPendingUpload)
+        assertTrue(queued.includeExpireAtTimestamp)
+        assertEquals(true, localStore.loadPendingTrips().single().includeExpireAtTimestamp)
+
+        // Flip RC flag OFF before reconnect; stored includeExpireAtTimestamp remains true
+        writeTsFlag = false
+        online = true
+        assertTrue(repo.flushPendingTrips())
+
+        val doc = fakeStore.docs["bus_07_T_EXP_1"]!!
+        val ts = doc["expireAt"] as com.google.firebase.Timestamp
+        assertEquals(doc["expireAtMs"], ts.toDate().time)
+
+        // New trip submitted while flag is FALSE omits expireAt
+        repo.submitCompletedTrip(sampleSummary("T_EXP_2"))
+        val docOff = fakeStore.docs["bus_07_T_EXP_2"]!!
+        assertFalse(docOff.containsKey("expireAt"))
+        assertTrue(docOff.containsKey("expireAtMs"))
+
+        // Idempotent re-send produces identical map (same expireAt Timestamp)
+        val sampleWithTs = sampleSummary("T_EXP_1").copy(includeExpireAtTimestamp = true)
+        assertEquals(repo.buildTripCreateFields(sampleWithTs), repo.buildTripCreateFields(sampleWithTs))
+        localStore.clearAll()
+    }
 }
+

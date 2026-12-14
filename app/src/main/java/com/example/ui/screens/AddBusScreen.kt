@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.domain.LinkErrorCode
 import com.example.domain.LinkErrorMapper
 import com.example.domain.LinkTokenParser
 import com.example.domain.OrgJoinFailure
@@ -80,6 +81,7 @@ fun AddBusScreen(
     onSelectOrg: (String) -> Unit = {},
     orgMismatchError: OrgJoinFailure? = null,
     onResetOrgMismatchError: () -> Unit = {},
+    onGoToJoinOrWaiting: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -341,6 +343,20 @@ fun AddBusScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
                                     )
+                                    if (failure.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP ||
+                                        failure.code == LinkErrorCode.PERMISSION_DENIED
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = onGoToJoinOrWaiting,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 6.dp)
+                                                .heightIn(min = 48.dp)
+                                                .appTestTag("add_bus_go_waiting_button")
+                                        ) {
+                                            Text(strings.str(R.string.add_bus_check_approval_button))
+                                        }
+                                    }
                                 }
                             }
                         }

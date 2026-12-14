@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.BoardingSyncDiagnostics
 import com.example.data.DataSourceKind
+import com.example.data.DriverAccessState
 import com.example.data.DriverUiDataState
 import com.example.data.TripHistoryDiagnostics
 import com.example.data.TripSessionState
@@ -81,6 +82,7 @@ import com.example.model.BusStop
 import com.example.model.BusSummary
 import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
+import com.example.ui.components.AccessInactiveTopBanner
 import com.example.ui.components.DemoDataChip
 import com.example.ui.components.DriverChecksCard
 import com.example.ui.components.HomeBoardingAndHistoryCard
@@ -119,6 +121,8 @@ fun HomeScreen(
     pendingOrgName: String? = null,
     onNavigateJoinOrg: () -> Unit = {},
     onOpenWaitingStatus: () -> Unit = {},
+    accessState: DriverAccessState = DriverAccessState(),
+    onCheckAgainAccess: () -> Unit = {},
     timeProvider: TimeProvider = SystemTimeProvider,
     modifier: Modifier = Modifier
 ) {
@@ -126,27 +130,38 @@ fun HomeScreen(
     val transportColors = LocalTransportColors.current
     val nowMs = timeProvider.nowMs()
 
-    if (dataState.isLoading && dataState.buses.isEmpty()) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
-            contentAlignment = Alignment.Center
-        ) {
-            LogoLoadingCard(message = strings.str(R.string.loading_routes))
-        }
-        return
-    }
-
-    LazyColumn(
+    Column(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .appTestTag("home_screen"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        AccessInactiveTopBanner(
+            isVisible = accessState.isPausedForAccess,
+            isChecking = accessState.isCheckingAgain,
+            onCheckAgain = onCheckAgainAccess
+        )
+
+        if (dataState.isLoading && dataState.buses.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                LogoLoadingCard(message = strings.str(R.string.loading_routes))
+            }
+            return@Column
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .appTestTag("home_screen"),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         item {
             Row(
                 modifier = Modifier
@@ -473,6 +488,7 @@ fun HomeScreen(
                     onOpenStop = onOpenStop
                 )
             }
+        }
         }
     }
 }

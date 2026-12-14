@@ -70,7 +70,9 @@ Firebase Console -> **Engage -> Remote Config** mein ye parameters add/verify ka
 | `ping_far_seconds` | `120` *(clamped `60..600`)* | Stop se door (ya bina coordinates ke fallback) ping interval |
 | `near_radius_m` | `1000` *(clamped `200..3000`)* | High-accuracy GPS & near-interval switch radius (meters) |
 | `trip_max_minutes` | `240` *(clamped `30..720`)* | Bhoola hua trip auto-end karne ki limit (minutes) |
-| `join_requested_role` | `"OTHER"` *(later `"DRIVER"`/`"HELPER"` when M13 rules deploy)* | `joinRequests/{uid}.requestedRole` value sent on join request |
+| `join_requested_role` | `"OTHER"` *(M13 `"single"` mode value)* | `joinRequests/{uid}.requestedRole` value sent when `join_role_mode = "single"` |
+| `join_role_mode` | `"single"` *(later `"by_choice"` after M13 deploys)* | `"single"` sends `join_requested_role`; `"by_choice"` sends `"DRIVER"` / `"HELPER"` / `"OTHER"` from driver's choice |
+| `write_expire_at_timestamp` | `false` *(later `true` for Firestore TTL)* | Writes Firestore `Timestamp` field `expireAt` alongside `expireAtMs` on `childBusStatus` CREATE and `busTrips` CREATE |
 
 Publish changes par click karna na bhulein.
 
@@ -121,10 +123,11 @@ Publish changes par click karna na bhulein.
    - Trip end karne par `organisations/{orgId}/busTrips/{busKey}_{tripId}` document `distanceKm`, `stopsReached`, counts aur `expireAtMs` (endedAtMs + 8 days) ke saath dikhna chahiye (bina kisi raw GPS points array ke).
    - Offline mark karke Airplane mode band karne par **All synced ✓** banner/pill auto-flush hona chahiye aur **Settings -> Link check -> Boarding & History** card mein counts update dikhne chahiye.
 3. **Firestore TTL Policies Enable Karein (8-Day Auto-Cleanup):**
-   - Note: Client app `expireAtMs` field write karta hai, lekin automated deletion ke liye Firebase/Google Cloud Console mein TTL policy enabled hona zaroori hai (unconfirmed on current database edition until aap console mein verify karein).
+   - Firestore TTL **Timestamp type field (`expireAt`)** par kaam karta hai (`expireAtMs` Long par nahi). Pehle Remote Config mein `write_expire_at_timestamp = true` publish karein (T6 / M13 ready).
    - Google Cloud Console -> **Firestore -> Databases -> `ai-studio-android-cpirepor-c096c7ab-e70c-4a6e-a857-45480b7c6954` -> Time-to-live (TTL)** par jaakar two policies add/verify karein:
-     1. Collection group: **`childBusStatus`**, Timestamp field: **`expireAtMs`**
-     2. Collection group: **`busTrips`**, Timestamp field: **`expireAtMs`**
+     1. Collection group: **`childBusStatus`**, Timestamp field: **`expireAt`**
+     2. Collection group: **`busTrips`**, Timestamp field: **`expireAt`**
+   - **Note (~24h Deletion Lag):** Firestore TTL guaranteed immediate delete nahi karta; expiry timestamp ke baad deletion mein usually ~24 ghante tak lag sakta hai (client `date` query waise bhi 7 din hi dikhati hai).
 
 ---
 
@@ -142,5 +145,21 @@ Publish changes par click karna na bhulein.
    - **Bus Link Gate:** Jab tak driver ka kam se kam ek active school membership nahi hai, **Add Bus** band rehta hai aur Home par **"Join your school first"** dikhta hai.
    - **Settings -> My Schools:** Driver apne joined schools dekh sakta hai (`"To leave a school, ask your school administrator."`), aur **Delete my account** pending join requests ko cleanup kar deta hai (`members/{uid}` school hi remove karta hai).
 
+---
 
+## 10. T6: M13 Rollout Cutover & Membership Loss Checks
 
+1. **M13 Deploy Hone Se Pehle (Safe Default State):**
+   - Remote Config defaults **`write_expire_at_timestamp = false`** aur **`join_role_mode = "single"`** par chhod dein.
+   - Purane aur naye app builds current Firestore rules ke saath bina error ke chalte rahenge (`joinRequests/{uid}.requestedRole = "OTHER"`, `expireAt` Timestamp field nahi likha jaata).
+
+2. **Main App M13 Rules Deploy Hone Ke Baad Owner Cutover Steps:**
+   - Pehle main app **M13** ke updated Firestore rules aur `childBusStatus` / `busTrips` TTL policies deploy karein.
+   - Firebase Console -> **Engage -> Remote Config** mein ye do values update karke **Publish changes** karein (kisi Play Store app update ki zaroorat nahi):
+     1. **`write_expire_at_timestamp`** -> **`true`** *(client `childBusStatus` CREATE aur `busTrips` CREATE / re-send par `expireAt` Firestore `Timestamp` likhna shuru kar dega; `expireAtMs` se exact millisecond match hoga; Firestore TTL lag ~24 ghante hota hai)*.
+     2. **`join_role_mode`** -> **`"by_choice"`** *(driver ki choice `Driver` -> `"DRIVER"`, `Helper / Conductor` -> `"HELPER"`, `Transport in-charge` -> `"OTHER"` seedha `joinRequests/{uid}.requestedRole` mein bhejega)*.
+
+3. **Demo Mode Mein Membership Removal Test (`use_firestore_data_source = false`):**
+   - **Settings** screen par **"Simulate membership removed (Demo)"** switch ON karein.
+   - Koi active trip chalayein ya **Boarding & Drop** / **Add Bus** par write attempt karein -> turant local trip pause/stop hoga, pending boarding marks aur trip summary DataStore mein safe rahenge, aur **Home** / **Trip Running** ke top par full-width banner (`"Your school access is not active..."`) aur **"Check again"** button dikhega.
+   - Switch wapas OFF karke **"Check again"** tap karein -> pending marks aur trip summary automatically order mein upload ho jaayenge aur **Settings -> Link check -> Access** card clear ho jaayega.

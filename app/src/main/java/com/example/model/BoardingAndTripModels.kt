@@ -62,7 +62,8 @@ data class PendingMarkOp(
     val expireAtMs: Long,
     val attempts: Int = 0,
     val nextRetryAtMs: Long = 0L,
-    val lastError: String? = null
+    val lastError: String? = null,
+    val includeExpireAtTimestamp: Boolean = false
 )
 
 enum class TripEndedBy {
@@ -97,7 +98,8 @@ data class BusTripSummary(
     val isPendingUpload: Boolean = false,
     val hasStopCoordinates: Boolean = true,
     val unmarkedCount: Int = 0,
-    val pendingDropCount: Int = 0
+    val pendingDropCount: Int = 0,
+    val includeExpireAtTimestamp: Boolean = false
 ) {
     val docId: String
         get() = "${busKey}_${tripId}"

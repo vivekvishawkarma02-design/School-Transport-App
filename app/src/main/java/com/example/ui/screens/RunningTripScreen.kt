@@ -65,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.DriverAccessState
 import com.example.data.SharedWriteBudget
 import com.example.data.TripLifecyclePhase
 import com.example.data.TripSessionState
@@ -74,6 +75,7 @@ import com.example.domain.SystemTimeProvider
 import com.example.domain.TimeProvider
 import com.example.model.BusStop
 import com.example.ui.LocalAppStrings
+import com.example.ui.components.AccessInactiveTopBanner
 import com.example.ui.components.CenterConfirmDialog
 import com.example.ui.components.DemoDataChip
 import com.example.ui.components.PillGroup
@@ -92,6 +94,8 @@ fun RunningTripScreen(
     onBack: () -> Unit,
     unmarkedOrNotDroppedCount: Int = 0,
     onOpenBoarding: () -> Unit = {},
+    accessState: DriverAccessState = DriverAccessState(),
+    onCheckAgainAccess: () -> Unit = {},
     timeProvider: TimeProvider = SystemTimeProvider,
     keepScreenOnEnabled: Boolean = true,
     modifier: Modifier = Modifier
@@ -182,64 +186,89 @@ fun RunningTripScreen(
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Button(
-                            onClick = { showEndConfirmDialog = true },
-                            enabled = tripState.phase != TripLifecyclePhase.ENDING,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = MaterialTheme.colorScheme.onError
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .widthIn(max = 600.dp)
-                                .heightIn(min = 56.dp)
-                                .appTestTag("end_trip_button")
-                        ) {
-                            Icon(Icons.Rounded.StopCircle, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = strings.str(R.string.end_trip_button),
-                                style = MaterialTheme.typography.titleMedium
-                            )
+                        if (accessState.isPausedForAccess && tripState.phase == TripLifecyclePhase.IDLE) {
+                            OutlinedButton(
+                                onClick = onBack,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .widthIn(max = 600.dp)
+                                    .heightIn(min = 52.dp)
+                                    .appTestTag("running_trip_close_button")
+                            ) {
+                                Text(strings.str(R.string.action_back))
+                            }
+                        } else {
+                            Button(
+                                onClick = { showEndConfirmDialog = true },
+                                enabled = tripState.phase != TripLifecyclePhase.ENDING,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error,
+                                    contentColor = MaterialTheme.colorScheme.onError
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .widthIn(max = 600.dp)
+                                    .heightIn(min = 56.dp)
+                                    .appTestTag("end_trip_button")
+                            ) {
+                                Icon(Icons.Rounded.StopCircle, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = strings.str(R.string.end_trip_button),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
                         }
                     }
                 }
             }
         ) { innerPadding ->
-            LazyColumn(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .appTestTag("running_trip_screen"),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Status + Elapsed + Sync Chip Card
-                item {
-                    TransportCard(modifier = Modifier.appTestTag("running_status_card")) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = tripState.busName.ifBlank { tripState.busKey },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (tripState.phase == TripLifecyclePhase.ACQUIRING_FIRST_FIX) {
-                                        strings.str(R.string.trip_acquiring_gps)
-                                    } else {
-                                        strings.str(R.string.trip_running_title)
-                                    },
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                AccessInactiveTopBanner(
+                    isVisible = accessState.isPausedForAccess,
+                    isChecking = accessState.isCheckingAgain,
+                    onCheckAgain = onCheckAgainAccess
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .appTestTag("running_trip_screen"),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Status + Elapsed + Sync Chip Card
+                    item {
+                        TransportCard(modifier = Modifier.appTestTag("running_status_card")) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = tripState.busName.ifBlank { tripState.busKey },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = when {
+                                            accessState.isPausedForAccess && tripState.phase == TripLifecyclePhase.IDLE ->
+                                                strings.str(R.string.trip_stopped_access_lost)
+                                            tripState.phase == TripLifecyclePhase.ACQUIRING_FIRST_FIX ->
+                                                strings.str(R.string.trip_acquiring_gps)
+                                            else -> strings.str(R.string.trip_running_title)
+                                        },
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer
@@ -440,6 +469,7 @@ fun RunningTripScreen(
                     }
                 }
             }
+        }
         }
     }
 

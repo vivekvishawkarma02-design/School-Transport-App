@@ -18,25 +18,21 @@ import com.example.data.BusUnlinkRunner
 import com.example.data.ChildBusStatusRepository
 import com.example.data.ConnectivityChecker
 import com.example.data.DataSourceKind
-import com.example.data.DataStorePendingMarkQueueStore
-import com.example.data.DataStoreTripHistoryLocalStore
+import com.example.data.DemoAccessSimulation
 import com.example.data.DemoBusDataSource
+import com.example.data.DriverAccessMonitor
+import com.example.data.DriverAccessState
 import com.example.data.DriverLinkRepository
 import com.example.data.DriverPreferences
 import com.example.data.DriverPrefsState
 import com.example.data.DriverUiDataState
 import com.example.data.FirebaseAuthDeletionRunner
 import com.example.data.FirebaseRuntime
-import com.example.data.FirestoreBusDataSource
-import com.example.data.FirestoreBusLiveStore
-import com.example.data.FirestoreBusTripStore
-import com.example.data.FirestoreChildBusStatusStore
 import com.example.data.ForegroundBusListenerController
 import com.example.data.GoogleAuthHelper
-import com.example.data.InMemoryPendingMarkQueueStore
-import com.example.data.InMemoryTripHistoryLocalStore
 import com.example.data.LinkActionResult
 import com.example.data.LocalDataWiper
+import com.example.data.TransportRepoBundle
 import com.example.data.TripEndReason
 import com.example.data.TripHistoryDiagnostics
 import com.example.data.TripLifecyclePhase
@@ -105,57 +101,45 @@ class TransportViewModel(
     private val demoDataSource = DemoBusDataSource(timeProvider)
     private val tripStateMachine = TripControllerRegistry.getOrCreate(appContext)
 
-    private val firestoreDataSource: FirestoreBusDataSource? by lazy {
-        FirebaseRuntime.firestoreOrNull(appContext)?.let { db ->
-            FirestoreBusDataSource(db, timeProvider)
-        }
-    }
-    private val linkRepository = DriverLinkRepository(
-        dbProvider = { FirebaseRuntime.firestoreOrNull(appContext) },
-        timeProvider = timeProvider,
-        isOnlineProvider = { FirebaseRuntime.isNetworkConnected(appContext) }
-    )
-    private val firestoreLiveRepository = BusLiveRepository(
-        store = FirestoreBusLiveStore { FirebaseRuntime.firestoreOrNull(appContext) },
-        timeProvider = timeProvider,
-        isOnlineProvider = { FirebaseRuntime.isNetworkConnected(appContext) }
-    )
-    private val demoLiveRepository = BusLiveRepository(
-        store = demoDataSource.demoLiveStore,
-        timeProvider = timeProvider,
-        isOnlineProvider = { true }
-    )
+    var pendingJoinCleanupHook: suspend (String) -> Unit = {}
+    var memberActiveCheckHook: suspend (orgId: String, uid: String) -> Result<Boolean> = { _, _ -> Result.success(false) }
+    var activeOrgIdProviderHook: () -> String? = { selectedBus.value?.orgId }
 
-    private val firestoreBoardingRepository = ChildBusStatusRepository(
-        store = FirestoreChildBusStatusStore { FirebaseRuntime.firestoreOrNull(appContext) },
-        queueStore = DataStorePendingMarkQueueStore(appContext),
-        timeProvider = timeProvider,
-        isOnlineProvider = { FirebaseRuntime.isNetworkConnected(appContext) }
-    )
-    private val demoBoardingRepository = ChildBusStatusRepository(
-        store = demoDataSource.demoChildBusStatusStore,
-        queueStore = InMemoryPendingMarkQueueStore(),
-        timeProvider = timeProvider,
-        isOnlineProvider = { true }
-    )
-
-    private val firestoreTripRepository = BusTripRepository(
-        store = FirestoreBusTripStore { FirebaseRuntime.firestoreOrNull(appContext) },
-        localStore = DataStoreTripHistoryLocalStore(appContext),
-        timeProvider = timeProvider,
-        isOnlineProvider = { FirebaseRuntime.isNetworkConnected(appContext) }
-    )
-    private val demoTripRepository = BusTripRepository(
-        store = demoDataSource.demoBusTripStore,
-        localStore = InMemoryTripHistoryLocalStore(),
-        timeProvider = timeProvider,
-        isOnlineProvider = { true }
-    )
-
-    private val listenerController = ForegroundBusListenerController(
+    private val accessMonitor: DriverAccessMonitor = DriverAccessMonitor(
         scope = viewModelScope,
-        timeProvider = timeProvider
+        timeProvider = timeProvider,
+        memberActiveChecker = { orgId, uid -> memberActiveCheckHook(orgId, uid) },
+        onConfirmedAccessLost = {
+            tripStateMachine.endTripLocallyOnAccessLoss()
+        },
+        onAccessRestored = {
+            val bus = selectedBus.value
+            val todayIso = IstDateClassifier.todayIst(timeProvider.nowMs()).toIsoString()
+            val flushed = activeBoardingRepository().flushPendingQueue(bus?.busKey.orEmpty(), todayIso, _boardingRecords.value, forceRetry = true)
+            if (bus != null) _boardingRecords.value = flushed
+            activeTripRepository().flushPendingTrips()
+        },
+        currentUidProvider = { _session.value.uid },
+        currentOrgIdProvider = { selectedBus.value?.orgId ?: activeOrgIdProviderHook() }
     )
+
+    private val repos = TransportRepoBundle(
+        appContext = appContext,
+        timeProvider = timeProvider,
+        demoDataSource = demoDataSource,
+        writeExpireAtTimestampProvider = { configState.value.writeExpireAtTimestamp },
+        isUploadPausedProvider = { accessMonitor.state.value.isPausedForAccess },
+        onWritePermissionDenied = { orgId, path -> accessMonitor.onWritePermissionDenied(orgId, path) }
+    )
+    private val linkRepository get() = repos.linkRepository
+    private val firestoreLiveRepository get() = repos.firestoreLiveRepository
+    private val demoLiveRepository get() = repos.demoLiveRepository
+    private val firestoreBoardingRepository get() = repos.firestoreBoardingRepository
+    private val demoBoardingRepository get() = repos.demoBoardingRepository
+    private val firestoreTripRepository get() = repos.firestoreTripRepository
+    private val demoTripRepository get() = repos.demoTripRepository
+
+    private val listenerController = ForegroundBusListenerController(viewModelScope, timeProvider)
 
     private val deletionStateMachine = AccountDeletionStateMachine(
         busUnlinker = BusUnlinkRunner { orgId, busKey, uid ->
@@ -174,23 +158,22 @@ class TransportViewModel(
             firestoreTripRepository.clearAllLocal()
             demoTripRepository.clearAllLocal()
             demoDataSource.resetDemo()
+            DemoAccessSimulation.setMembershipRemoved(false)
+            accessMonitor.resetOnSignOut()
             preferences.clearSessionAndData()
             GoogleAuthHelper.signOutSafely(appContext)
         },
         connectivityChecker = ConnectivityChecker { FirebaseRuntime.isNetworkConnected(appContext) },
         activeTripEnder = ActiveTripEnder { tripStateMachine.endTrip(TripEndReason.ACCOUNT_DELETE).map { Unit } },
-        pendingJoinCleanupRunner = com.example.data.PendingJoinCleanupRunner { uid ->
-            pendingJoinCleanupHook(uid)
-        }
+        pendingJoinCleanupRunner = com.example.data.PendingJoinCleanupRunner { uid -> pendingJoinCleanupHook(uid) }
     )
-
-    var pendingJoinCleanupHook: suspend (String) -> Unit = {}
 
     val configState: StateFlow<AppConfigState> = configManager.configState
     val prefsState: StateFlow<DriverPrefsState> = preferences.state
     val dataState: StateFlow<DriverUiDataState> = listenerController.state
     val deletionState: StateFlow<AccountDeletionState> = deletionStateMachine.state
     val tripState: StateFlow<TripSessionState> = tripStateMachine.state
+    val accessState: StateFlow<DriverAccessState> = accessMonitor.state
 
     private val _session = MutableStateFlow(DriverSessionInfo())
     val session: StateFlow<DriverSessionInfo> = _session.asStateFlow()
@@ -364,7 +347,7 @@ class TransportViewModel(
                 }
                 val activeSource: BusDataSource? = when {
                     effectiveUid == null -> null
-                    config.useFirestoreDataSource -> firestoreDataSource
+                    config.useFirestoreDataSource -> repos.firestoreDataSource
                     else -> demoDataSource
                 }
                 listenerController.configure(
@@ -425,6 +408,13 @@ class TransportViewModel(
             }
         }
 
+        TripControllerRegistry.accessDeniedListener = { orgId, path ->
+            accessMonitor.onWritePermissionDenied(orgId, path)
+        }
+        viewModelScope.launch {
+            combine(boardingDiagnostics, tripHistoryDiagnostics) { b, t -> b.pendingCount + t.pendingTripsCount }
+                .collect { accessMonitor.updatePendingUploadsCount(it) }
+        }
         viewModelScope.launch {
             TripControllerRegistry.autoEndedMessageFlag.collect { autoEnded ->
                 if (autoEnded) {
@@ -433,6 +423,15 @@ class TransportViewModel(
                 }
             }
         }
+    }
+
+    fun checkAccessAgain() {
+        viewModelScope.launch { accessMonitor.checkAgain() }
+    }
+
+    fun setDemoMembershipRemoved(removed: Boolean) {
+        DemoAccessSimulation.setMembershipRemoved(removed)
+        accessMonitor.setDemoMembershipRemoved(removed)
     }
 
     private fun activeLiveRepository(): BusLiveRepository =
@@ -1120,6 +1119,8 @@ class TransportViewModel(
             firestoreTripRepository.clearAllLocal()
             demoTripRepository.clearAllLocal()
             demoDataSource.resetDemo()
+            DemoAccessSimulation.setMembershipRemoved(false)
+            accessMonitor.resetOnSignOut()
             preferences.clearSessionAndData()
             _boardingRecords.value = emptyMap()
             _activeUndo.value = null
@@ -1161,11 +1162,7 @@ class TransportViewModel(
     }
 
     fun activeDataSourceLabel(): String =
-        if (configState.value.useFirestoreDataSource &&
-            dataState.value.diagnostics.dataSourceKind == DataSourceKind.FIRESTORE
-        ) "Firestore" else "Demo data"
+        if (configState.value.useFirestoreDataSource && dataState.value.diagnostics.dataSourceKind == DataSourceKind.FIRESTORE) "Firestore" else "Demo data"
 
-    companion object {
-        const val DEMO_DRIVER_UID = "demo_driver_01"
-    }
+    companion object { const val DEMO_DRIVER_UID = "demo_driver_01" }
 }

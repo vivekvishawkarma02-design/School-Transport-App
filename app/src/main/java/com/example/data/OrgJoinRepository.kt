@@ -378,7 +378,8 @@ class OrgJoinRepository(
         phone: String,
         roleChoice: com.example.model.TransportJoinRoleChoice,
         freeMessage: String,
-        remoteConfigRole: String?
+        remoteConfigRole: String?,
+        joinRoleMode: String = OrgJoinPayloadBuilder.ROLE_MODE_SINGLE
     ): OrgJoinActionOutcome {
         if (!mutationMutex.tryLock()) {
             return OrgJoinActionOutcome.Failure(
@@ -398,7 +399,11 @@ class OrgJoinRepository(
                 .ifBlank { OrgJoinPayloadBuilder.truncate(email.substringBefore("@"), OrgJoinPayloadBuilder.MAX_NAME_LEN) }
             val cleanPhone = OrgJoinPayloadBuilder.cleanPhone(phone)
             val composedMsg = OrgJoinPayloadBuilder.composeJoinMessage(roleChoice, cleanPhone, freeMessage)
-            val effectiveRole = OrgJoinPayloadBuilder.resolveRequestedRole(remoteConfigRole)
+            val effectiveRole = OrgJoinPayloadBuilder.resolveRoleForSubmission(
+                remoteConfigRole = remoteConfigRole,
+                joinRoleMode = joinRoleMode,
+                choice = roleChoice
+            )
 
             return try {
                 withTimeout(OPERATION_TIMEOUT_MS) {

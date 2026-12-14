@@ -37,6 +37,8 @@ import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.AppConfigState
 import com.example.data.BoardingSyncDiagnostics
+import com.example.data.DriverAccessMonitor
+import com.example.data.DriverAccessState
 import com.example.data.DriverUiDataState
 import com.example.data.SharedWriteBudget
 import com.example.data.TripHistoryDiagnostics
@@ -64,6 +66,7 @@ fun LinkCheckScreen(
     boardingDiagnostics: BoardingSyncDiagnostics = BoardingSyncDiagnostics(),
     tripHistoryDiagnostics: TripHistoryDiagnostics = TripHistoryDiagnostics(),
     orgJoinState: OrgJoinUiState = OrgJoinUiState(),
+    accessState: DriverAccessState = DriverAccessState(),
     isIgnoringBatteryOptimizations: Boolean = false,
     timeProvider: TimeProvider = SystemTimeProvider,
     modifier: Modifier = Modifier
@@ -162,6 +165,29 @@ fun LinkCheckScreen(
                         DiagRow("App Check state", config.appCheckState.name)
                         DiagRow("Remote Config status", config.remoteConfigStatus.name)
                         DiagRow("join_requested_role", config.effectiveJoinRequestedRole)
+                        DiagRow("join_role_mode", config.effectiveJoinRoleMode)
+                        DiagRow("write_expire_at_timestamp", config.writeExpireAtTimestamp.toString())
+                    }
+                }
+
+                item {
+                    TransportCard(modifier = Modifier.appTestTag("link_check_access_card")) {
+                        Text(
+                            text = "Access",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        val safeDeniedPath = accessState.lastDeniedPath
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { DriverAccessMonitor.sanitizeCollectionPath(it) }
+                            ?: "None"
+                        val lastCheckedText = accessState.lastCheckedAtMs?.let {
+                            IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn
+                        } ?: "—"
+                        DiagRow("Last denied path", safeDeniedPath)
+                        DiagRow("Last error code", accessState.lastErrorCode ?: "None")
+                        DiagRow("Member status (last read)", accessState.lastMemberStatus)
+                        DiagRow("Pending uploads count", accessState.pendingUploadsCount.toString())
+                        DiagRow("Last checked (IST)", lastCheckedText)
                     }
                 }
 
@@ -278,6 +304,10 @@ fun LinkCheckScreen(
                         DiagRow(
                             "TTL expireAtMs field",
                             if (boardingDiagnostics.hasExpireAtMsField) "Yes (8-day TTL)" else "No"
+                        )
+                        DiagRow(
+                            "TTL expireAt timestamp",
+                            if (boardingDiagnostics.hasExpireAtTimestampField) "Enabled" else "Off (pre-M13)"
                         )
                     }
                 }

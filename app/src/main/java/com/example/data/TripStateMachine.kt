@@ -96,7 +96,8 @@ class TripStateMachine(
     private val isOnlineProvider: () -> Boolean,
     private val onStartPlatformService: (busName: String) -> Unit = {},
     private val onStopPlatformService: () -> Unit = {},
-    private val onTripAutoEndedNotice: (Boolean) -> Unit = {}
+    private val onTripAutoEndedNotice: (Boolean) -> Unit = {},
+    private val onAccessDeniedCallback: (orgId: String, collectionPath: String) -> Unit = { _, _ -> }
 ) {
     private val _state = MutableStateFlow(TripSessionState())
     val state: StateFlow<TripSessionState> = _state.asStateFlow()
@@ -436,6 +437,9 @@ class TripStateMachine(
                         lastErrorCode = res.failure.diagnosticCode,
                         lastErrorMessage = res.failure.messageEn
                     )
+                    if (res.failure.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP) {
+                        onAccessDeniedCallback(bus.orgId, "organisations/{orgId}/busLive")
+                    }
                 }
                 else -> Unit
             }
@@ -527,9 +531,58 @@ class TripStateMachine(
                     lastErrorCode = writeRes.failure.diagnosticCode,
                     lastErrorMessage = writeRes.failure.messageEn
                 )
+                if (writeRes.failure.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP) {
+                    onAccessDeniedCallback(bus.orgId, "organisations/{orgId}/busLive")
+                }
             }
             is BusLiveWriteResult.QueuedOfflineEnd -> Unit
         }
+    }
+
+    /**
+     * Ends an active trip strictly locally without attempting any Firestore busLive write
+     * (used when driver/helper org membership is confirmed lost).
+     */
+    suspend fun endTripLocallyOnAccessLoss(): BusTripSummary? = lifecycleMutex.withLock {
+        val current = _state.value
+        locationJob?.cancel()
+        locationJob = null
+        autoEndWatchdogJob?.cancel()
+        autoEndWatchdogJob = null
+        onStopPlatformService()
+        activeRepository?.markExternalTripSession(null)
+
+        val shouldEmitSummary = current.isTripActiveOrStarting &&
+            current.phase != TripLifecyclePhase.ACQUIRING_FIRST_FIX
+        val summary = if (shouldEmitSummary) {
+            summaryBuilder.buildSummary(
+                endedAtMs = timeProvider.nowMs(),
+                endedBy = TripEndedBy.DRIVER,
+                pingsSent = current.counters.pingsSent,
+                boardedCount = latestBoardedCount,
+                droppedCount = latestDroppedCount,
+                absentCount = latestAbsentCount
+            )
+        } else {
+            null
+        }
+
+        budget.savePersistedActiveTrip(null)
+        budget.savePendingEndWrite(null)
+        activeBus = null
+        activeRepository = null
+        if (summary != null) {
+            _completedTripSummary.value = summary
+        }
+        _state.value = TripSessionState(
+            phase = TripLifecyclePhase.IDLE,
+            counters = current.counters,
+            budgetSnapshot = current.budgetSnapshot,
+            lastPingAtMs = current.lastPingAtMs,
+            lastErrorCode = LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP.diagnosticCode,
+            isDemoMode = current.isDemoMode
+        )
+        summary
     }
 
     suspend fun endTrip(reason: TripEndReason = TripEndReason.USER_TAP): Result<BusLiveWriteResult> =

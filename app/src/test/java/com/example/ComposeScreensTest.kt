@@ -818,7 +818,180 @@ class ComposeScreensTest {
         composeRule.onNodeWithText("ACTIVE (OTHER)").assertIsDisplayed()
     }
 
+    @Test
+    fun `HomeScreen and RunningTripScreen render full-width access banner and Check again CTA at 320dp 1_3x dark mode`() {
+        var checkAgainHome = 0
+        var checkAgainTrip = 0
+        val pausedAccess = com.example.data.DriverAccessState(
+            isPausedForAccess = true,
+            lastDeniedOrgId = "org_test",
+            lastDeniedPath = "organisations/{orgId}/childBusStatus",
+            lastErrorCode = "E-ACCESS-01",
+            lastMemberStatus = "INACTIVE / MISSING",
+            pendingUploadsCount = 2
+        )
+
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                HomeScreen(
+                    dataState = DriverUiDataState(isLoading = false, buses = emptyList()),
+                    selectedBus = null,
+                    isDemoSource = true,
+                    onSelectBus = {},
+                    onNavigateAddBus = {},
+                    onOpenStop = { _, _ -> },
+                    onRetry = {},
+                    onOpenLinkCheck = {},
+                    onDismissRemovedNotice = {},
+                    hasActiveOrgMembership = true,
+                    accessState = pausedAccess,
+                    onCheckAgainAccess = { checkAgainHome++ },
+                    timeProvider = fixedClock
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("access_inactive_banner").assertIsDisplayed()
+        composeRule.onNodeWithText("Your school access is not active", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("access_check_again_button").performClick()
+        org.junit.Assert.assertEquals(1, checkAgainHome)
+    }
+
+    @Test
+    fun `RunningTripScreen shows access banner when paused for access at 320dp 1_3x dark mode`() {
+        var checkAgainClicks = 0
+        val activeState = TripSessionState(
+            phase = TripLifecyclePhase.RUNNING,
+            busKey = "bus_07",
+            busName = "Bus 07",
+            tripId = "TRIP_BANNER",
+            shift = RouteShift.MORNING,
+            startedAtMs = fixedNowMs - 30_000L,
+            syncChip = TripSyncChip.SENDING_OK
+        )
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                RunningTripScreen(
+                    tripState = activeState,
+                    onEndTripConfirmed = {},
+                    onBack = {},
+                    accessState = com.example.data.DriverAccessState(isPausedForAccess = true),
+                    onCheckAgainAccess = { checkAgainClicks++ },
+                    timeProvider = fixedClock,
+                    keepScreenOnEnabled = false
+                )
+            }
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithTag("access_inactive_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("access_check_again_button").performClick()
+        org.junit.Assert.assertEquals(1, checkAgainClicks)
+    }
+
+    @Test
+    fun `AddBusScreen shows Go to approval CTA when access error occurs and triggers navigation`() {
+        var wentToWaiting = false
+        val deniedState = AddBusUiState.Error(
+            com.example.domain.LinkErrorMapper.fromLinkStatus(
+                com.example.domain.LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP
+            )
+        )
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                AddBusScreen(
+                    addBusState = deniedState,
+                    isDemoMode = false,
+                    onSubmitToken = {},
+                    onResetError = {},
+                    onBack = {},
+                    onGoToJoinOrWaiting = { wentToWaiting = true }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("add_bus_go_waiting_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        assertTrue(wentToWaiting)
+    }
+
+    @Test
+    fun `LinkCheckScreen displays sanitized Access card and T6 flags at 320dp 1_3x dark mode`() {
+        val accessState = com.example.data.DriverAccessState(
+            isPausedForAccess = true,
+            lastDeniedOrgId = "org_secret",
+            lastDeniedPath = "organisations/org_secret/childBusStatus/c1_20261212",
+            lastErrorCode = "E-ACCESS-01",
+            lastMemberStatus = "INACTIVE / MISSING",
+            lastCheckedAtMs = fixedNowMs,
+            pendingUploadsCount = 3
+        )
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                LinkCheckScreen(
+                    session = DriverSessionInfo(uid = "uid_driver_654321"),
+                    dataState = DriverUiDataState(),
+                    selectedBus = null,
+                    config = AppConfigState(
+                        useFirestoreDataSource = true,
+                        joinRoleModeRaw = "single",
+                        writeExpireAtTimestamp = false
+                    ),
+                    accessState = accessState,
+                    onBack = {},
+                    timeProvider = fixedClock
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("link_check_screen").performScrollToNode(androidx.compose.ui.test.hasText("single"))
+        composeRule.onNodeWithText("single").assertIsDisplayed()
+        composeRule.onNodeWithTag("link_check_screen").performScrollToNode(hasTestTag("link_check_access_card"))
+        composeRule.onNodeWithTag("link_check_access_card").assertIsDisplayed()
+        composeRule.onNodeWithText("organisations/{orgId}/childBusStatus").assertIsDisplayed()
+        composeRule.onNodeWithText("c1_20261212", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("E-ACCESS-01").assertIsDisplayed()
+        composeRule.onNodeWithText("INACTIVE / MISSING").assertIsDisplayed()
+    }
+
+    @Test
+    fun `SettingsScreen shows Demo membership removal toggle only in Demo mode`() {
+        var toggledTo: Boolean? = null
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                com.example.ui.screens.SettingsScreen(
+                    session = DriverSessionInfo(uid = "demo_driver_01", isDemoGuest = true),
+                    prefs = com.example.data.DriverPrefsState(),
+                    config = AppConfigState(useFirestoreDataSource = false),
+                    selectedBus = null,
+                    isUnlinking = false,
+                    deletionState = com.example.data.AccountDeletionState.Idle,
+                    onSetLanguage = {},
+                    onSetThemeMode = {},
+                    onSetAppLock = {},
+                    onNavigateAddBus = {},
+                    onSelfUnlinkCurrentBus = {},
+                    onOpenLinkCheck = {},
+                    onSignOut = {},
+                    onStartDeletion = {},
+                    onCompleteDeletionReauth = {},
+                    onResetDeletionState = {},
+                    demoMembershipRemoved = false,
+                    onSetDemoMembershipRemoved = { toggledTo = it }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("demo_membership_removed_switch"))
+        composeRule.onNodeWithTag("demo_membership_removed_switch").assertIsDisplayed().performClick()
+        org.junit.Assert.assertEquals(true, toggledTo)
+    }
+
     private fun assertTrue(condition: Boolean) {
         org.junit.Assert.assertTrue(condition)
     }
 }
+

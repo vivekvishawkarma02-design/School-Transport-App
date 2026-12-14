@@ -46,10 +46,16 @@ data class AppConfigState(
     val pingFarSeconds: Int = DEFAULT_PING_FAR_SECONDS,
     val nearRadiusM: Int = DEFAULT_NEAR_RADIUS_M,
     val tripMaxMinutes: Int = DEFAULT_TRIP_MAX_MINUTES,
-    val joinRequestedRoleRaw: String = DEFAULT_JOIN_REQUESTED_ROLE
+    val joinRequestedRoleRaw: String = DEFAULT_JOIN_REQUESTED_ROLE,
+    val joinRoleModeRaw: String = DEFAULT_JOIN_ROLE_MODE,
+    val writeExpireAtTimestamp: Boolean = DEFAULT_WRITE_EXPIRE_AT_TIMESTAMP
 ) {
     val effectiveJoinRequestedRole: String
         get() = com.example.domain.OrgJoinPayloadBuilder.resolveRequestedRole(joinRequestedRoleRaw)
+
+    val effectiveJoinRoleMode: String
+        get() = com.example.domain.OrgJoinPayloadBuilder.resolveJoinRoleMode(joinRoleModeRaw)
+
     companion object {
         const val DEFAULT_PING_NEAR_SECONDS = 60
         const val MIN_PING_NEAR_SECONDS = 20
@@ -68,6 +74,8 @@ data class AppConfigState(
         const val MAX_TRIP_MAX_MINUTES = 720
 
         const val DEFAULT_JOIN_REQUESTED_ROLE = "OTHER"
+        const val DEFAULT_JOIN_ROLE_MODE = "single"
+        const val DEFAULT_WRITE_EXPIRE_AT_TIMESTAMP = false
 
         fun clampPingNearSeconds(raw: Long): Int =
             raw.coerceIn(MIN_PING_NEAR_SECONDS.toLong(), MAX_PING_NEAR_SECONDS.toLong()).toInt()
@@ -80,6 +88,15 @@ data class AppConfigState(
 
         fun clampTripMaxMinutes(raw: Long): Int =
             raw.coerceIn(MIN_TRIP_MAX_MINUTES.toLong(), MAX_TRIP_MAX_MINUTES.toLong()).toInt()
+
+        fun parseWriteExpireAtFlag(raw: Any?): Boolean = when (raw) {
+            is Boolean -> raw
+            is String -> raw.trim().equals("true", ignoreCase = true)
+            else -> false
+        }
+
+        fun normalizeJoinRoleMode(raw: String?): String =
+            com.example.domain.OrgJoinPayloadBuilder.resolveJoinRoleMode(raw)
     }
 }
 
@@ -140,7 +157,9 @@ class AppConfigManager(context: Context) {
                     KEY_PING_FAR_SECONDS to AppConfigState.DEFAULT_PING_FAR_SECONDS.toLong(),
                     KEY_NEAR_RADIUS_M to AppConfigState.DEFAULT_NEAR_RADIUS_M.toLong(),
                     KEY_TRIP_MAX_MINUTES to AppConfigState.DEFAULT_TRIP_MAX_MINUTES.toLong(),
-                    KEY_JOIN_REQUESTED_ROLE to AppConfigState.DEFAULT_JOIN_REQUESTED_ROLE
+                    KEY_JOIN_REQUESTED_ROLE to AppConfigState.DEFAULT_JOIN_REQUESTED_ROLE,
+                    KEY_JOIN_ROLE_MODE to AppConfigState.DEFAULT_JOIN_ROLE_MODE,
+                    KEY_WRITE_EXPIRE_AT_TIMESTAMP to AppConfigState.DEFAULT_WRITE_EXPIRE_AT_TIMESTAMP
                 )
                 rc.setDefaultsAsync(defaults).await()
 
@@ -182,6 +201,23 @@ class AppConfigManager(context: Context) {
         val joinRequestedRoleRaw = rc.getString(KEY_JOIN_REQUESTED_ROLE)
             .trim()
             .ifEmpty { AppConfigState.DEFAULT_JOIN_REQUESTED_ROLE }
+        val joinRoleModeRaw = AppConfigState.normalizeJoinRoleMode(
+            try {
+                rc.getString(KEY_JOIN_ROLE_MODE)
+            } catch (_: Exception) {
+                AppConfigState.DEFAULT_JOIN_ROLE_MODE
+            }
+        )
+        val writeExpireAtTimestamp = try {
+            val rawVal = rc.getValue(KEY_WRITE_EXPIRE_AT_TIMESTAMP).asString()
+            if (rawVal.isNotBlank()) {
+                AppConfigState.parseWriteExpireAtFlag(rawVal)
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
+        }
 
         val appCheckState = if (appCheckFlag) {
             installAppCheckIfNeeded()
@@ -196,6 +232,8 @@ class AppConfigManager(context: Context) {
             crashlytics.setCustomKey("ping_far_seconds", pingFarSeconds)
             crashlytics.setCustomKey("trip_max_minutes", tripMaxMinutes)
             crashlytics.setCustomKey("join_requested_role", joinRequestedRoleRaw)
+            crashlytics.setCustomKey("join_role_mode", joinRoleModeRaw)
+            crashlytics.setCustomKey("write_expire_at_timestamp", writeExpireAtTimestamp)
         }
 
         _configState.value = AppConfigState(
@@ -211,7 +249,9 @@ class AppConfigManager(context: Context) {
             pingFarSeconds = pingFarSeconds,
             nearRadiusM = nearRadiusM,
             tripMaxMinutes = tripMaxMinutes,
-            joinRequestedRoleRaw = joinRequestedRoleRaw
+            joinRequestedRoleRaw = joinRequestedRoleRaw,
+            joinRoleModeRaw = joinRoleModeRaw,
+            writeExpireAtTimestamp = writeExpireAtTimestamp
         )
     }
 
@@ -251,5 +291,7 @@ class AppConfigManager(context: Context) {
         const val KEY_NEAR_RADIUS_M = "near_radius_m"
         const val KEY_TRIP_MAX_MINUTES = "trip_max_minutes"
         const val KEY_JOIN_REQUESTED_ROLE = "join_requested_role"
+        const val KEY_JOIN_ROLE_MODE = "join_role_mode"
+        const val KEY_WRITE_EXPIRE_AT_TIMESTAMP = "write_expire_at_timestamp"
     }
 }

@@ -42,6 +42,9 @@ object TripControllerRegistry {
     private val _autoEndedMessageFlag = MutableStateFlow(false)
     val autoEndedMessageFlag: StateFlow<Boolean> = _autoEndedMessageFlag.asStateFlow()
 
+    @Volatile
+    var accessDeniedListener: (orgId: String, collectionPath: String) -> Unit = { _, _ -> }
+
     fun getOrCreate(context: Context): TripStateMachine {
         stateMachine?.let { return it }
         synchronized(this) {
@@ -61,6 +64,9 @@ object TripControllerRegistry {
                 },
                 onTripAutoEndedNotice = {
                     _autoEndedMessageFlag.value = true
+                },
+                onAccessDeniedCallback = { orgId, collectionPath ->
+                    accessDeniedListener(orgId, collectionPath)
                 }
             )
             stateMachine = created

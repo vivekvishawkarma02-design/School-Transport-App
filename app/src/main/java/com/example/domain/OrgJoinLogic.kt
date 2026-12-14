@@ -99,11 +99,33 @@ object OrgJoinPayloadBuilder {
     const val MAX_EMAIL_LEN = 160
     const val MAX_PHONE_LEN = 40
     const val MAX_MESSAGE_LEN = 400
+    const val ROLE_MODE_SINGLE = "single"
+    const val ROLE_MODE_BY_CHOICE = "by_choice"
     val ALLOWED_REMOTE_ROLES = setOf("OTHER", "DRIVER", "HELPER")
 
     fun resolveRequestedRole(remoteConfigRole: String?): String {
         val clean = remoteConfigRole?.trim()?.uppercase(Locale.US).orEmpty()
         return if (clean in ALLOWED_REMOTE_ROLES) clean else "OTHER"
+    }
+
+    fun resolveJoinRoleMode(rawMode: String?): String {
+        val clean = rawMode?.trim()?.lowercase(Locale.US).orEmpty()
+        return if (clean == ROLE_MODE_BY_CHOICE) ROLE_MODE_BY_CHOICE else ROLE_MODE_SINGLE
+    }
+
+    fun resolveRoleForSubmission(
+        remoteConfigRole: String?,
+        joinRoleMode: String?,
+        choice: TransportJoinRoleChoice
+    ): String {
+        return when (resolveJoinRoleMode(joinRoleMode)) {
+            ROLE_MODE_BY_CHOICE -> when (choice) {
+                TransportJoinRoleChoice.DRIVER -> "DRIVER"
+                TransportJoinRoleChoice.HELPER_CONDUCTOR -> "HELPER"
+                TransportJoinRoleChoice.TRANSPORT_IN_CHARGE -> "OTHER"
+            }
+            else -> resolveRequestedRole(remoteConfigRole)
+        }
     }
 
     fun truncate(raw: String?, maxLen: Int): String {
