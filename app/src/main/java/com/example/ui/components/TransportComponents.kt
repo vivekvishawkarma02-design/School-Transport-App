@@ -246,51 +246,19 @@ fun CenterConfirmDialog(
     confirmText: String,
     cancelText: String,
     isDestructive: Boolean = false,
+    destructiveWarningSentence: String? = null,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge
-            )
-        },
-        text = {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .appTestTag("dialog_confirm_button"),
-                colors = if (isDestructive) {
-                    ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    )
-                } else {
-                    ButtonDefaults.buttonColors()
-                }
-            ) {
-                Text(confirmText)
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .appTestTag("dialog_cancel_button")
-            ) {
-                Text(cancelText)
-            }
-        }
+    com.example.ui.design.ConfirmDialog(
+        title = title,
+        message = message,
+        confirmText = confirmText,
+        cancelText = cancelText,
+        isDestructive = isDestructive,
+        destructiveWarningSentence = destructiveWarningSentence,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
     )
 }
 
@@ -504,38 +472,9 @@ fun StudentAvatar(
     photoUrl: String?,
     modifier: Modifier = Modifier
 ) {
-    val initials = name.trim()
-        .split(Regex("\\s+"))
-        .filter { it.isNotEmpty() }
-        .take(2)
-        .joinToString("") { it.first().uppercaseChar().toString() }
-        .ifEmpty { "S" }
-
-    val containerColor = MaterialTheme.colorScheme.primaryContainer
-    val textColor = MaterialTheme.colorScheme.onPrimaryContainer
-
-    Box(
+    com.example.ui.design.Avatar(
+        name = name,
+        photoUrl = photoUrl,
         modifier = modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(containerColor),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = initials,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = textColor
-        )
-        if (!photoUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = photoUrl,
-                contentDescription = name,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape),
-                contentScale = ContentScale.Crop
-            )
-        }
-    }
+    )
 }

@@ -21,6 +21,7 @@ Read-only Android driver companion app (`com.vivek.schooltransport`) built with 
 - `docs/TRANSPORT_APP_SETUP.md` — Owner setup guide in plain Hinglish
 - `docs/TRANSPORT_R8_REVIEW.md` — R8 / ProGuard keep-rule review
 - `docs/PLAY_STORE_LISTING.md` — Play Store listing & Data Safety skeleton
+- `docs/UI_DESIGN_SYSTEM.md` — Design system tokens, bilingual typography, 5-tab navigation & Running-Trip Focus Mode (`UI-T1`)
 
 ## Local Verification
 ```bash

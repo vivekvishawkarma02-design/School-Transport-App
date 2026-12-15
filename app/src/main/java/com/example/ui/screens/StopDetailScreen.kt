@@ -5,29 +5,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,19 +28,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.BusStop
 import com.example.model.BusStudent
 import com.example.ui.LocalAppStrings
-import com.example.ui.components.StudentAvatar
-import com.example.ui.components.TransportBackdrop
-import com.example.ui.components.TransportCard
 import com.example.ui.components.appTestTag
+import com.example.ui.design.AppTopBar
+import com.example.ui.design.Avatar
+import com.example.ui.design.DesignSpacing
+import com.example.ui.design.EmptyState
+import com.example.ui.design.FloatingActionBar
+import com.example.ui.design.FormField
+import com.example.ui.design.InfoCard
+import com.example.ui.design.PrimaryButton
+import com.example.ui.design.ScreenScaffold
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StopDetailScreen(
     stop: BusStop?,
@@ -75,138 +70,112 @@ fun StopDetailScreen(
         }
     }
 
-    TransportBackdrop(modifier = modifier.fillMaxSize()) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                    title = {
-                        Text(
-                            text = stop?.stopName ?: strings.str(R.string.stop_detail_title),
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .appTestTag("stop_detail_back_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = strings.str(R.string.action_back)
-                            )
-                        }
-                    }
-                )
-            }
-        ) { innerPadding ->
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .appTestTag("stop_detail_screen"),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item {
-                    TransportCard {
-                        if (routeName.isNotBlank()) {
-                            Text(
-                                text = routeName,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        if (stop != null) {
-                            val timePart = stop.plannedTime?.let { " · $it" }.orEmpty()
-                            Text(
-                                text = "#${stop.order}$timePart · ${
-                                    strings.str(R.string.students_count_label, stop.students.size)
-                                }",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            singleLine = true,
-                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                            trailingIcon = {
-                                if (query.isNotEmpty()) {
-                                    IconButton(
-                                        onClick = { query = "" },
-                                        modifier = Modifier.minimumInteractiveComponentSize()
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.Clear,
-                                            contentDescription = strings.str(R.string.action_clear)
-                                        )
-                                    }
-                                }
-                            },
-                            placeholder = { Text(strings.str(R.string.search_students_hint)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .appTestTag("stop_student_search_input")
-                        )
-                        if (onOpenBoardingAtStop != null) {
-                            Button(
-                                onClick = onOpenBoardingAtStop,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .appTestTag("stop_detail_open_boarding_button")
-                            ) {
-                                Icon(Icons.Rounded.FactCheck, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(strings.str(R.string.stop_detail_open_boarding))
-                            }
-                        }
-                    }
-                }
-
-                if (stop == null || stop.students.isEmpty()) {
-                    item {
-                        TransportCard {
-                            Text(
-                                text = strings.str(R.string.no_students_at_stop),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                } else if (filteredStudents.isEmpty()) {
-                    item {
-                        TransportCard {
-                            Text(
-                                text = strings.str(R.string.no_matching_students),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                } else {
-                    items(
-                        items = filteredStudents,
-                        key = { "${it.childKey}_${it.childName}" }
-                    ) { student ->
-                        StudentReadOnlyCard(student = student)
-                    }
-                }
-
-                item {
-                    Text(
-                        text = strings.str(R.string.privacy_notice_students),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+    ScreenScaffold(
+        modifier = modifier,
+        topBar = {
+            AppTopBar(
+                title = stop?.stopName ?: strings.str(R.string.stop_detail_title),
+                subtitle = routeName.takeIf { it.isNotBlank() },
+                onBack = onBack,
+                backTestTag = "stop_detail_back_button"
+            )
+        },
+        bottomBar = {
+            if (onOpenBoardingAtStop != null) {
+                FloatingActionBar {
+                    PrimaryButton(
+                        text = strings.str(R.string.stop_detail_open_boarding),
+                        onClick = onOpenBoardingAtStop,
+                        leadingIcon = Icons.Rounded.FactCheck,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("stop_detail_open_boarding_button")
                     )
                 }
+            }
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .appTestTag("stop_detail_screen"),
+            contentPadding = PaddingValues(
+                start = DesignSpacing.screenMargin,
+                end = DesignSpacing.screenMargin,
+                top = DesignSpacing.sm,
+                bottom = if (onOpenBoardingAtStop != null) 120.dp else 32.dp
+            ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+        ) {
+            item {
+                InfoCard {
+                    if (stop != null) {
+                        val timePart = stop.plannedTime?.let { " · $it" }.orEmpty()
+                        Text(
+                            text = "#${stop.order}$timePart · ${
+                                strings.str(R.string.students_count_label, stop.students.size)
+                            }",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    FormField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = strings.str(R.string.search_students_hint),
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { query = "" },
+                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Clear,
+                                        contentDescription = strings.str(R.string.action_clear)
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.appTestTag("stop_student_search_input")
+                    )
+                }
+            }
+
+            if (stop == null || stop.students.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = Icons.Rounded.Groups,
+                        title = strings.str(R.string.stop_detail_title),
+                        message = strings.str(R.string.no_students_at_stop)
+                    )
+                }
+            } else if (filteredStudents.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = Icons.Rounded.Search,
+                        title = strings.str(R.string.stop_detail_title),
+                        message = strings.str(R.string.no_matching_students)
+                    )
+                }
+            } else {
+                items(
+                    items = filteredStudents,
+                    key = { "${it.childKey}_${it.childName}" }
+                ) { student ->
+                    StudentReadOnlyCard(student = student)
+                }
+            }
+
+            item {
+                Text(
+                    text = strings.str(R.string.privacy_notice_students),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = DesignSpacing.sm, vertical = DesignSpacing.xs)
+                )
             }
         }
     }
@@ -219,13 +188,13 @@ fun StudentReadOnlyCard(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
-    TransportCard(modifier = modifier.appTestTag("student_card_${student.childKey}")) {
+    InfoCard(modifier = modifier.appTestTag("student_card_${student.childKey}")) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
         ) {
-            StudentAvatar(
+            Avatar(
                 name = student.childName,
                 photoUrl = student.photoUrl
             )

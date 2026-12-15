@@ -1,0 +1,476 @@
+package com.example.ui.design
+
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DirectionsBus
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.data.TripSessionState
+import com.example.domain.ResolvedVehiclePlan
+import com.example.model.BusLiveSnapshot
+import com.example.model.BusStatus
+import com.example.model.BusSummary
+import com.example.model.RouteShift
+import com.example.model.TripMode
+import com.example.ui.LocalAppStrings
+import com.example.ui.RewardedGateDialogState
+import com.example.ui.components.RewardedTripGateDialog
+import com.example.ui.components.VehiclePlanNoticesCard
+import com.example.ui.components.VehiclePlanStatusChips
+import com.example.ui.components.appTestTag
+import com.example.ui.theme.LocalTransportColors
+
+enum class MainNavTab {
+    HOME,
+    TRIP,
+    CHILDREN,
+    HISTORY,
+    SETTINGS
+}
+
+fun transportEnterTransition(reduceMotion: Boolean, slidePx: Int): EnterTransition =
+    if (reduceMotion) {
+        fadeIn(tween(DesignMotion.MICRO_MS))
+    } else {
+        fadeIn(tween(DesignMotion.SCREEN_TRANSITION_MS)) +
+            slideInHorizontally(tween(DesignMotion.SCREEN_TRANSITION_MS)) { slidePx }
+    }
+
+fun transportExitTransition(reduceMotion: Boolean, slidePx: Int): ExitTransition =
+    if (reduceMotion) {
+        fadeOut(tween(DesignMotion.MICRO_MS))
+    } else {
+        fadeOut(tween(DesignMotion.SCREEN_TRANSITION_MS)) +
+            slideOutHorizontally(tween(DesignMotion.SCREEN_TRANSITION_MS)) { -slidePx / 2 }
+    }
+
+fun transportPopEnterTransition(reduceMotion: Boolean, slidePx: Int): EnterTransition =
+    if (reduceMotion) {
+        fadeIn(tween(DesignMotion.MICRO_MS))
+    } else {
+        fadeIn(tween(DesignMotion.SCREEN_TRANSITION_MS)) +
+            slideInHorizontally(tween(DesignMotion.SCREEN_TRANSITION_MS)) { -slidePx / 2 }
+    }
+
+fun transportPopExitTransition(reduceMotion: Boolean, slidePx: Int): ExitTransition =
+    if (reduceMotion) {
+        fadeOut(tween(DesignMotion.MICRO_MS))
+    } else {
+        fadeOut(tween(DesignMotion.SCREEN_TRANSITION_MS)) +
+            slideOutHorizontally(tween(DesignMotion.SCREEN_TRANSITION_MS)) { slidePx }
+    }
+
+@Composable
+fun TransportFiveTabBottomBar(
+    selectedTab: MainNavTab,
+    isTripActive: Boolean,
+    onSelectTab: (MainNavTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalAppStrings.current
+    val transportColors = LocalTransportColors.current
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = DesignSpacing.md, vertical = DesignSpacing.sm),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = DesignTouch.maxContentWidth)
+                .appTestTag("floating_bottom_bar"),
+            shape = RoundedCornerShape(DesignRadius.floatingActionBar),
+            color = transportColors.floatingBarSurface,
+            border = BorderStroke(1.dp, transportColors.floatingBarBorder),
+            tonalElevation = DesignElevation.level6,
+            shadowElevation = DesignElevation.level6
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = DesignSpacing.xs, vertical = DesignSpacing.xs),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FiveTabItem(
+                    label = strings.str(R.string.nav_home),
+                    icon = Icons.Rounded.Home,
+                    selected = selectedTab == MainNavTab.HOME,
+                    badgeDot = false,
+                    testTag = "nav_tab_home",
+                    onClick = { onSelectTab(MainNavTab.HOME) },
+                    modifier = Modifier.weight(1f)
+                )
+                FiveTabItem(
+                    label = strings.str(R.string.nav_trip),
+                    icon = Icons.Rounded.DirectionsBus,
+                    selected = selectedTab == MainNavTab.TRIP,
+                    badgeDot = isTripActive,
+                    testTag = "nav_tab_trip",
+                    onClick = { onSelectTab(MainNavTab.TRIP) },
+                    modifier = Modifier.weight(1f)
+                )
+                FiveTabItem(
+                    label = strings.str(R.string.nav_children),
+                    icon = Icons.Rounded.Groups,
+                    selected = selectedTab == MainNavTab.CHILDREN,
+                    badgeDot = false,
+                    testTag = "nav_tab_students",
+                    onClick = { onSelectTab(MainNavTab.CHILDREN) },
+                    modifier = Modifier.weight(1f)
+                )
+                FiveTabItem(
+                    label = strings.str(R.string.nav_history),
+                    icon = Icons.Rounded.History,
+                    selected = selectedTab == MainNavTab.HISTORY,
+                    badgeDot = false,
+                    testTag = "nav_tab_history",
+                    onClick = { onSelectTab(MainNavTab.HISTORY) },
+                    modifier = Modifier.weight(1f)
+                )
+                FiveTabItem(
+                    label = strings.str(R.string.nav_settings),
+                    icon = Icons.Rounded.Settings,
+                    selected = selectedTab == MainNavTab.SETTINGS,
+                    badgeDot = false,
+                    testTag = "nav_tab_settings",
+                    onClick = { onSelectTab(MainNavTab.SETTINGS) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FiveTabItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    badgeDot: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val transportColors = LocalTransportColors.current
+    val containerColor = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        Color.Transparent
+    }
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        modifier = modifier
+            .heightIn(min = DesignTouch.minTarget)
+            .pressScale(interactionSource)
+            .clip(RoundedCornerShape(DesignRadius.button))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
+            .appTestTag(testTag),
+        shape = RoundedCornerShape(DesignRadius.button),
+        color = containerColor
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = contentColor,
+                    modifier = Modifier.size(22.dp)
+                )
+                if (badgeDot) {
+                    Surface(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .align(Alignment.TopEnd),
+                        shape = RoundedCornerShape(DesignRadius.chip),
+                        color = transportColors.success
+                    ) {}
+                }
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = contentColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TripHubScreen(
+    selectedBus: BusSummary?,
+    isDemoSource: Boolean,
+    currentUid: String,
+    tripState: TripSessionState,
+    otherDriverRunningTrip: BusLiveSnapshot?,
+    isCheckingLiveConflict: Boolean,
+    isNetworkOnline: Boolean,
+    resolvedPlan: ResolvedVehiclePlan,
+    planGatingEnabled: Boolean,
+    hasAdBannerBelow: Boolean,
+    pendingRewardedGate: RewardedGateDialogState?,
+    onStartTripClick: (BusSummary, RouteShift) -> Unit,
+    onViewRunningTrip: () -> Unit,
+    onOpenBoarding: () -> Unit,
+    onGoHome: () -> Unit,
+    onWatchRewardedAd: () -> Unit,
+    onContinueFailOpenGate: () -> Unit,
+    onDismissRewardedGate: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalAppStrings.current
+    val bottomPadding = if (hasAdBannerBelow) 168.dp else 108.dp
+
+    if (pendingRewardedGate != null) {
+        RewardedTripGateDialog(
+            state = pendingRewardedGate,
+            onWatchAd = onWatchRewardedAd,
+            onContinueFailOpen = onContinueFailOpenGate,
+            onDismiss = onDismissRewardedGate
+        )
+    }
+
+    ScreenScaffold(
+        modifier = modifier.appTestTag("trip_hub_screen"),
+        topBar = {
+            AppTopBar(
+                title = strings.str(R.string.trip_tab_title),
+                showDemoChip = isDemoSource
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    PaddingValues(
+                        start = DesignSpacing.screenMargin,
+                        end = DesignSpacing.screenMargin,
+                        top = innerPadding.calculateTopPadding() + DesignSpacing.md,
+                        bottom = bottomPadding
+                    )
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+        ) {
+            if (selectedBus == null) {
+                EmptyState(
+                    icon = Icons.Rounded.DirectionsBus,
+                    title = strings.str(R.string.no_bus_title),
+                    message = strings.str(R.string.trip_tab_no_bus_hint),
+                    actionLabel = strings.str(R.string.trip_tab_go_home_button),
+                    onAction = onGoHome,
+                    actionTestTag = "trip_hub_go_home_button"
+                )
+            } else {
+                InfoCard {
+                    Text(
+                        text = strings.str(R.string.trip_tab_active_bus),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = selectedBus.busName.ifBlank { selectedBus.busKey },
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (selectedBus.schoolDisplayName.isNotBlank()) {
+                        Text(
+                            text = selectedBus.schoolDisplayName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    VehiclePlanStatusChips(
+                        resolvedPlan = resolvedPlan,
+                        planGatingEnabled = planGatingEnabled
+                    )
+                }
+
+                VehiclePlanNoticesCard(
+                    resolvedPlan = resolvedPlan,
+                    planGatingEnabled = planGatingEnabled
+                )
+
+                val thisBusRunning = tripState.isTripActiveOrStarting && tripState.busKey == selectedBus.busKey
+                if (thisBusRunning) {
+                    InfoCard {
+                        PrimaryButton(
+                            text = strings.str(R.string.trip_tab_view_running),
+                            onClick = onViewRunningTrip,
+                            isGiant = true,
+                            leadingIcon = Icons.Rounded.DirectionsBus,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .appTestTag("trip_hub_resume_button")
+                        )
+                        SecondaryButton(
+                            text = strings.str(R.string.trip_tab_open_boarding),
+                            onClick = onOpenBoarding,
+                            leadingIcon = Icons.Rounded.QrCodeScanner,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .appTestTag("trip_hub_boarding_button")
+                        )
+                    }
+                } else {
+                    val availableShifts = remember(selectedBus) {
+                        val s = selectedBus.routes.map { it.shift }.distinct()
+                        if (s.isEmpty()) listOf(RouteShift.MORNING) else s
+                    }
+                    var chosenShift by rememberSaveable(selectedBus.busKey) {
+                        mutableStateOf(availableShifts.first())
+                    }
+                    if (chosenShift !in availableShifts) {
+                        chosenShift = availableShifts.first()
+                    }
+                    val isLinkedDriver = currentUid.isNotBlank() && currentUid in selectedBus.driverUids
+                    val isOtherTripActive = tripState.isTripActiveOrStarting && tripState.busKey != selectedBus.busKey
+                    val isManualMode = planGatingEnabled && resolvedPlan.tripMode == TripMode.MANUAL
+                    val disabledReason = when {
+                        !isLinkedDriver -> strings.str(R.string.trip_disabled_inactive)
+                        selectedBus.status != BusStatus.ACTIVE -> strings.str(R.string.trip_disabled_inactive)
+                        !selectedBus.hasAnyStops -> strings.str(R.string.trip_disabled_no_stops)
+                        !isManualMode && !isDemoSource && !isNetworkOnline -> strings.str(R.string.trip_disabled_offline)
+                        !isManualMode && otherDriverRunningTrip != null -> strings.str(R.string.trip_disabled_other_driver)
+                        !isManualMode && isCheckingLiveConflict -> strings.str(R.string.trip_checking_status)
+                        isOtherTripActive -> strings.str(R.string.view_running_trip_button)
+                        else -> null
+                    }
+
+                    InfoCard {
+                        if (availableShifts.size > 1) {
+                            Text(
+                                text = strings.str(R.string.choose_trip_shift_label),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                            ) {
+                                availableShifts.forEach { shift ->
+                                    val shiftLabel = when (shift) {
+                                        RouteShift.MORNING -> strings.str(R.string.shift_morning)
+                                        RouteShift.EVENING -> strings.str(R.string.shift_evening)
+                                        RouteShift.BOTH -> strings.str(R.string.shift_both)
+                                    }
+                                    FilterChip(
+                                        selected = chosenShift == shift,
+                                        onClick = { chosenShift = shift },
+                                        label = { Text(shiftLabel) }
+                                    )
+                                }
+                            }
+                        }
+
+                        if (disabledReason != null) {
+                            Text(
+                                text = disabledReason,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+
+                        PrimaryButton(
+                            text = strings.str(R.string.start_trip_button),
+                            onClick = { onStartTripClick(selectedBus, chosenShift) },
+                            enabled = disabledReason == null && !isCheckingLiveConflict,
+                            isLoading = isCheckingLiveConflict,
+                            isGiant = true,
+                            leadingIcon = Icons.Rounded.PlayArrow,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .appTestTag("trip_hub_start_button")
+                        )
+
+                        SecondaryButton(
+                            text = strings.str(R.string.trip_tab_open_boarding),
+                            onClick = onOpenBoarding,
+                            leadingIcon = Icons.Rounded.Groups,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .appTestTag("trip_hub_boarding_button")
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

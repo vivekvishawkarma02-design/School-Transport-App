@@ -3,6 +3,7 @@ package com.example.ui.theme
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -72,38 +73,67 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val TransportShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Immutable
 data class TransportExtendedColors(
+    val success: Color = SuccessLight,
+    val onSuccess: Color = OnSuccessLight,
     val successContainer: Color,
     val onSuccessContainer: Color,
+    val warning: Color = WarningLight,
+    val onWarning: Color = OnWarningLight,
     val warningContainer: Color,
     val onWarningContainer: Color,
+    val info: Color = InfoLight,
+    val onInfo: Color = OnInfoLight,
+    val infoContainer: Color = InfoContainerLight,
+    val onInfoContainer: Color = OnInfoContainerLight,
     val cardSurface: Color,
     val cardBorder: Color,
     val floatingBarSurface: Color,
     val floatingBarBorder: Color,
-    val useLiquidGlass: Boolean
+    val useLiquidGlass: Boolean,
+    val isDark: Boolean = false
 )
+
+@Immutable
+data class TransportMotionPolicy(
+    val reduceMotion: Boolean = false,
+    val isLowRamDevice: Boolean = false
+) {
+    val allowShimmer: Boolean get() = !reduceMotion && !isLowRamDevice
+    val allowStagger: Boolean get() = !reduceMotion && !isLowRamDevice
+}
 
 val LocalTransportColors = staticCompositionLocalOf {
     TransportExtendedColors(
+        success = SuccessLight,
+        onSuccess = OnSuccessLight,
         successContainer = SuccessContainerLight,
         onSuccessContainer = OnSuccessContainerLight,
+        warning = WarningLight,
+        onWarning = OnWarningLight,
         warningContainer = WarningContainerLight,
         onWarningContainer = OnWarningContainerLight,
+        info = InfoLight,
+        onInfo = OnInfoLight,
+        infoContainer = InfoContainerLight,
+        onInfoContainer = OnInfoContainerLight,
         cardSurface = SolidSurfaceLight,
         cardBorder = SolidBorderLight,
         floatingBarSurface = SolidSurfaceLight,
         floatingBarBorder = SolidBorderLight,
-        useLiquidGlass = false
+        useLiquidGlass = false,
+        isDark = false
     )
 }
+
+val LocalMotionPolicy = staticCompositionLocalOf { TransportMotionPolicy() }
 
 fun isLiquidGlassSupported(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
@@ -111,9 +141,26 @@ fun isLiquidGlassSupported(context: Context): Boolean {
     return am?.isLowRamDevice != true
 }
 
+fun readMotionPolicy(context: Context): TransportMotionPolicy {
+    val am = context.applicationContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    val isLowRam = am?.isLowRamDevice == true
+    val animatorScale = runCatching {
+        Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        )
+    }.getOrDefault(1f)
+    return TransportMotionPolicy(
+        reduceMotion = animatorScale == 0f,
+        isLowRamDevice = isLowRam
+    )
+}
+
 @Composable
 fun SchoolTransportTheme(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    isHindi: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -124,40 +171,63 @@ fun SchoolTransportTheme(
     }
     val context = LocalContext.current
     val useGlass = remember(context) { isLiquidGlassSupported(context) }
+    val motionPolicy = remember(context) { readMotionPolicy(context) }
+    val typography = remember(isHindi) { transportTypography(isHindi) }
 
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val extended = remember(darkTheme, useGlass) {
         if (darkTheme) {
             TransportExtendedColors(
+                success = SuccessDark,
+                onSuccess = OnSuccessDark,
                 successContainer = SuccessContainerDark,
                 onSuccessContainer = OnSuccessContainerDark,
+                warning = WarningDark,
+                onWarning = OnWarningDark,
                 warningContainer = WarningContainerDark,
                 onWarningContainer = OnWarningContainerDark,
+                info = InfoDark,
+                onInfo = OnInfoDark,
+                infoContainer = InfoContainerDark,
+                onInfoContainer = OnInfoContainerDark,
                 cardSurface = if (useGlass) GlassSurfaceDark else SolidSurfaceDark,
                 cardBorder = if (useGlass) GlassBorderDark else SolidBorderDark,
                 floatingBarSurface = if (useGlass) GlassSurfaceDark else SolidSurfaceDark,
                 floatingBarBorder = if (useGlass) GlassBorderDark else SolidBorderDark,
-                useLiquidGlass = useGlass
+                useLiquidGlass = useGlass,
+                isDark = true
             )
         } else {
             TransportExtendedColors(
+                success = SuccessLight,
+                onSuccess = OnSuccessLight,
                 successContainer = SuccessContainerLight,
                 onSuccessContainer = OnSuccessContainerLight,
+                warning = WarningLight,
+                onWarning = OnWarningLight,
                 warningContainer = WarningContainerLight,
                 onWarningContainer = OnWarningContainerLight,
+                info = InfoLight,
+                onInfo = OnInfoLight,
+                infoContainer = InfoContainerLight,
+                onInfoContainer = OnInfoContainerLight,
                 cardSurface = if (useGlass) GlassSurfaceLight else SolidSurfaceLight,
                 cardBorder = if (useGlass) GlassBorderLight else SolidBorderLight,
                 floatingBarSurface = if (useGlass) GlassSurfaceLight else SolidSurfaceLight,
                 floatingBarBorder = if (useGlass) GlassBorderLight else SolidBorderLight,
-                useLiquidGlass = useGlass
+                useLiquidGlass = useGlass,
+                isDark = false
             )
         }
     }
 
-    CompositionLocalProvider(LocalTransportColors provides extended) {
+    CompositionLocalProvider(
+        LocalTransportColors provides extended,
+        LocalMotionPolicy provides motionPolicy
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = Typography,
+            typography = typography,
             shapes = TransportShapes,
             content = content
         )

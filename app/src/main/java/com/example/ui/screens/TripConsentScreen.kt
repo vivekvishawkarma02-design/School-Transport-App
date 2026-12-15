@@ -26,25 +26,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.GpsOff
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,10 +54,14 @@ import com.example.model.BusSummary
 import com.example.model.RouteShift
 import com.example.model.TripMode
 import com.example.ui.LocalAppStrings
-import com.example.ui.components.DemoDataChip
-import com.example.ui.components.TransportBackdrop
-import com.example.ui.components.TransportCard
 import com.example.ui.components.appTestTag
+import com.example.ui.design.AppTopBar
+import com.example.ui.design.DesignSpacing
+import com.example.ui.design.DesignTouch
+import com.example.ui.design.InfoCard
+import com.example.ui.design.PrimaryButton
+import com.example.ui.design.ScreenScaffold
+import com.example.ui.design.SecondaryButton
 
 enum class TripGateStep {
     CONSENT,
@@ -77,7 +71,6 @@ enum class TripGateStep {
     LOCATION_SERVICES_OFF
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TripConsentFlowScreen(
     bus: BusSummary,
@@ -141,137 +134,108 @@ fun TripConsentFlowScreen(
         }
     }
 
-    TransportBackdrop(modifier = modifier.fillMaxSize()) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                    title = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = strings.str(R.string.trip_consent_title),
-                                style = MaterialTheme.typography.titleLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            if (isDemoMode) {
-                                DemoDataChip()
-                            }
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .appTestTag("trip_consent_back_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = strings.str(R.string.action_back)
-                            )
-                        }
-                    }
-                )
-            }
-        ) { innerPadding ->
-            when (step) {
-                TripGateStep.CONSENT -> {
-                    TripConsentContent(
-                        busLabel = bus.busName.ifBlank { bus.busNumber.ifBlank { bus.busKey } },
-                        shift = shift,
-                        locationNoticeUrl = locationNoticeUrl,
-                        onOpenNoticeUrl = { url -> openExternalHttpsUrl(context, url) },
-                        onAgreeClick = {
-                            if (tripMode == TripMode.MANUAL) {
-                                onAllReadyStartTrip()
-                            } else {
-                                val next = evaluatePostConsentStep()
-                                val fineReady = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-                                val notifReady = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                                    hasPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                                val gpsReady = isDemoMode || DeviceLocationHelpers.isLocationEnabled(context)
-                                if (fineReady && notifReady && gpsReady) {
-                                    onAllReadyStartTrip()
-                                } else {
-                                    step = next
-                                }
-                            }
-                        },
-                        onCancel = onBack,
-                        tripMode = tripMode,
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
-
-                TripGateStep.LOCATION_RATIONALE -> {
-                    TripPermissionRationaleContent(
-                        isNotificationStep = false,
-                        onGrantClick = {
-                            locationLauncher.launch(
-                                arrayOf(
-                                    Manifest.permission.ACCESS_FINE_LOCATION,
-                                    Manifest.permission.ACCESS_COARSE_LOCATION
-                                )
-                            )
-                        },
-                        onBack = onBack,
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
-
-                TripGateStep.NOTIFICATION_RATIONALE -> {
-                    TripPermissionRationaleContent(
-                        isNotificationStep = true,
-                        onGrantClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                onAllReadyStartTrip()
-                            }
-                        },
-                        onBack = onBack,
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
-
-                TripGateStep.PERMISSION_DENIED -> {
-                    TripPermissionDeniedContent(
-                        onOpenAppSettings = { openAppDetailsSettings(context) },
-                        onRetryCheck = {
+    ScreenScaffold(
+        modifier = modifier,
+        topBar = {
+            AppTopBar(
+                title = strings.str(R.string.trip_consent_title),
+                onBack = onBack,
+                backTestTag = "trip_consent_back_button",
+                showDemoChip = isDemoMode
+            )
+        }
+    ) { innerPadding ->
+        when (step) {
+            TripGateStep.CONSENT -> {
+                TripConsentContent(
+                    busLabel = bus.busName.ifBlank { bus.busNumber.ifBlank { bus.busKey } },
+                    shift = shift,
+                    locationNoticeUrl = locationNoticeUrl,
+                    onOpenNoticeUrl = { url -> openExternalHttpsUrl(context, url) },
+                    onAgreeClick = {
+                        if (tripMode == TripMode.MANUAL) {
+                            onAllReadyStartTrip()
+                        } else {
+                            val next = evaluatePostConsentStep()
                             val fineReady = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
                             val notifReady = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                                 hasPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                            when {
-                                !fineReady -> step = TripGateStep.LOCATION_RATIONALE
-                                !notifReady -> step = TripGateStep.NOTIFICATION_RATIONALE
-                                !isDemoMode && !DeviceLocationHelpers.isLocationEnabled(context) ->
-                                    step = TripGateStep.LOCATION_SERVICES_OFF
-                                else -> onAllReadyStartTrip()
-                            }
-                        },
-                        onBack = onBack,
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
-
-                TripGateStep.LOCATION_SERVICES_OFF -> {
-                    TripGpsDisabledContent(
-                        onEnableLocationSettings = { openLocationSettings(context) },
-                        onRetryCheck = {
-                            if (DeviceLocationHelpers.isLocationEnabled(context)) {
+                            val gpsReady = isDemoMode || DeviceLocationHelpers.isLocationEnabled(context)
+                            if (fineReady && notifReady && gpsReady) {
                                 onAllReadyStartTrip()
+                            } else {
+                                step = next
                             }
-                        },
-                        onBack = onBack,
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+                        }
+                    },
+                    onCancel = onBack,
+                    tripMode = tripMode,
+                    modifier = Modifier.padding(innerPadding)
+                )
+            }
+
+            TripGateStep.LOCATION_RATIONALE -> {
+                TripPermissionRationaleContent(
+                    isNotificationStep = false,
+                    onGrantClick = {
+                        locationLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                        )
+                    },
+                    onBack = onBack,
+                    modifier = Modifier.padding(innerPadding)
+                )
+            }
+
+            TripGateStep.NOTIFICATION_RATIONALE -> {
+                TripPermissionRationaleContent(
+                    isNotificationStep = true,
+                    onGrantClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            onAllReadyStartTrip()
+                        }
+                    },
+                    onBack = onBack,
+                    modifier = Modifier.padding(innerPadding)
+                )
+            }
+
+            TripGateStep.PERMISSION_DENIED -> {
+                TripPermissionDeniedContent(
+                    onOpenAppSettings = { openAppDetailsSettings(context) },
+                    onRetryCheck = {
+                        val fineReady = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+                        val notifReady = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                            hasPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                        when {
+                            !fineReady -> step = TripGateStep.LOCATION_RATIONALE
+                            !notifReady -> step = TripGateStep.NOTIFICATION_RATIONALE
+                            !isDemoMode && !DeviceLocationHelpers.isLocationEnabled(context) ->
+                                step = TripGateStep.LOCATION_SERVICES_OFF
+                            else -> onAllReadyStartTrip()
+                        }
+                    },
+                    onBack = onBack,
+                    modifier = Modifier.padding(innerPadding)
+                )
+            }
+
+            TripGateStep.LOCATION_SERVICES_OFF -> {
+                TripGpsDisabledContent(
+                    onEnableLocationSettings = { openLocationSettings(context) },
+                    onRetryCheck = {
+                        if (DeviceLocationHelpers.isLocationEnabled(context)) {
+                            onAllReadyStartTrip()
+                        }
+                    },
+                    onBack = onBack,
+                    modifier = Modifier.padding(innerPadding)
+                )
             }
         }
     }
@@ -300,15 +264,15 @@ fun TripConsentContent(
         modifier = modifier
             .fillMaxSize()
             .appTestTag("trip_consent_screen"),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(DesignSpacing.screenMargin),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
     ) {
         item {
-            TransportCard {
+            InfoCard {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.PrivacyTip,
@@ -323,7 +287,8 @@ fun TripConsentContent(
                             } else {
                                 strings.str(R.string.trip_consent_subtitle, busLabel)
                             },
-                            style = MaterialTheme.typography.titleMedium
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = shiftText,
@@ -364,7 +329,7 @@ fun TripConsentContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = DesignTouch.minTarget)
                         .let { m -> if (hasValidUrl) m.clickable { onOpenNoticeUrl(locationNoticeUrl) } else m },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -375,7 +340,7 @@ fun TripConsentContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(DesignSpacing.sm))
                     Text(
                         text = if (hasValidUrl) locationNoticeUrl else strings.str(R.string.link_not_set_yet),
                         style = MaterialTheme.typography.bodySmall,
@@ -395,36 +360,29 @@ fun TripConsentContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 600.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .widthIn(max = DesignTouch.maxContentWidth),
+                verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
             ) {
-                Button(
+                PrimaryButton(
+                    text = if (tripMode == TripMode.MANUAL) {
+                        strings.str(R.string.trip_consent_manual_agree_button)
+                    } else {
+                        strings.str(R.string.trip_consent_agree_button)
+                    },
                     onClick = onAgreeClick,
+                    leadingIcon = Icons.Rounded.LocationOn,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 54.dp)
                         .appTestTag("trip_consent_agree_button")
-                ) {
-                    Icon(Icons.Rounded.LocationOn, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        if (tripMode == TripMode.MANUAL) {
-                            strings.str(R.string.trip_consent_manual_agree_button)
-                        } else {
-                            strings.str(R.string.trip_consent_agree_button)
-                        }
-                    )
-                }
+                )
 
-                OutlinedButton(
+                SecondaryButton(
+                    text = strings.str(R.string.action_cancel),
                     onClick = onCancel,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
                         .appTestTag("trip_consent_cancel_button")
-                ) {
-                    Text(strings.str(R.string.action_cancel))
-                }
+                )
             }
         }
     }
@@ -432,7 +390,7 @@ fun TripConsentContent(
 
 @Composable
 private fun DisclosureBlock(heading: String, body: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)) {
         Text(
             text = heading,
             style = MaterialTheme.typography.titleSmall,
@@ -459,12 +417,12 @@ fun TripPermissionRationaleContent(
         modifier = modifier
             .fillMaxSize()
             .appTestTag("trip_permission_rationale_screen"),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(DesignSpacing.screenMargin),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
     ) {
         item {
-            TransportCard {
+            InfoCard {
                 Icon(
                     imageVector = if (isNotificationStep) {
                         Icons.Rounded.NotificationsActive
@@ -481,7 +439,7 @@ fun TripPermissionRationaleContent(
                     } else {
                         strings.str(R.string.perm_location_title)
                     },
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.headlineMedium
                 )
                 Text(
                     text = if (isNotificationStep) {
@@ -492,30 +450,23 @@ fun TripPermissionRationaleContent(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Button(
+                Spacer(modifier = Modifier.height(DesignSpacing.xs))
+                PrimaryButton(
+                    text = if (isNotificationStep) {
+                        strings.str(R.string.perm_grant_notification_button)
+                    } else {
+                        strings.str(R.string.perm_grant_location_button)
+                    },
                     onClick = onGrantClick,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 52.dp)
                         .appTestTag("grant_permission_button")
-                ) {
-                    Text(
-                        if (isNotificationStep) {
-                            strings.str(R.string.perm_grant_notification_button)
-                        } else {
-                            strings.str(R.string.perm_grant_location_button)
-                        }
-                    )
-                }
-                OutlinedButton(
+                )
+                SecondaryButton(
+                    text = strings.str(R.string.action_cancel),
                     onClick = onBack,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
-                    Text(strings.str(R.string.action_cancel))
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
@@ -533,12 +484,12 @@ fun TripPermissionDeniedContent(
         modifier = modifier
             .fillMaxSize()
             .appTestTag("trip_permission_denied_screen"),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(DesignSpacing.screenMargin),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
     ) {
         item {
-            TransportCard {
+            InfoCard {
                 Icon(
                     imageVector = Icons.Rounded.Shield,
                     contentDescription = null,
@@ -547,7 +498,7 @@ fun TripPermissionDeniedContent(
                 )
                 Text(
                     text = strings.str(R.string.perm_denied_title),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.error
                 )
                 Text(
@@ -555,34 +506,26 @@ fun TripPermissionDeniedContent(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Button(
+                PrimaryButton(
+                    text = strings.str(R.string.perm_open_settings_button),
                     onClick = onOpenAppSettings,
+                    leadingIcon = Icons.Rounded.Settings,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 52.dp)
                         .appTestTag("open_app_settings_button")
-                ) {
-                    Icon(Icons.Rounded.Settings, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.str(R.string.perm_open_settings_button))
-                }
-                OutlinedButton(
+                )
+                SecondaryButton(
+                    text = strings.str(R.string.action_retry),
                     onClick = onRetryCheck,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
                         .appTestTag("perm_denied_retry_button")
-                ) {
-                    Text(strings.str(R.string.action_retry))
-                }
-                OutlinedButton(
+                )
+                SecondaryButton(
+                    text = strings.str(R.string.action_back),
                     onClick = onBack,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
-                    Text(strings.str(R.string.action_back))
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
@@ -600,12 +543,12 @@ fun TripGpsDisabledContent(
         modifier = modifier
             .fillMaxSize()
             .appTestTag("trip_gps_disabled_screen"),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(DesignSpacing.screenMargin),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
     ) {
         item {
-            TransportCard {
+            InfoCard {
                 Icon(
                     imageVector = Icons.Rounded.GpsOff,
                     contentDescription = null,
@@ -614,38 +557,30 @@ fun TripGpsDisabledContent(
                 )
                 Text(
                     text = strings.str(R.string.gps_off_title),
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.headlineMedium
                 )
                 Text(
                     text = strings.str(R.string.gps_off_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Button(
+                PrimaryButton(
+                    text = strings.str(R.string.gps_open_settings_button),
                     onClick = onEnableLocationSettings,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 52.dp)
                         .appTestTag("open_location_settings_button")
-                ) {
-                    Text(strings.str(R.string.gps_open_settings_button))
-                }
-                OutlinedButton(
+                )
+                SecondaryButton(
+                    text = strings.str(R.string.action_retry),
                     onClick = onRetryCheck,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
-                    Text(strings.str(R.string.action_retry))
-                }
-                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SecondaryButton(
+                    text = strings.str(R.string.action_back),
                     onClick = onBack,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
-                    Text(strings.str(R.string.action_back))
-                }
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

@@ -4,26 +4,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -34,16 +27,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.BusStudent
 import com.example.model.BusSummary
 import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
-import com.example.ui.components.DemoDataChip
-import com.example.ui.components.TransportCard
 import com.example.ui.components.appTestTag
+import com.example.ui.design.AppTopBar
+import com.example.ui.design.DesignSpacing
+import com.example.ui.design.EmptyState
+import com.example.ui.design.FormField
+import com.example.ui.design.InfoCard
+import com.example.ui.design.ScreenScaffold
 
 private data class StudentWithStopInfo(
     val student: BusStudent,
@@ -109,170 +106,129 @@ fun AllStudentsScreen(
         }
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .appTestTag("all_students_screen"),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = 12.dp,
-            bottom = if (hasAdBannerBelow) 184.dp else 112.dp
-        ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 600.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = strings.str(R.string.all_students_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (isDemoSource) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    DemoDataChip()
-                }
-            }
-        }
-
-        if (selectedBus == null) {
-            item {
-                TransportCard {
-                    if (!hasActiveOrgMembership) {
-                        Text(
-                            text = strings.str(R.string.home_join_school_title),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = strings.str(R.string.home_join_school_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Button(
-                            onClick = onNavigateJoinOrg,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .appTestTag("students_join_school_button")
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(strings.str(R.string.home_join_school_button))
-                        }
-                    } else {
-                        Text(
-                            text = strings.str(R.string.no_bus_title),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = strings.str(R.string.no_bus_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Button(
-                            onClick = onNavigateAddBus,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(strings.str(R.string.add_bus_button))
-                        }
-                    }
-                }
-            }
-            return@LazyColumn
-        }
-
-        item {
-            TransportCard {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Groups,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = selectedBus.busName.ifBlank { selectedBus.busNumber },
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = strings.str(R.string.students_count_label, allEntries.size),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(
-                                onClick = { query = "" },
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Clear,
-                                    contentDescription = strings.str(R.string.action_clear)
-                                )
-                            }
-                        }
-                    },
-                    placeholder = { Text(strings.str(R.string.search_students_hint)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .appTestTag("all_students_search_input")
-                )
-            }
-        }
-
-        if (filtered.isEmpty()) {
-            item {
-                TransportCard {
-                    Text(
-                        text = strings.str(R.string.no_matching_students),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        } else {
-            items(
-                items = filtered,
-                key = { it.student.childKey }
-            ) { item ->
-                StudentReadOnlyCard(
-                    student = item.student,
-                    subtitleExtra = item.stopInfo
-                )
-            }
-        }
-
-        item {
-            Text(
-                text = strings.str(R.string.privacy_notice_students),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+    ScreenScaffold(
+        modifier = modifier,
+        useBackdrop = false,
+        topBar = {
+            AppTopBar(
+                title = strings.str(R.string.all_students_title),
+                showDemoChip = isDemoSource
             )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .appTestTag("all_students_screen"),
+            contentPadding = PaddingValues(
+                start = DesignSpacing.screenMargin,
+                end = DesignSpacing.screenMargin,
+                top = DesignSpacing.sm,
+                bottom = if (hasAdBannerBelow) 184.dp else 112.dp
+            ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+        ) {
+            if (selectedBus == null) {
+                item {
+                    if (!hasActiveOrgMembership) {
+                        EmptyState(
+                            icon = Icons.Rounded.Apartment,
+                            title = strings.str(R.string.home_join_school_title),
+                            message = strings.str(R.string.home_join_school_subtitle),
+                            actionLabel = strings.str(R.string.home_join_school_button),
+                            onAction = onNavigateJoinOrg,
+                            actionTestTag = "students_join_school_button"
+                        )
+                    } else {
+                        EmptyState(
+                            icon = Icons.Rounded.DirectionsBus,
+                            title = strings.str(R.string.no_bus_title),
+                            message = strings.str(R.string.no_bus_subtitle),
+                            actionLabel = strings.str(R.string.add_bus_button),
+                            onAction = onNavigateAddBus
+                        )
+                    }
+                }
+                return@LazyColumn
+            }
+
+            item {
+                InfoCard {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Groups,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = selectedBus.busName.ifBlank { selectedBus.busNumber },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = strings.str(R.string.students_count_label, allEntries.size),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    FormField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = strings.str(R.string.search_students_hint),
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { query = "" },
+                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Clear,
+                                        contentDescription = strings.str(R.string.action_clear)
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.appTestTag("all_students_search_input")
+                    )
+                }
+            }
+
+            if (filtered.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = Icons.Rounded.Search,
+                        title = strings.str(R.string.all_students_title),
+                        message = strings.str(R.string.no_matching_students)
+                    )
+                }
+            } else {
+                items(
+                    items = filtered,
+                    key = { it.student.childKey }
+                ) { item ->
+                    StudentReadOnlyCard(
+                        student = item.student,
+                        subtitleExtra = item.stopInfo
+                    )
+                }
+            }
+
+            item {
+                Text(
+                    text = strings.str(R.string.privacy_notice_students),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = DesignSpacing.sm, vertical = DesignSpacing.xs)
+                )
+            }
         }
     }
 }

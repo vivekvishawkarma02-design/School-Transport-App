@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -9,6 +10,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.example.data.AppLanguage
+import com.example.ui.theme.transportTypography
 import java.util.Locale
 
 @Immutable
@@ -45,7 +47,15 @@ fun ProvideAppLanguage(
             isHindi = targetLocale.language.equals("hi", ignoreCase = true)
         )
     }
+    val typography = remember(localized.isHindi) {
+        transportTypography(localized.isHindi)
+    }
     CompositionLocalProvider(LocalAppStrings provides localized) {
-        content()
+        MaterialTheme(
+            colorScheme = MaterialTheme.colorScheme,
+            shapes = MaterialTheme.shapes,
+            typography = typography,
+            content = content
+        )
     }
 }

@@ -371,4 +371,59 @@
     <string name="demo_sim_plan_gating_subtitle">Enables PAID / FREE / OVER_LIMIT rules and Demo ad slots.</string>
     <string name="demo_sim_rewarded_fail_title">Simulate rewarded ad failure (Demo)</string>
     <string name="demo_sim_rewarded_fail_subtitle">Tests the 3-failure rewarded gate fail-open flow in Demo Mode.</string>
+
+    <!-- UI-T1: 5-Tab Navigation & Trip Hub -->
+    <string name="nav_home">Home</string>
+    <string name="nav_trip">Trip</string>
+    <string name="nav_children">Children</string>
+    <string name="nav_history">History</string>
+    <string name="trip_tab_title">Trip Control</string>
+    <string name="trip_tab_active_bus">Active Bus</string>
+    <string name="trip_tab_no_bus_hint">Link a school bus from Home first to start or manage trips.</string>
+    <string name="trip_tab_go_home_button">Go to Home</string>
+    <string name="trip_tab_view_running">Resume running trip</string>
+    <string name="trip_tab_open_boarding">Open Boarding / Drop</string>
+
+    <!-- UI-T1: Home Quick Stats -->
+    <string name="home_stat_children">Children</string>
+    <string name="home_stat_stops">Stops</string>
+    <string name="home_stat_last_trip">Last trip</string>
+    <string name="home_stat_no_trip_yet">None yet</string>
+    <string name="home_route_heading">Route &amp; Stops</string>
+    <string name="home_actions_heading">Driver Tools</string>
+
+    <!-- UI-T1: Running-Trip Focus Mode -->
+    <string name="running_focus_next_stop_header">NEXT STOP</string>
+    <string name="running_focus_all_stops_done">All stops reached</string>
+    <string name="running_focus_arrived_button">Arrived at stop</string>
+    <string name="running_focus_boarded_button">Boarded</string>
+    <string name="running_focus_children_waiting_fmt">%1$d waiting · %2$d boarded</string>
+    <string name="running_focus_end_destructive_warning">Ending the trip stops live location updates immediately and notifies parents that the bus has stopped.</string>
+    <string name="running_focus_gps_live_label">Live GPS active</string>
+    <string name="running_focus_manual_mode_label">Manual stop mode</string>
+
+    <!-- UI-T1: End-of-Trip Summary, Offline & Error States -->
+    <string name="summary_not_boarded_label">Not boarded</string>
+    <string name="feedback_trip_saved">Trip saved</string>
+    <string name="feedback_trip_started">Trip started</string>
+    <string name="feedback_stop_arrived_fmt">Reached %1$s</string>
+    <string name="feedback_offline_queued">Saved offline — will upload when online</string>
+    <string name="error_more_info">More info</string>
+    <string name="error_hide_info">Hide info</string>
+    <string name="offline_banner_saved_visible">You are offline. Saved route and student data is still visible on this phone.</string>
+    <string name="offline_banner_pending_saved_fmt">You are offline (%1$d pending). Saved data is still visible on this phone.</string>
+    <string name="destructive_sign_out_warning">Signing out will remove cached routes and require Google sign-in again.</string>
+    <string name="destructive_unlink_warning">Unlinking removes this bus from your phone until your school shares a new link code.</string>
+    <string name="destructive_delete_warning">This action permanently deletes your account and cancels pending school requests. It cannot be undone.</string>
+    <string name="destructive_cancel_join_warning">Your pending request to join this school will be withdrawn immediately.</string>
+
+    <!-- UI-T1: Grouped Settings & Vibration Feedback -->
+    <string name="settings_section_account">Account</string>
+    <string name="settings_section_preferences">Language &amp; Preferences</string>
+    <string name="settings_section_schools_buses">Schools &amp; Buses</string>
+    <string name="settings_section_privacy_ads">Plan &amp; Privacy</string>
+    <string name="settings_section_help">Help &amp; Diagnostics</string>
+    <string name="settings_section_legal">Legal &amp; About</string>
+    <string name="vibration_feedback_label">Vibration feedback</string>
+    <string name="vibration_feedback_subtitle">Gentle vibration when marking boarding, stops, or errors</string>
 </resources>

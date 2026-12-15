@@ -58,16 +58,36 @@ val DarkOnError = Color(0xFF450A0A)
 val DarkErrorContainer = Color(0xFF7F1D1D)
 val DarkOnErrorContainer = Color(0xFFFEE2E2)
 
-// Semantic status colors
+// Semantic status colors (>= 4.5:1 contrast)
+val SuccessLight = Color(0xFF146C34)
+val OnSuccessLight = Color(0xFFFFFFFF)
 val SuccessContainerLight = Color(0xFFDCFCE7)
 val OnSuccessContainerLight = Color(0xFF14532D)
+
+val SuccessDark = Color(0xFF4ADE80)
+val OnSuccessDark = Color(0xFF052E16)
 val SuccessContainerDark = Color(0xFF14532D)
 val OnSuccessContainerDark = Color(0xFFBBF7D0)
 
+val WarningLight = Color(0xFF9A3412)
+val OnWarningLight = Color(0xFFFFFFFF)
 val WarningContainerLight = Color(0xFFFEF3C7)
 val OnWarningContainerLight = Color(0xFF78350F)
+
+val WarningDark = Color(0xFFFBBF24)
+val OnWarningDark = Color(0xFF3B2200)
 val WarningContainerDark = Color(0xFF5C3404)
 val OnWarningContainerDark = Color(0xFFFDE68A)
+
+val InfoLight = Color(0xFF1D4ED8)
+val OnInfoLight = Color(0xFFFFFFFF)
+val InfoContainerLight = Color(0xFFDBEAFE)
+val OnInfoContainerLight = Color(0xFF1E3A8A)
+
+val InfoDark = Color(0xFF93C5FD)
+val OnInfoDark = Color(0xFF0B1F4B)
+val InfoContainerDark = Color(0xFF1E3A8A)
+val OnInfoContainerDark = Color(0xFFDBEAFE)
 
 val GlassSurfaceLight = Color(0xD9FFFFFF)
 val GlassBorderLight = Color(0xB8FFFFFF)

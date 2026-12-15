@@ -4,16 +4,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,11 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +32,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -49,8 +40,13 @@ import com.example.data.GoogleSignInOutcome
 import com.example.ui.LocalAppStrings
 import com.example.ui.components.LogoLoadingCard
 import com.example.ui.components.TransportBackdrop
-import com.example.ui.components.TransportCard
 import com.example.ui.components.appTestTag
+import com.example.ui.design.DesignRadius
+import com.example.ui.design.DesignSpacing
+import com.example.ui.design.ErrorState
+import com.example.ui.design.InfoCard
+import com.example.ui.design.PrimaryButton
+import com.example.ui.design.SecondaryButton
 import kotlinx.coroutines.launch
 
 @Composable
@@ -83,7 +79,7 @@ fun AuthScreen(
                     .fillMaxSize()
                     .safeDrawingPadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                    .padding(horizontal = DesignSpacing.screenMargin, vertical = DesignSpacing.xl),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -94,16 +90,16 @@ fun AuthScreen(
                         .fillMaxWidth()
                         .widthIn(max = 520.dp)
                         .height(172.dp)
-                        .clip(RoundedCornerShape(24.dp)),
+                        .clip(RoundedCornerShape(DesignRadius.dialog)),
                     contentScale = ContentScale.Crop
                 )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(DesignSpacing.xl))
 
-                TransportCard(modifier = Modifier.appTestTag("auth_card")) {
+                InfoCard(modifier = Modifier.appTestTag("auth_card")) {
                     Text(
                         text = strings.str(R.string.sign_in_title),
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
@@ -113,14 +109,14 @@ fun AuthScreen(
                     )
 
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(DesignRadius.button),
                         color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                .padding(DesignSpacing.md),
+                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                         ) {
                             Text(
                                 text = strings.str(R.string.sign_in_explanation),
@@ -138,24 +134,16 @@ fun AuthScreen(
                     }
 
                     if (!authError.isNullOrBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.errorContainer
-                        ) {
-                            Text(
-                                text = authError.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp)
-                            )
-                        }
+                        ErrorState(
+                            title = strings.str(R.string.sign_in_title),
+                            message = authError.orEmpty()
+                        )
                     }
 
-                    Button(
+                    PrimaryButton(
+                        text = strings.str(R.string.sign_in_with_google),
                         onClick = {
-                            if (isSigningIn) return@Button
+                            if (isSigningIn) return@PrimaryButton
                             authError = null
                             isSigningIn = true
                             scope.launch {
@@ -184,51 +172,22 @@ fun AuthScreen(
                             }
                         },
                         enabled = !isSigningIn,
+                        isLoading = isSigningIn,
+                        leadingIcon = Icons.AutoMirrored.Rounded.Login,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 52.dp)
                             .appTestTag("google_sign_in_button")
-                    ) {
-                        if (isSigningIn) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Login,
-                                    contentDescription = null
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = strings.str(R.string.sign_in_with_google),
-                                    fontWeight = FontWeight.SemiBold,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
+                    )
 
                     if (!useFirestoreDataSource) {
-                        OutlinedButton(
+                        SecondaryButton(
+                            text = strings.str(R.string.continue_demo_mode),
                             onClick = onEnterDemoMode,
+                            leadingIcon = Icons.Rounded.Science,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 50.dp)
                                 .appTestTag("demo_mode_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Science,
-                                contentDescription = null
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(strings.str(R.string.continue_demo_mode))
-                        }
+                        )
 
                         Text(
                             text = strings.str(R.string.demo_mode_notice),

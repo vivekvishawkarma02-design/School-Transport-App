@@ -14,17 +14,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -39,21 +36,15 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,13 +75,23 @@ import com.example.model.MarkSyncState
 import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
 import com.example.ui.components.BoardingSyncStatusPill
-import com.example.ui.components.CenterConfirmDialog
-import com.example.ui.components.DemoDataChip
 import com.example.ui.components.StatusPill
-import com.example.ui.components.StudentAvatar
-import com.example.ui.components.TransportBackdrop
 import com.example.ui.components.TransportCard
 import com.example.ui.components.appTestTag
+import com.example.ui.design.AppBottomSheet
+import com.example.ui.design.AppTopBar
+import com.example.ui.design.Avatar
+import com.example.ui.design.ConfirmDialog
+import com.example.ui.design.DesignRadius
+import com.example.ui.design.DesignSpacing
+import com.example.ui.design.FloatingActionBar
+import com.example.ui.design.FormField
+import com.example.ui.design.LocalVibrationEnabled
+import com.example.ui.design.OfflineBanner
+import com.example.ui.design.PrimaryButton
+import com.example.ui.design.ScreenScaffold
+import com.example.ui.design.SecondaryButton
+import com.example.ui.design.performLightHapticIfEnabled
 import com.example.ui.theme.LocalTransportColors
 
 data class BoardingScreenState(
@@ -109,7 +111,7 @@ data class BoardingScreenState(
     val conflictNotice: BoardingConflictNotice? = null
 )
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BoardingScreen(
     state: BoardingScreenState,
@@ -129,6 +131,8 @@ fun BoardingScreen(
 
     val strings = LocalAppStrings.current
     val transportColors = LocalTransportColors.current
+    val haptics = LocalHapticFeedback.current
+    val vibrationEnabled = LocalVibrationEnabled.current
 
     var query by rememberSaveable { mutableStateOf("") }
     var sheetTarget by remember { mutableStateOf<Pair<BusStudent, Int?>?>(null) }
@@ -166,156 +170,119 @@ fun BoardingScreen(
 
     val lastStopOrder = state.sections.lastOrNull()?.stop?.order
 
-    TransportBackdrop(modifier = modifier.fillMaxSize()) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                    title = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = strings.str(R.string.boarding_screen_title),
-                                style = MaterialTheme.typography.titleLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            if (state.isDemoMode) {
-                                DemoDataChip()
-                            }
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .appTestTag("boarding_back_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = strings.str(R.string.action_back)
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            onClick = onRefresh,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .appTestTag("boarding_refresh_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = strings.str(R.string.action_retry)
-                            )
-                        }
-                    }
-                )
-            },
-            bottomBar = {
-                if (state.activeUndo != null || (state.shift == RouteShift.MORNING && state.counters.boarded > 0 && !state.isBlockedByOtherDriver)) {
-                    Surface(
-                        color = Color.Transparent,
+    ScreenScaffold(
+        modifier = modifier,
+        topBar = {
+            AppTopBar(
+                title = strings.str(R.string.boarding_screen_title),
+                onBack = onBack,
+                backTestTag = "boarding_back_button",
+                showDemoChip = state.isDemoMode,
+                actions = {
+                    IconButton(
+                        onClick = onRefresh,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                            .minimumInteractiveComponentSize()
+                            .appTestTag("boarding_refresh_button")
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = strings.str(R.string.action_retry)
+                        )
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            if (state.activeUndo != null || (state.shift == RouteShift.MORNING && state.counters.boarded > 0 && !state.isBlockedByOtherDriver)) {
+                FloatingActionBar {
+                    if (state.activeUndo != null) {
+                        Surface(
+                            shape = RoundedCornerShape(DesignRadius.button),
+                            color = MaterialTheme.colorScheme.inverseSurface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .appTestTag("boarding_undo_banner")
                         ) {
-                            if (state.activeUndo != null) {
-                                Surface(
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = MaterialTheme.colorScheme.inverseSurface,
-                                    tonalElevation = 4.dp,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .widthIn(max = 600.dp)
-                                        .appTestTag("boarding_undo_banner")
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = if (strings.isHindi) state.activeUndo.labelHi else state.activeUndo.labelEn,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.inverseOnSurface,
-                                            modifier = Modifier.weight(1f),
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        TextButton(
-                                            onClick = onUndoLast,
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .appTestTag("boarding_undo_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Rounded.Undo,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.inversePrimary
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = strings.str(R.string.boarding_undo_button),
-                                                color = MaterialTheme.colorScheme.inversePrimary,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (state.shift == RouteShift.MORNING &&
-                                state.counters.boarded > 0 &&
-                                !state.isBlockedByOtherDriver
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = DesignSpacing.md, vertical = DesignSpacing.xs),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Button(
-                                    onClick = { confirmSchoolDrop = true },
+                                Text(
+                                    text = if (strings.isHindi) state.activeUndo.labelHi else state.activeUndo.labelEn,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                TextButton(
+                                    onClick = onUndoLast,
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .widthIn(max = 600.dp)
-                                        .heightIn(min = 52.dp)
-                                        .appTestTag("boarding_school_drop_all_button")
+                                        .heightIn(min = 48.dp)
+                                        .appTestTag("boarding_undo_button")
                                 ) {
-                                    Icon(Icons.Rounded.Home, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.Undo,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.inversePrimary
+                                    )
+                                    Spacer(modifier = Modifier.width(DesignSpacing.xs))
                                     Text(
-                                        text = strings.str(
-                                            R.string.boarding_bulk_school_drop_button,
-                                            state.counters.boarded
-                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = strings.str(R.string.boarding_undo_button),
+                                        color = MaterialTheme.colorScheme.inversePrimary,
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
                         }
                     }
+
+                    if (state.shift == RouteShift.MORNING &&
+                        state.counters.boarded > 0 &&
+                        !state.isBlockedByOtherDriver
+                    ) {
+                        PrimaryButton(
+                            text = strings.str(
+                                R.string.boarding_bulk_school_drop_button,
+                                state.counters.boarded
+                            ),
+                            onClick = { confirmSchoolDrop = true },
+                            leadingIcon = Icons.Rounded.Home,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .appTestTag("boarding_school_drop_all_button")
+                        )
+                    }
                 }
             }
-        ) { innerPadding ->
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .appTestTag("boarding_screen"),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .appTestTag("boarding_screen"),
+            contentPadding = PaddingValues(
+                start = DesignSpacing.screenMargin,
+                end = DesignSpacing.screenMargin,
+                top = DesignSpacing.sm,
+                bottom = 28.dp
+            ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+        ) {
+            if (!state.isNetworkOnline && !state.isDemoMode) {
+                item {
+                    OfflineBanner(
+                        isVisible = true,
+                        pendingCount = state.syncDiagnostics.pendingCount
+                    )
+                }
+            }
                 // Header Summary + Sync + Search
                 item {
                     TransportCard(modifier = Modifier.appTestTag("boarding_summary_card")) {
@@ -390,10 +357,10 @@ fun BoardingScreen(
                             }
                         }
 
-                        OutlinedTextField(
+                        FormField(
                             value = query,
                             onValueChange = { query = it },
-                            singleLine = true,
+                            label = strings.str(R.string.search_students_hint),
                             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                             trailingIcon = {
                                 if (query.isNotEmpty()) {
@@ -408,10 +375,7 @@ fun BoardingScreen(
                                     }
                                 }
                             },
-                            placeholder = { Text(strings.str(R.string.search_students_hint)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .appTestTag("boarding_search_input")
+                            modifier = Modifier.appTestTag("boarding_search_input")
                         )
                     }
                 }
@@ -503,6 +467,7 @@ fun BoardingScreen(
                             records = state.records,
                             isBlocked = state.isBlockedByOtherDriver,
                             onOneTapStudent = { student, nextStatus ->
+                                haptics.performLightHapticIfEnabled(vibrationEnabled)
                                 onMarkStudent(student, section.stop.order, nextStatus)
                             },
                             onOpenSheet = { student ->
@@ -514,77 +479,65 @@ fun BoardingScreen(
                 }
             }
         }
-    }
 
     sheetTarget?.let { (student, stopOrder) ->
         val record = state.records[student.childKey]
         val currentStatus = record?.status ?: BoardingStatus.WAITING
-        ModalBottomSheet(
+        AppBottomSheet(
             onDismissRequest = { sheetTarget = null },
+            title = student.childName,
+            subtitle = "${strings.str(R.string.boarding_sheet_title)} · ${boardingStatusLabel(strings, currentStatus)}",
             modifier = Modifier.appTestTag("boarding_status_sheet")
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = student.childName,
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    text = "${strings.str(R.string.boarding_sheet_title)} · ${boardingStatusLabel(strings, currentStatus)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
 
-                if (BoardingStateMachine.isValidTransition(currentStatus, BoardingStatus.BOARDED)) {
-                    SheetActionButton(
-                        label = strings.str(R.string.boarding_mark_boarded),
-                        tag = "sheet_action_boarded",
-                        enabled = !state.isBlockedByOtherDriver,
-                        onClick = {
-                            onMarkStudent(student, stopOrder, BoardingStatus.BOARDED)
-                            sheetTarget = null
-                        }
-                    )
-                }
-                if (BoardingStateMachine.isValidTransition(currentStatus, BoardingStatus.DROPPED)) {
-                    SheetActionButton(
-                        label = strings.str(R.string.boarding_mark_dropped),
-                        tag = "sheet_action_dropped",
-                        enabled = !state.isBlockedByOtherDriver,
-                        onClick = {
-                            onMarkStudent(student, stopOrder, BoardingStatus.DROPPED)
-                            sheetTarget = null
-                        }
-                    )
-                }
-                if (BoardingStateMachine.isValidTransition(currentStatus, BoardingStatus.ABSENT)) {
-                    SheetActionButton(
-                        label = strings.str(R.string.boarding_mark_absent),
-                        tag = "sheet_action_absent",
-                        enabled = !state.isBlockedByOtherDriver,
-                        onClick = {
-                            onMarkStudent(student, stopOrder, BoardingStatus.ABSENT)
-                            sheetTarget = null
-                        }
-                    )
-                }
-                if (BoardingStateMachine.isValidTransition(currentStatus, BoardingStatus.NOT_BOARDED)) {
-                    SheetActionButton(
-                        label = strings.str(R.string.boarding_mark_not_boarded),
-                        tag = "sheet_action_not_boarded",
-                        enabled = !state.isBlockedByOtherDriver,
-                        onClick = {
-                            onMarkStudent(student, stopOrder, BoardingStatus.NOT_BOARDED)
-                            sheetTarget = null
-                        }
-                    )
-                }
+            if (BoardingStateMachine.isValidTransition(currentStatus, BoardingStatus.BOARDED)) {
+                SheetActionButton(
+                    label = strings.str(R.string.boarding_mark_boarded),
+                    tag = "sheet_action_boarded",
+                    enabled = !state.isBlockedByOtherDriver,
+                    onClick = {
+                        haptics.performLightHapticIfEnabled(vibrationEnabled)
+                        onMarkStudent(student, stopOrder, BoardingStatus.BOARDED)
+                        sheetTarget = null
+                    }
+                )
+            }
+            if (BoardingStateMachine.isValidTransition(currentStatus, BoardingStatus.DROPPED)) {
+                SheetActionButton(
+                    label = strings.str(R.string.boarding_mark_dropped),
+                    tag = "sheet_action_dropped",
+                    enabled = !state.isBlockedByOtherDriver,
+                    onClick = {
+                        haptics.performLightHapticIfEnabled(vibrationEnabled)
+                        onMarkStudent(student, stopOrder, BoardingStatus.DROPPED)
+                        sheetTarget = null
+                    }
+                )
+            }
+            if (BoardingStateMachine.isValidTransition(currentStatus, BoardingStatus.ABSENT)) {
+                SheetActionButton(
+                    label = strings.str(R.string.boarding_mark_absent),
+                    tag = "sheet_action_absent",
+                    enabled = !state.isBlockedByOtherDriver,
+                    onClick = {
+                        haptics.performLightHapticIfEnabled(vibrationEnabled)
+                        onMarkStudent(student, stopOrder, BoardingStatus.ABSENT)
+                        sheetTarget = null
+                    }
+                )
+            }
+            if (BoardingStateMachine.isValidTransition(currentStatus, BoardingStatus.NOT_BOARDED)) {
+                SheetActionButton(
+                    label = strings.str(R.string.boarding_mark_not_boarded),
+                    tag = "sheet_action_not_boarded",
+                    enabled = !state.isBlockedByOtherDriver,
+                    onClick = {
+                        haptics.performLightHapticIfEnabled(vibrationEnabled)
+                        onMarkStudent(student, stopOrder, BoardingStatus.NOT_BOARDED)
+                        sheetTarget = null
+                    }
+                )
             }
         }
     }
@@ -595,13 +548,14 @@ fun BoardingScreen(
             ?.students
             ?.count { (state.records[it.childKey]?.status ?: BoardingStatus.WAITING) == BoardingStatus.WAITING }
             ?: 0
-        CenterConfirmDialog(
+        ConfirmDialog(
             title = strings.str(R.string.boarding_bulk_stop_confirm_title),
             message = strings.str(R.string.boarding_bulk_stop_confirm_msg, waitingCount, stop.stopName),
             confirmText = strings.str(R.string.action_confirm),
             cancelText = strings.str(R.string.action_cancel),
             onConfirm = {
                 confirmStopBulk = null
+                haptics.performLightHapticIfEnabled(vibrationEnabled)
                 onMarkStopAllBoarded(stop)
             },
             onDismiss = { confirmStopBulk = null }
@@ -609,13 +563,14 @@ fun BoardingScreen(
     }
 
     if (confirmSchoolDrop) {
-        CenterConfirmDialog(
+        ConfirmDialog(
             title = strings.str(R.string.boarding_bulk_school_drop_confirm_title),
             message = strings.str(R.string.boarding_bulk_school_drop_confirm_msg, state.counters.boarded),
             confirmText = strings.str(R.string.action_confirm),
             cancelText = strings.str(R.string.action_cancel),
             onConfirm = {
                 confirmSchoolDrop = false
+                haptics.performLightHapticIfEnabled(vibrationEnabled)
                 onMarkSchoolDropAll(lastStopOrder)
             },
             onDismiss = { confirmSchoolDrop = false }
@@ -766,7 +721,7 @@ private fun BoardingStudentRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            StudentAvatar(
+            Avatar(
                 name = student.childName,
                 photoUrl = student.photoUrl
             )
@@ -838,6 +793,7 @@ private fun BoardingStudentRow(
                     } else {
                         ButtonDefaults.buttonColors()
                     },
+                    shape = RoundedCornerShape(DesignRadius.button),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .appTestTag("boarding_primary_btn_${student.childKey}")
@@ -849,21 +805,13 @@ private fun BoardingStudentRow(
                     )
                 }
             } else {
-                OutlinedButton(
+                SecondaryButton(
+                    text = strings.str(R.string.boarding_action_edit),
                     onClick = onOpenSheet,
                     enabled = !isBlocked,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .appTestTag("boarding_edit_btn_${student.childKey}")
-                ) {
-                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = strings.str(R.string.boarding_action_edit),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+                    leadingIcon = Icons.Rounded.Edit,
+                    modifier = Modifier.appTestTag("boarding_edit_btn_${student.childKey}")
+                )
             }
         }
     }
@@ -876,16 +824,14 @@ private fun SheetActionButton(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    OutlinedButton(
+    SecondaryButton(
+        text = label,
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
             .appTestTag(tag)
-    ) {
-        Text(label)
-    }
+    )
 }
 
 fun boardingStatusLabel(strings: com.example.ui.LocalizedResources, status: BoardingStatus): String = when (status) {

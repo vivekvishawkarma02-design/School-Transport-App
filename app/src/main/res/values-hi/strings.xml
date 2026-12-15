@@ -370,4 +370,59 @@
     <string name="demo_sim_plan_gating_subtitle">Demo मोड में PAID / FREE / OVER_LIMIT नियम और डेमो विज्ञापन चालू करें।</string>
     <string name="demo_sim_rewarded_fail_title">रिवार्डेड विज्ञापन विफलता डेमो</string>
     <string name="demo_sim_rewarded_fail_subtitle">Demo मोड में 3 विफलताओं के बाद फ़ेल-ओपन प्रवाह जांचें।</string>
+
+    <!-- UI-T1: 5-टैब नेविगेशन और ट्रिप हब -->
+    <string name="nav_home">होम</string>
+    <string name="nav_trip">ट्रिप</string>
+    <string name="nav_children">बच्चे</string>
+    <string name="nav_history">इतिहास</string>
+    <string name="trip_tab_title">ट्रिप नियंत्रण</string>
+    <string name="trip_tab_active_bus">सक्रिय बस</string>
+    <string name="trip_tab_no_bus_hint">ट्रिप शुरू करने या देखने के लिए पहले होम से स्कूल बस जोड़ें।</string>
+    <string name="trip_tab_go_home_button">होम पर जाएं</string>
+    <string name="trip_tab_view_running">चल रही ट्रिप खोलें</string>
+    <string name="trip_tab_open_boarding">बोर्डिंग / ड्रॉप खोलें</string>
+
+    <!-- UI-T1: होम त्वरित आँकड़े -->
+    <string name="home_stat_children">बच्चे</string>
+    <string name="home_stat_stops">स्टॉप</string>
+    <string name="home_stat_last_trip">पिछली ट्रिप</string>
+    <string name="home_stat_no_trip_yet">कोई नहीं</string>
+    <string name="home_route_heading">रूट और स्टॉप</string>
+    <string name="home_actions_heading">ड्राइवर विकल्प</string>
+
+    <!-- UI-T1: रनिंग-ट्रिप फ़ोकस मोड -->
+    <string name="running_focus_next_stop_header">अगला स्टॉप</string>
+    <string name="running_focus_all_stops_done">सभी स्टॉप पूरे हुए</string>
+    <string name="running_focus_arrived_button">स्टॉप पर पहुँचे</string>
+    <string name="running_focus_boarded_button">बोर्डिंग</string>
+    <string name="running_focus_children_waiting_fmt">%1$d प्रतीक्षा · %2$d चढ़े</string>
+    <string name="running_focus_end_destructive_warning">ट्रिप ख़त्म करने से लाइव लोकेशन अपडेट तुरंत रुक जाएंगे और अभिभावकों को बस रुकने की सूचना मिल जाएगी।</string>
+    <string name="running_focus_gps_live_label">लाइव GPS चालू</string>
+    <string name="running_focus_manual_mode_label">मैनुअल स्टॉप मोड</string>
+
+    <!-- UI-T1: ट्रिप सारांश, ऑफ़लाइन और त्रुटि -->
+    <string name="summary_not_boarded_label">नहीं चढ़े</string>
+    <string name="feedback_trip_saved">ट्रिप सुरक्षित सहेजी गई</string>
+    <string name="feedback_trip_started">ट्रिप शुरू हो गई</string>
+    <string name="feedback_stop_arrived_fmt">%1$s पर पहुँचे</string>
+    <string name="feedback_offline_queued">ऑफ़लाइन सहेजा गया — इंटरनेट आने पर अपलोड होगा</string>
+    <string name="error_more_info">अधिक जानकारी</string>
+    <string name="error_hide_info">कम दिखाएं</string>
+    <string name="offline_banner_saved_visible">आप ऑफ़लाइन हैं। सहेजे गए रूट और छात्रों का डेटा अभी भी फ़ोन पर दिख रहा है।</string>
+    <string name="offline_banner_pending_saved_fmt">आप ऑफ़लाइन हैं (%1$d बाकी)। सहेजा गया डेटा अभी भी फ़ोन पर दिख रहा है।</string>
+    <string name="destructive_sign_out_warning">साइन आउट करने से फ़ोन में सहेजे गए रूट हट जाएंगे और दोबारा Google साइन इन करना होगा।</string>
+    <string name="destructive_unlink_warning">अनलिंक करने से यह बस आपके फ़ोन से हट जाएगी जब तक स्कूल नया लिंक कोड न भेजे।</string>
+    <string name="destructive_delete_warning">यह आपका खाता स्थायी रूप से हटा देगा और लंबित स्कूल अनुरोध रद्द कर देगा। इसे वापस नहीं लिया जा सकता।</string>
+    <string name="destructive_cancel_join_warning">इस स्कूल से जुड़ने का आपका लंबित अनुरोध तुरंत वापस ले लिया जाएगा।</string>
+
+    <!-- UI-T1: सेटिंग्स समूह और कंपन फीडबैक -->
+    <string name="settings_section_account">खाता</string>
+    <string name="settings_section_preferences">भाषा और प्राथमिकताएं</string>
+    <string name="settings_section_schools_buses">स्कूल और बसें</string>
+    <string name="settings_section_privacy_ads">प्लान और गोपनीयता</string>
+    <string name="settings_section_help">सहायता और जांच</string>
+    <string name="settings_section_legal">ऐप जानकारी और कानूनी</string>
+    <string name="vibration_feedback_label">कंपन फीडबैक</string>
+    <string name="vibration_feedback_subtitle">बोर्डिंग, स्टॉप या त्रुटि पर हल्का कंपन</string>
 </resources>

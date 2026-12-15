@@ -1,11 +1,10 @@
 package com.example
 
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.viewmodel.initializer
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Arrangement
@@ -13,19 +12,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -44,6 +43,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -55,21 +55,36 @@ import com.example.ads.TransportAdsConfig
 import com.example.ads.TransportAdsPolicy
 import com.example.ads.TransportBannerSlot
 import com.example.data.AccountDeletionState
+import com.example.data.AppLanguage
 import com.example.data.DataSourceKind
 import com.example.data.FirebaseRuntime
 import com.example.data.GoogleAuthHelper
 import com.example.data.TripLifecyclePhase
 import com.example.domain.BoardingStateMachine
+import com.example.model.BoardingStatus
 import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
 import com.example.ui.OrgJoinViewModel
 import com.example.ui.ProvideAppLanguage
 import com.example.ui.TransportViewModel
-import com.example.ui.components.FloatingTransportBottomBar
-import com.example.ui.components.MainTab
-import com.example.ui.components.TopSuccessBanner
 import com.example.ui.components.TransportBackdrop
 import com.example.ui.components.TransportCard
+import com.example.ui.design.FeedbackHost
+import com.example.ui.design.LocalFeedbackController
+import com.example.ui.design.LocalVibrationEnabled
+import com.example.ui.design.MainNavTab
+import com.example.ui.design.PrimaryButton
+import com.example.ui.design.TripHubScreen
+import com.example.ui.design.TransportFiveTabBottomBar
+import com.example.ui.design.UiPreferencesStore
+import com.example.ui.design.rememberFeedbackController
+import com.example.ui.design.rememberVibrationEnabled
+import com.example.ui.design.transportEnterTransition
+import com.example.ui.design.transportExitTransition
+import com.example.ui.design.transportPopEnterTransition
+import com.example.ui.design.transportPopExitTransition
+import com.example.ui.design.DesignMotion
+import com.example.ui.design.DesignSpacing
 import com.example.ui.screens.AddBusScreen
 import com.example.ui.screens.AllStudentsScreen
 import com.example.ui.screens.AuthScreen
@@ -85,10 +100,13 @@ import com.example.ui.screens.TripConsentFlowScreen
 import com.example.ui.screens.TripHistoryDetailScreen
 import com.example.ui.screens.TripHistoryScreen
 import com.example.ui.screens.WaitingApprovalScreen
+import com.example.ui.theme.LocalMotionPolicy
 import com.example.ui.theme.SchoolTransportTheme
+import java.util.Locale
 
 object AppRoutes {
     const val HOME = "home"
+    const val TRIP_HUB = "trip_hub"
     const val STUDENTS = "students"
     const val SETTINGS = "settings"
     const val ORG_JOIN = "org_join"
@@ -248,165 +266,214 @@ private fun SchoolTransportRoot(
         }
     }
 
-    SchoolTransportTheme(themeMode = prefs.themeMode) {
+    val isHindiLocale = remember(prefs.language, context) {
+        when (prefs.language) {
+            AppLanguage.ENGLISH -> false
+            AppLanguage.HINDI -> true
+            AppLanguage.SYSTEM -> {
+                val loc = context.resources.configuration.locales[0] ?: Locale.getDefault()
+                loc.language.equals("hi", ignoreCase = true)
+            }
+        }
+    }
+    var vibrationEnabled by rememberVibrationEnabled(context)
+    val feedbackController = rememberFeedbackController()
+
+    SchoolTransportTheme(themeMode = prefs.themeMode, isHindi = isHindiLocale) {
         ProvideAppLanguage(language = prefs.language) {
-            val strings = LocalAppStrings.current
-            if (session.uid.isBlank()) {
-                AuthScreen(
-                    isCheckingAutoSignIn = isCheckingAutoSignIn,
-                    useFirestoreDataSource = config.useFirestoreDataSource,
-                    onFirebaseSignInSuccess = {
-                        val user = firebaseAuth?.currentUser
-                        viewModel.updateFirebaseSession(
-                            uid = user?.uid,
-                            displayName = user?.displayName,
-                            email = user?.email
-                        )
-                    },
-                    onEnterDemoMode = { viewModel.enterDemoMode() }
-                )
-            } else if (prefs.appLockEnabled && !isAppUnlocked) {
-                AppLockGateScreen(
-                    activity = activity,
-                    onUnlocked = { viewModel.markAppUnlocked() }
-                )
-            } else {
-                val navController = rememberNavController()
-                val backStackEntry by navController.currentBackStackEntryAsState()
-                val currentRoute = backStackEntry?.destination?.route ?: AppRoutes.HOME
-                val showFloatingBar = currentRoute in setOf(
-                    AppRoutes.HOME,
-                    AppRoutes.STUDENTS,
-                    AppRoutes.SETTINGS
-                )
-                val selectedTab = when (currentRoute) {
-                    AppRoutes.STUDENTS -> MainTab.STUDENTS
-                    AppRoutes.SETTINGS -> MainTab.SETTINGS
-                    else -> MainTab.HOME
+            CompositionLocalProvider(
+                LocalFeedbackController provides feedbackController,
+                LocalVibrationEnabled provides vibrationEnabled
+            ) {
+                val strings = LocalAppStrings.current
+                LaunchedEffect(bannerMessage) {
+                    val msg = bannerMessage
+                    if (!msg.isNullOrBlank()) {
+                        feedbackController.showSuccess(msg, isCritical = true)
+                        viewModel.dismissBanner()
+                    }
                 }
 
-                LaunchedEffect(initialJoinRoute) {
-                    when (initialJoinRoute) {
-                        "waiting" -> {
-                            orgJoinViewModel.consumeInitialAutoRoute()
-                            navController.navigate(AppRoutes.ORG_WAITING) {
-                                launchSingleTop = true
+                if (session.uid.isBlank()) {
+                    AuthScreen(
+                        isCheckingAutoSignIn = isCheckingAutoSignIn,
+                        useFirestoreDataSource = config.useFirestoreDataSource,
+                        onFirebaseSignInSuccess = {
+                            val user = firebaseAuth?.currentUser
+                            viewModel.updateFirebaseSession(
+                                uid = user?.uid,
+                                displayName = user?.displayName,
+                                email = user?.email
+                            )
+                        },
+                        onEnterDemoMode = { viewModel.enterDemoMode() }
+                    )
+                } else if (prefs.appLockEnabled && !isAppUnlocked) {
+                    AppLockGateScreen(
+                        activity = activity,
+                        onUnlocked = { viewModel.markAppUnlocked() }
+                    )
+                } else {
+                    val navController = rememberNavController()
+                    val backStackEntry by navController.currentBackStackEntryAsState()
+                    val currentRoute = backStackEntry?.destination?.route ?: AppRoutes.HOME
+                    val showFloatingBar = currentRoute in setOf(
+                        AppRoutes.HOME,
+                        AppRoutes.TRIP_HUB,
+                        AppRoutes.STUDENTS,
+                        AppRoutes.TRIP_HISTORY,
+                        AppRoutes.SETTINGS
+                    )
+                    val selectedTab = when (currentRoute) {
+                        AppRoutes.TRIP_HUB -> MainNavTab.TRIP
+                        AppRoutes.STUDENTS -> MainNavTab.CHILDREN
+                        AppRoutes.TRIP_HISTORY -> MainNavTab.HISTORY
+                        AppRoutes.SETTINGS -> MainNavTab.SETTINGS
+                        else -> MainNavTab.HOME
+                    }
+
+                    LaunchedEffect(initialJoinRoute) {
+                        when (initialJoinRoute) {
+                            "waiting" -> {
+                                orgJoinViewModel.consumeInitialAutoRoute()
+                                navController.navigate(AppRoutes.ORG_WAITING) {
+                                    launchSingleTop = true
+                                }
+                            }
+                            "join" -> {
+                                orgJoinViewModel.consumeInitialAutoRoute()
+                                navController.navigate(AppRoutes.ORG_JOIN) {
+                                    launchSingleTop = true
+                                }
                             }
                         }
-                        "join" -> {
-                            orgJoinViewModel.consumeInitialAutoRoute()
+                    }
+
+                    val navigateAddBusGated: () -> Unit = {
+                        if (orgJoinState.hasActiveMembership) {
+                            viewModel.resetAddBusState()
+                            orgJoinViewModel.clearBusGateError()
+                            navController.navigate(AppRoutes.ADD_BUS)
+                        } else {
                             navController.navigate(AppRoutes.ORG_JOIN) {
                                 launchSingleTop = true
                             }
                         }
                     }
-                }
 
-                val navigateAddBusGated: () -> Unit = {
-                    if (orgJoinState.hasActiveMembership) {
-                        viewModel.resetAddBusState()
-                        orgJoinViewModel.clearBusGateError()
-                        navController.navigate(AppRoutes.ADD_BUS)
+                    val adSurface = if (deletionState !is AccountDeletionState.Idle) {
+                        AdScreenSurface.SETTINGS_DELETE_ACCOUNT
                     } else {
-                        navController.navigate(AppRoutes.ORG_JOIN) {
-                            launchSingleTop = true
+                        mapRouteToAdSurface(currentRoute)
+                    }
+                    val consentOk = planAndAdsState.consentState.canRequestAds || planAndAdsState.isDemoMode
+                    val isBannerShown = TransportAdsPolicy.shouldShowBanner(
+                        plan = planAndAdsState.resolvedPlan,
+                        config = planAndAdsState.effectiveConfig,
+                        consentCanRequestAds = consentOk,
+                        units = TransportAdsConfig.current(),
+                        surface = adSurface,
+                        isTripRunning = tripState.isTripActiveOrStarting
+                    )
+
+                    LaunchedEffect(
+                        isAppForeground,
+                        session.uid,
+                        isAppUnlocked,
+                        planAndAdsState.resolvedPlan.effectiveTier,
+                        planAndAdsState.effectiveConfig.planGatingEnabled
+                    ) {
+                        if (isAppForeground && session.uid.isNotBlank() && isAppUnlocked) {
+                            viewModel.planCoordinator.onActivityForeground(activity, adSurface)
                         }
                     }
-                }
 
-                val adSurface = if (deletionState !is AccountDeletionState.Idle) {
-                    AdScreenSurface.SETTINGS_DELETE_ACCOUNT
-                } else {
-                    mapRouteToAdSurface(currentRoute)
-                }
-                val consentOk = planAndAdsState.consentState.canRequestAds || planAndAdsState.isDemoMode
-                val isBannerShown = TransportAdsPolicy.shouldShowBanner(
-                    plan = planAndAdsState.resolvedPlan,
-                    config = planAndAdsState.effectiveConfig,
-                    consentCanRequestAds = consentOk,
-                    units = TransportAdsConfig.current(),
-                    surface = adSurface,
-                    isTripRunning = tripState.isTripActiveOrStarting
-                )
-
-                LaunchedEffect(
-                    isAppForeground,
-                    session.uid,
-                    isAppUnlocked,
-                    planAndAdsState.resolvedPlan.effectiveTier,
-                    planAndAdsState.effectiveConfig.planGatingEnabled
-                ) {
-                    if (isAppForeground && session.uid.isNotBlank() && isAppUnlocked) {
-                        viewModel.planCoordinator.onActivityForeground(activity, adSurface)
-                    }
-                }
-
-                TransportBackdrop(modifier = Modifier.fillMaxSize()) {
-                    Scaffold(
-                        containerColor = Color.Transparent,
-                        bottomBar = {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                if (isBannerShown) {
-                                    TransportBannerSlot(
-                                        resolvedPlan = planAndAdsState.resolvedPlan,
-                                        config = planAndAdsState.effectiveConfig,
-                                        consentCanRequestAds = consentOk,
-                                        surface = adSurface,
-                                        isTripRunning = tripState.isTripActiveOrStarting,
-                                        isDemoMode = planAndAdsState.isDemoMode,
-                                        modifier = if (!showFloatingBar) Modifier.navigationBarsPadding() else Modifier
-                                    )
-                                }
-                                if (showFloatingBar) {
-                                    FloatingTransportBottomBar(
-                                        selectedTab = selectedTab,
-                                        onSelectTab = { tab ->
-                                            val dest = when (tab) {
-                                                MainTab.HOME -> AppRoutes.HOME
-                                                MainTab.STUDENTS -> AppRoutes.STUDENTS
-                                                MainTab.SETTINGS -> AppRoutes.SETTINGS
-                                            }
-                                            navController.navigate(dest) {
-                                                popUpTo(AppRoutes.HOME) { saveState = true }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
-                                        }
-                                    )
-                                }
+                    val motion = LocalMotionPolicy.current
+                    val slidePx = with(LocalDensity.current) { DesignMotion.screenSlideOffset.roundToPx() }
+                    val navigateToTab: (MainNavTab) -> Unit = { tab ->
+                        if (tab == MainNavTab.TRIP && tripState.isTripActiveOrStarting) {
+                            navController.navigate(AppRoutes.TRIP_RUNNING) {
+                                launchSingleTop = true
+                            }
+                        } else {
+                            if (tab == MainNavTab.HISTORY) {
+                                viewModel.openTripHistory()
+                            }
+                            val dest = when (tab) {
+                                MainNavTab.HOME -> AppRoutes.HOME
+                                MainNavTab.TRIP -> AppRoutes.TRIP_HUB
+                                MainNavTab.CHILDREN -> AppRoutes.STUDENTS
+                                MainNavTab.HISTORY -> AppRoutes.TRIP_HISTORY
+                                MainNavTab.SETTINGS -> AppRoutes.SETTINGS
+                            }
+                            navController.navigate(dest) {
+                                popUpTo(AppRoutes.HOME) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
                             }
                         }
-                    ) { innerPadding ->
-                        val nonTabbedBannerPad = if (isBannerShown && !showFloatingBar) {
-                            innerPadding.calculateBottomPadding()
-                        } else {
-                            0.dp
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(bottom = nonTabbedBannerPad)
-                        ) {
-                            NavHost(
-                                navController = navController,
-                                startDestination = AppRoutes.HOME
+                    }
+
+                    TransportBackdrop(modifier = Modifier.fillMaxSize()) {
+                        Scaffold(
+                            containerColor = Color.Transparent,
+                            bottomBar = {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    if (isBannerShown) {
+                                        TransportBannerSlot(
+                                            resolvedPlan = planAndAdsState.resolvedPlan,
+                                            config = planAndAdsState.effectiveConfig,
+                                            consentCanRequestAds = consentOk,
+                                            surface = adSurface,
+                                            isTripRunning = tripState.isTripActiveOrStarting,
+                                            isDemoMode = planAndAdsState.isDemoMode,
+                                            modifier = if (!showFloatingBar) Modifier.navigationBarsPadding() else Modifier
+                                        )
+                                    }
+                                    if (showFloatingBar) {
+                                        TransportFiveTabBottomBar(
+                                            selectedTab = selectedTab,
+                                            isTripActive = tripState.isTripActiveOrStarting,
+                                            onSelectTab = navigateToTab
+                                        )
+                                    }
+                                }
+                            }
+                        ) { innerPadding ->
+                            val nonTabbedBannerPad = if (isBannerShown && !showFloatingBar) {
+                                innerPadding.calculateBottomPadding()
+                            } else {
+                                0.dp
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(bottom = nonTabbedBannerPad)
                             ) {
-                                composable(AppRoutes.HOME) {
-                                    HomeScreen(
-                                        dataState = dataState,
-                                        selectedBus = selectedBus,
-                                        isDemoSource = !config.useFirestoreDataSource ||
-                                            dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO,
-                                        onSelectBus = { viewModel.selectBus(it) },
-                                        onNavigateAddBus = navigateAddBusGated,
-                                        onOpenStop = { routeIdx, stopOrder ->
-                                            navController.navigate(AppRoutes.stopDetail(routeIdx, stopOrder))
-                                        },
-                                        onRetry = { viewModel.retrySync() },
-                                        onOpenLinkCheck = { navController.navigate(AppRoutes.LINK_CHECK) },
+                                NavHost(
+                                    navController = navController,
+                                    startDestination = AppRoutes.HOME,
+                                    enterTransition = { transportEnterTransition(motion.reduceMotion, slidePx) },
+                                    exitTransition = { transportExitTransition(motion.reduceMotion, slidePx) },
+                                    popEnterTransition = { transportPopEnterTransition(motion.reduceMotion, slidePx) },
+                                    popExitTransition = { transportPopExitTransition(motion.reduceMotion, slidePx) }
+                                ) {
+                                    composable(AppRoutes.HOME) {
+                                        HomeScreen(
+                                            dataState = dataState,
+                                            selectedBus = selectedBus,
+                                            isDemoSource = !config.useFirestoreDataSource ||
+                                                dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO,
+                                            onSelectBus = { viewModel.selectBus(it) },
+                                            onNavigateAddBus = navigateAddBusGated,
+                                            onOpenStop = { routeIdx, stopOrder ->
+                                                navController.navigate(AppRoutes.stopDetail(routeIdx, stopOrder))
+                                            },
+                                            onRetry = { viewModel.retrySync() },
+                                            onOpenLinkCheck = { navController.navigate(AppRoutes.LINK_CHECK) },
                                         onDismissRemovedNotice = { viewModel.dismissRemovedBusNotice() },
                                         currentUid = session.uid,
                                         tripState = tripState,
@@ -456,6 +523,46 @@ private fun SchoolTransportRoot(
                                         planGatingEnabled = planAndAdsState.effectiveConfig.planGatingEnabled,
                                         hasAdBannerBelow = isBannerShown,
                                         pendingRewardedGate = planAndAdsState.pendingGate,
+                                        onWatchRewardedAd = {
+                                            viewModel.planCoordinator.watchRewardedAdInGate(activity)
+                                        },
+                                        onContinueFailOpenGate = {
+                                            viewModel.planCoordinator.continueFromFailOpenGate()
+                                        },
+                                        onDismissRewardedGate = {
+                                            viewModel.planCoordinator.dismissRewardedGate()
+                                        },
+                                        lastTripSummary = historyState.trips.firstOrNull()
+                                    )
+                                }
+
+                                composable(AppRoutes.TRIP_HUB) {
+                                    TripHubScreen(
+                                        selectedBus = selectedBus,
+                                        isDemoSource = !config.useFirestoreDataSource ||
+                                            dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO,
+                                        currentUid = session.uid,
+                                        tripState = tripState,
+                                        otherDriverRunningTrip = otherDriverRunningTrip,
+                                        isCheckingLiveConflict = isCheckingLiveConflict,
+                                        isNetworkOnline = isNetworkOnline,
+                                        resolvedPlan = planAndAdsState.resolvedPlan,
+                                        planGatingEnabled = planAndAdsState.effectiveConfig.planGatingEnabled,
+                                        hasAdBannerBelow = isBannerShown,
+                                        pendingRewardedGate = planAndAdsState.pendingGate,
+                                        onStartTripClick = { bus, shift ->
+                                            viewModel.prepareStartTrip(bus, shift) {
+                                                navController.navigate(AppRoutes.tripConsent(bus.busKey, shift))
+                                            }
+                                        },
+                                        onViewRunningTrip = {
+                                            navController.navigate(AppRoutes.TRIP_RUNNING)
+                                        },
+                                        onOpenBoarding = {
+                                            viewModel.openBoardingForSelectedBus()
+                                            navController.navigate(AppRoutes.boarding())
+                                        },
+                                        onGoHome = { navigateToTab(MainNavTab.HOME) },
                                         onWatchRewardedAd = {
                                             viewModel.planCoordinator.watchRewardedAdInGate(activity)
                                         },
@@ -536,6 +643,11 @@ private fun SchoolTransportRoot(
                                         demoSimulateRewardedFailure = planAndAdsState.demoSimulateRewardedFailure,
                                         onSetDemoSimulateRewardedFailure = {
                                             viewModel.planCoordinator.setDemoSimulateRewardedFailure(it)
+                                        },
+                                        vibrationFeedbackEnabled = vibrationEnabled,
+                                        onSetVibrationFeedback = { enabled ->
+                                            vibrationEnabled = enabled
+                                            UiPreferencesStore.saveVibrationEnabled(context, enabled)
                                         }
                                     )
                                 }
@@ -736,6 +848,10 @@ private fun SchoolTransportRoot(
                                             tripMode = consentPlan.tripMode,
                                             onAllReadyStartTrip = {
                                                 viewModel.startConfirmedTrip(bus, shift) {
+                                                    feedbackController.showSuccess(
+                                                        strings.str(R.string.feedback_trip_started),
+                                                        isCritical = true
+                                                    )
                                                     navController.navigate(AppRoutes.TRIP_RUNNING) {
                                                         popUpTo(AppRoutes.TRIP_CONSENT) { inclusive = true }
                                                     }
@@ -773,7 +889,15 @@ private fun SchoolTransportRoot(
                                         planGatingEnabled = planAndAdsState.effectiveConfig.planGatingEnabled,
                                         resolvedPlan = planAndAdsState.resolvedPlan,
                                         onMarkManualStopReached = { stopOrder ->
+                                            val stopName = tripState.stops.firstOrNull { it.order == stopOrder }
+                                                ?.stopName
+                                                ?.ifBlank { "#$stopOrder" }
+                                                ?: "#$stopOrder"
                                             viewModel.markManualStopReached(stopOrder)
+                                            feedbackController.showSuccess(
+                                                strings.str(R.string.feedback_stop_arrived_fmt, stopName),
+                                                isCritical = true
+                                            )
                                         },
                                         onUndoManualStop = {
                                             viewModel.undoLastManualStop()
@@ -793,7 +917,8 @@ private fun SchoolTransportRoot(
                                                 }
                                             )
                                         },
-                                        onBack = { navController.popBackStack() }
+                                        onBack = { navController.popBackStack() },
+                                        boardingCounters = boardingScreenState.counters
                                     )
                                 }
 
@@ -815,12 +940,36 @@ private fun SchoolTransportRoot(
                                         onRetrySync = { viewModel.retryBoardingSync() },
                                         onMarkStudent = { student, stopOrder, targetStatus ->
                                             viewModel.markStudentStatus(student, stopOrder, targetStatus)
+                                            val statusWord = when (targetStatus) {
+                                                BoardingStatus.BOARDED -> strings.str(R.string.boarding_status_boarded)
+                                                BoardingStatus.DROPPED -> strings.str(R.string.boarding_status_dropped)
+                                                BoardingStatus.ABSENT -> strings.str(R.string.boarding_status_absent)
+                                                else -> strings.str(R.string.boarding_status_not_boarded)
+                                            }
+                                            feedbackController.showUndo(
+                                                message = "${student.childName}: $statusWord",
+                                                undoLabel = strings.str(R.string.boarding_undo_button),
+                                                onUndo = { viewModel.undoLastBoardingMark() },
+                                                isCritical = true
+                                            )
                                         },
                                         onMarkStopAllBoarded = { stop ->
                                             viewModel.markStopAllBoarded(stop)
+                                            feedbackController.showUndo(
+                                                message = stop.stopName,
+                                                undoLabel = strings.str(R.string.boarding_undo_button),
+                                                onUndo = { viewModel.undoLastBoardingMark() },
+                                                isCritical = true
+                                            )
                                         },
                                         onMarkSchoolDropAll = { schoolStopOrder ->
                                             viewModel.markSchoolDropAll(schoolStopOrder)
+                                            feedbackController.showUndo(
+                                                message = strings.str(R.string.boarding_status_dropped),
+                                                undoLabel = strings.str(R.string.boarding_undo_button),
+                                                onUndo = { viewModel.undoLastBoardingMark() },
+                                                isCritical = true
+                                            )
                                         },
                                         onUndoLast = { viewModel.undoLastBoardingMark() },
                                         onDismissConflict = { viewModel.dismissConflictNotice() },
@@ -837,6 +986,14 @@ private fun SchoolTransportRoot(
                                         val routeStops = matchingBus?.let { bus ->
                                             BoardingStateMachine.resolveStopsForShift(bus, summary.shift).map { it.stop }
                                         }.orEmpty()
+                                        LaunchedEffect(summary.tripId) {
+                                            val msg = if (summary.isPendingUpload) {
+                                                strings.str(R.string.feedback_offline_queued)
+                                            } else {
+                                                strings.str(R.string.feedback_trip_saved)
+                                            }
+                                            feedbackController.showSuccess(msg, isCritical = true)
+                                        }
                                         EndOfTripSummaryScreen(
                                             summary = summary,
                                             busName = matchingBus?.busName?.ifBlank { summary.busKey } ?: summary.busKey,
@@ -862,7 +1019,8 @@ private fun SchoolTransportRoot(
                                             viewModel.selectHistoryTrip(trip)
                                             navController.navigate(AppRoutes.TRIP_HISTORY_DETAIL)
                                         },
-                                        onBack = { navController.popBackStack() }
+                                        onBack = null,
+                                        hasBottomChromePadding = isBannerShown
                                     )
                                 }
 
@@ -887,18 +1045,24 @@ private fun SchoolTransportRoot(
                                     }
                                 }
                             }
-
-                            TopSuccessBanner(
-                                message = bannerMessage,
-                                onDismiss = { viewModel.dismissBanner() },
-                                modifier = Modifier.align(Alignment.TopCenter)
-                            )
                         }
                     }
                 }
             }
+
+            val isRunningRoute = session.uid.isNotBlank() && isAppUnlocked && tripState.isTripActiveOrStarting
+            val feedbackBottomPad = when {
+                isRunningRoute -> 96.dp
+                else -> 92.dp
+            }
+            FeedbackHost(
+                controller = feedbackController,
+                isTripRunning = isRunningRoute,
+                bottomInsetPadding = feedbackBottomPad
+            )
         }
     }
+}
 }
 
 @Composable
@@ -962,12 +1126,11 @@ private fun AppLockGateScreen(
                         text = strings.str(R.string.app_lock_locked_title),
                         style = MaterialTheme.typography.titleLarge
                     )
-                    Button(
+                    PrimaryButton(
+                        text = strings.str(R.string.app_lock_unlock_button),
                         onClick = { launchBiometricPrompt() },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text(strings.str(R.string.app_lock_unlock_button))
-                    }
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -976,6 +1139,7 @@ private fun AppLockGateScreen(
 
 private fun mapRouteToAdSurface(route: String): AdScreenSurface = when {
     route == AppRoutes.HOME -> AdScreenSurface.HOME
+    route == AppRoutes.TRIP_HUB -> AdScreenSurface.HOME
     route == AppRoutes.STUDENTS -> AdScreenSurface.STUDENTS
     route == AppRoutes.SETTINGS -> AdScreenSurface.SETTINGS
     route == AppRoutes.ORG_JOIN -> AdScreenSurface.ORG_JOIN

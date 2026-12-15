@@ -16,9 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,22 +26,20 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.DirectionsBus
+import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,10 +68,22 @@ import com.example.model.OrgMembership
 import com.example.model.PendingJoinRequest
 import com.example.ui.DriverSessionInfo
 import com.example.ui.LocalAppStrings
-import com.example.ui.components.CenterConfirmDialog
-import com.example.ui.components.DemoDataChip
-import com.example.ui.components.TransportCard
 import com.example.ui.components.appTestTag
+import com.example.ui.design.AppDialog
+import com.example.ui.design.AppTopBar
+import com.example.ui.design.Avatar
+import com.example.ui.design.ConfirmDialog
+import com.example.ui.design.DesignRadius
+import com.example.ui.design.DesignSpacing
+import com.example.ui.design.DestructiveButton
+import com.example.ui.design.InfoCard
+import com.example.ui.design.ListItemRow
+import com.example.ui.design.PrimaryButton
+import com.example.ui.design.ScreenScaffold
+import com.example.ui.design.SecondaryButton
+import com.example.ui.design.SectionHeader
+import com.example.ui.design.TextActionButton
+import com.example.ui.design.performLightHapticIfEnabled
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -110,10 +119,13 @@ fun SettingsScreen(
     onSetDemoPlanGatingEnabled: (Boolean) -> Unit = {},
     demoSimulateRewardedFailure: Boolean = false,
     onSetDemoSimulateRewardedFailure: (Boolean) -> Unit = {},
+    vibrationFeedbackEnabled: Boolean = true,
+    onSetVibrationFeedback: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
     var showUnlinkDialog by remember { mutableStateOf(false) }
@@ -130,526 +142,486 @@ fun SettingsScreen(
         status == BiometricManager.BIOMETRIC_SUCCESS
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .appTestTag("settings_screen"),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = 12.dp,
-            bottom = if (hasAdBannerBelow) 184.dp else 112.dp
-        ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 600.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = strings.str(R.string.settings_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (!config.useFirestoreDataSource) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    DemoDataChip()
-                }
-            }
+    ScreenScaffold(
+        modifier = modifier,
+        useBackdrop = false,
+        topBar = {
+            AppTopBar(
+                title = strings.str(R.string.settings_title),
+                showDemoChip = !config.useFirestoreDataSource
+            )
         }
-
-        // Driver Profile Card
-        item {
-            TransportCard {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Person,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(32.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = session.displayName.ifBlank { strings.str(R.string.driver_account_label) },
-                            style = MaterialTheme.typography.titleMedium
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .appTestTag("settings_screen"),
+            contentPadding = PaddingValues(
+                start = DesignSpacing.screenMargin,
+                end = DesignSpacing.screenMargin,
+                top = DesignSpacing.sm,
+                bottom = if (hasAdBannerBelow) 184.dp else 112.dp
+            ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+        ) {
+            // 1. Account
+            item {
+                SectionHeader(title = strings.str(R.string.settings_section_account))
+            }
+            item {
+                InfoCard {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+                    ) {
+                        Avatar(
+                            name = session.displayName.ifBlank { strings.str(R.string.driver_account_label) },
+                            photoUrl = null,
+                            size = 48.dp
                         )
-                        if (session.email.isNotBlank()) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = session.email,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = session.displayName.ifBlank { strings.str(R.string.driver_account_label) },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
                             )
-                        }
-                        Text(
-                            text = strings.str(R.string.uid_tail_label, session.uidTail),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
-        }
-
-        // Language & Appearance & App Lock
-        item {
-            TransportCard {
-                Text(
-                    text = strings.str(R.string.language_label),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = prefs.language == AppLanguage.SYSTEM,
-                        onClick = { onSetLanguage(AppLanguage.SYSTEM) },
-                        label = { Text(strings.str(R.string.lang_system)) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
-                    FilterChip(
-                        selected = prefs.language == AppLanguage.ENGLISH,
-                        onClick = { onSetLanguage(AppLanguage.ENGLISH) },
-                        label = { Text(strings.str(R.string.lang_english)) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
-                    FilterChip(
-                        selected = prefs.language == AppLanguage.HINDI,
-                        onClick = { onSetLanguage(AppLanguage.HINDI) },
-                        label = { Text(strings.str(R.string.lang_hindi)) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-
-                Text(
-                    text = strings.str(R.string.theme_label),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = prefs.themeMode == AppThemeMode.SYSTEM,
-                        onClick = { onSetThemeMode(AppThemeMode.SYSTEM) },
-                        label = { Text(strings.str(R.string.theme_system)) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
-                    FilterChip(
-                        selected = prefs.themeMode == AppThemeMode.LIGHT,
-                        onClick = { onSetThemeMode(AppThemeMode.LIGHT) },
-                        label = { Text(strings.str(R.string.theme_light)) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
-                    FilterChip(
-                        selected = prefs.themeMode == AppThemeMode.DARK,
-                        onClick = { onSetThemeMode(AppThemeMode.DARK) },
-                        label = { Text(strings.str(R.string.theme_dark)) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = strings.str(R.string.app_lock_label),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = if (canUseDeviceAuth) {
-                                strings.str(R.string.app_lock_subtitle)
-                            } else {
-                                strings.str(R.string.app_lock_unavailable)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = prefs.appLockEnabled && canUseDeviceAuth,
-                        onCheckedChange = { enabled -> onSetAppLock(enabled) },
-                        enabled = canUseDeviceAuth,
-                        modifier = Modifier.appTestTag("app_lock_switch")
-                    )
-                }
-            }
-        }
-
-        // My Schools Card
-        item {
-            TransportCard(modifier = Modifier.appTestTag("settings_my_schools_card")) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Apartment,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = strings.str(R.string.settings_my_schools_title),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-
-                val activeOrAllMemberships = memberships
-                if (activeOrAllMemberships.isEmpty() && pendingRequests.isEmpty()) {
-                    Text(
-                        text = strings.str(R.string.settings_no_schools_yet),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    activeOrAllMemberships.forEach { mem ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
+                            if (session.email.isNotBlank()) {
                                 Text(
-                                    text = mem.orgName.ifBlank { mem.orgId },
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text = "${mem.role} · ${mem.status}" +
-                                        if (mem.orgCode.isNotBlank()) " · ${mem.orgCode}" else "",
+                                    text = session.email,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            Text(
+                                text = strings.str(R.string.uid_tail_label, session.uidTail),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
 
-                    pendingRequests.forEach { req ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                    SecondaryButton(
+                        text = strings.str(R.string.sign_out_action),
+                        onClick = { showSignOutDialog = true },
+                        leadingIcon = Icons.AutoMirrored.Rounded.Logout,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("sign_out_button")
+                    )
+
+                    DestructiveButton(
+                        text = strings.str(R.string.delete_account_action),
+                        onClick = { showDeleteDialog = true },
+                        leadingIcon = Icons.Rounded.DeleteForever,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("delete_account_button")
+                    )
+                }
+            }
+
+            // 2. Language & Preferences
+            item {
+                SectionHeader(title = strings.str(R.string.settings_section_preferences))
+            }
+            item {
+                InfoCard {
+                    Text(
+                        text = strings.str(R.string.language_label),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                    ) {
+                        FilterChip(
+                            selected = prefs.language == AppLanguage.SYSTEM,
+                            onClick = { onSetLanguage(AppLanguage.SYSTEM) },
+                            label = { Text(strings.str(R.string.lang_system)) },
                             modifier = Modifier
-                                .fillMaxWidth()
                                 .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable(onClick = onOpenWaitingStatus)
-                                .appTestTag("settings_pending_request_row")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = req.orgName.ifBlank { req.orgId },
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Text(
-                                        text = "${strings.str(R.string.settings_pending_requests_label)} · ${req.status}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                    contentDescription = null
-                                )
-                            }
-                        }
-                    }
-
-                    if (activeOrAllMemberships.isNotEmpty()) {
-                        Text(
-                            text = strings.str(R.string.settings_to_leave_ask_school),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                .appTestTag("lang_system")
+                        )
+                        FilterChip(
+                            selected = prefs.language == AppLanguage.ENGLISH,
+                            onClick = { onSetLanguage(AppLanguage.ENGLISH) },
+                            label = { Text(strings.str(R.string.lang_english)) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .appTestTag("lang_english")
+                        )
+                        FilterChip(
+                            selected = prefs.language == AppLanguage.HINDI,
+                            onClick = { onSetLanguage(AppLanguage.HINDI) },
+                            label = { Text(strings.str(R.string.lang_hindi)) },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .appTestTag("lang_hindi")
                         )
                     }
-                }
 
-                OutlinedButton(
-                    onClick = onNavigateJoinOrg,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .appTestTag("settings_join_school_button")
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
                     Text(
-                        if (activeOrAllMemberships.isEmpty()) {
-                            strings.str(R.string.home_join_school_button)
+                        text = strings.str(R.string.theme_label),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                    ) {
+                        FilterChip(
+                            selected = prefs.themeMode == AppThemeMode.SYSTEM,
+                            onClick = { onSetThemeMode(AppThemeMode.SYSTEM) },
+                            label = { Text(strings.str(R.string.theme_system)) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                        FilterChip(
+                            selected = prefs.themeMode == AppThemeMode.LIGHT,
+                            onClick = { onSetThemeMode(AppThemeMode.LIGHT) },
+                            label = { Text(strings.str(R.string.theme_light)) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                        FilterChip(
+                            selected = prefs.themeMode == AppThemeMode.DARK,
+                            onClick = { onSetThemeMode(AppThemeMode.DARK) },
+                            label = { Text(strings.str(R.string.theme_dark)) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                    ListItemRow(
+                        title = strings.str(R.string.vibration_feedback_label),
+                        subtitle = strings.str(R.string.vibration_feedback_subtitle),
+                        leadingIcon = Icons.Rounded.Vibration,
+                        trailing = {
+                            Switch(
+                                checked = vibrationFeedbackEnabled,
+                                onCheckedChange = { enabled ->
+                                    onSetVibrationFeedback(enabled)
+                                    if (enabled) {
+                                        haptics.performLightHapticIfEnabled(true)
+                                    }
+                                },
+                                modifier = Modifier.appTestTag("vibration_feedback_switch")
+                            )
+                        }
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                    ListItemRow(
+                        title = strings.str(R.string.app_lock_label),
+                        subtitle = if (canUseDeviceAuth) {
+                            strings.str(R.string.app_lock_subtitle)
                         } else {
-                            strings.str(R.string.settings_join_another_school)
+                            strings.str(R.string.app_lock_unavailable)
+                        },
+                        leadingIcon = Icons.Rounded.Lock,
+                        enabled = canUseDeviceAuth,
+                        trailing = {
+                            Switch(
+                                checked = prefs.appLockEnabled && canUseDeviceAuth,
+                                onCheckedChange = { enabled -> onSetAppLock(enabled) },
+                                enabled = canUseDeviceAuth,
+                                modifier = Modifier.appTestTag("app_lock_switch")
+                            )
                         }
                     )
                 }
             }
-        }
 
-        // Bus Management & Diagnostics
-        item {
-            TransportCard {
-                Text(
-                    text = strings.str(R.string.bus_management_title),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                if (hasActiveOrgMembership) {
-                    OutlinedButton(
-                        onClick = onNavigateAddBus,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .appTestTag("settings_add_bus_button")
-                    ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(strings.str(R.string.add_bus_button))
-                    }
-                }
-                if (selectedBus != null) {
-                    OutlinedButton(
-                        onClick = { showUnlinkDialog = true },
-                        enabled = !isUnlinking,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .appTestTag("unlink_bus_button")
-                    ) {
-                        Icon(Icons.Rounded.LinkOff, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(strings.str(R.string.unlink_bus_action))
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-
-                Text(
-                    text = strings.str(R.string.diagnostics_title),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(onClick = onOpenLinkCheck)
-                        .appTestTag("open_link_check_button"),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                ) {
+            // 3. Schools & Buses
+            item {
+                SectionHeader(title = strings.str(R.string.settings_section_schools_buses))
+            }
+            item {
+                InfoCard(modifier = Modifier.appTestTag("settings_my_schools_card")) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.BugReport,
+                            imageVector = Icons.Rounded.Apartment,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = strings.str(R.string.link_check_action),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null
+                            text = strings.str(R.string.settings_my_schools_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
-                }
-                if (!config.useFirestoreDataSource) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = strings.str(R.string.demo_sim_access_removed_title),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = strings.str(R.string.demo_sim_access_removed_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = demoMembershipRemoved,
-                            onCheckedChange = onSetDemoMembershipRemoved,
-                            modifier = Modifier.appTestTag("demo_membership_removed_switch")
-                        )
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = strings.str(R.string.demo_sim_plan_gating_title),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = strings.str(R.string.demo_sim_plan_gating_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = demoPlanGatingEnabled,
-                            onCheckedChange = onSetDemoPlanGatingEnabled,
-                            modifier = Modifier.appTestTag("demo_plan_gating_switch")
-                        )
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = strings.str(R.string.demo_sim_rewarded_fail_title),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = strings.str(R.string.demo_sim_rewarded_fail_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = demoSimulateRewardedFailure,
-                            onCheckedChange = onSetDemoSimulateRewardedFailure,
-                            modifier = Modifier.appTestTag("demo_rewarded_fail_switch")
-                        )
-                    }
-                }
-            }
-        }
 
-        // About & Legal
-        item {
-            TransportCard {
-                Text(
-                    text = strings.str(R.string.about_legal_title),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                LegalInfoRow(
-                    label = strings.str(R.string.version_label),
-                    value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
-                )
-                LegalLinkRow(
-                    label = strings.str(R.string.privacy_policy_label),
-                    url = config.privacyPolicyUrl,
-                    notSetLabel = strings.str(R.string.link_not_set_yet),
-                    onOpenUrl = { url -> openExternalUrl(context, url) }
-                )
-                LegalLinkRow(
-                    label = strings.str(R.string.terms_label),
-                    url = config.termsUrl,
-                    notSetLabel = strings.str(R.string.link_not_set_yet),
-                    onOpenUrl = { url -> openExternalUrl(context, url) }
-                )
-                LegalInfoRow(
-                    label = strings.str(R.string.support_email_label),
-                    value = config.supportEmail.ifBlank { strings.str(R.string.link_not_set_yet) }
-                )
-                if (isPrivacyOptionsRequired) {
-                    OutlinedButton(
-                        onClick = onOpenAdPrivacyOptions,
+                    val activeOrAllMemberships = memberships
+                    if (activeOrAllMemberships.isEmpty() && pendingRequests.isEmpty()) {
+                        Text(
+                            text = strings.str(R.string.settings_no_schools_yet),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        activeOrAllMemberships.forEach { mem ->
+                            Surface(
+                                shape = RoundedCornerShape(DesignRadius.button),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(DesignSpacing.md),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = mem.orgName.ifBlank { mem.orgId },
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = "${mem.role} · ${mem.status}" +
+                                            if (mem.orgCode.isNotBlank()) " · ${mem.orgCode}" else "",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        pendingRequests.forEach { req ->
+                            Surface(
+                                shape = RoundedCornerShape(DesignRadius.button),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(DesignRadius.button))
+                                    .clickable(onClick = onOpenWaitingStatus)
+                                    .appTestTag("settings_pending_request_row")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = DesignSpacing.md, vertical = DesignSpacing.sm),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = req.orgName.ifBlank { req.orgId },
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        Text(
+                                            text = "${strings.str(R.string.settings_pending_requests_label)} · ${req.status}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = null
+                                    )
+                                }
+                            }
+                        }
+
+                        if (activeOrAllMemberships.isNotEmpty()) {
+                            Text(
+                                text = strings.str(R.string.settings_to_leave_ask_school),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    SecondaryButton(
+                        text = if (activeOrAllMemberships.isEmpty()) {
+                            strings.str(R.string.home_join_school_button)
+                        } else {
+                            strings.str(R.string.settings_join_another_school)
+                        },
+                        onClick = onNavigateJoinOrg,
+                        leadingIcon = Icons.Rounded.Add,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .appTestTag("ad_privacy_options_button")
-                    ) {
-                        Text(strings.str(R.string.ad_privacy_options_title))
+                            .appTestTag("settings_join_school_button")
+                    )
+
+                    if (hasActiveOrgMembership || selectedBus != null) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DirectionsBus,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = strings.str(R.string.bus_management_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    if (hasActiveOrgMembership) {
+                        SecondaryButton(
+                            text = strings.str(R.string.add_bus_button),
+                            onClick = onNavigateAddBus,
+                            leadingIcon = Icons.Rounded.Add,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .appTestTag("settings_add_bus_button")
+                        )
+                    }
+                    if (selectedBus != null) {
+                        SecondaryButton(
+                            text = strings.str(R.string.unlink_bus_action),
+                            onClick = { showUnlinkDialog = true },
+                            enabled = !isUnlinking,
+                            leadingIcon = Icons.Rounded.LinkOff,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .appTestTag("unlink_bus_button")
+                        )
                     }
                 }
-                OutlinedButton(
-                    onClick = { showLicensesDialog = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .appTestTag("open_source_licenses_button")
-                ) {
-                    Text(strings.str(R.string.open_source_licenses))
+            }
+
+            // 4. Plan & Privacy (when ad privacy options or plan demo controls are relevant)
+            if (isPrivacyOptionsRequired || !config.useFirestoreDataSource) {
+                item {
+                    SectionHeader(title = strings.str(R.string.settings_section_privacy_ads))
+                }
+                item {
+                    InfoCard {
+                        if (isPrivacyOptionsRequired) {
+                            ListItemRow(
+                                title = strings.str(R.string.ad_privacy_options_title),
+                                subtitle = strings.str(R.string.ad_privacy_options_subtitle),
+                                leadingIcon = Icons.Rounded.PrivacyTip,
+                                trailing = {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = onOpenAdPrivacyOptions,
+                                modifier = Modifier.appTestTag("ad_privacy_options_button")
+                            )
+                        }
+                        if (!config.useFirestoreDataSource) {
+                            if (isPrivacyOptionsRequired) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                            }
+                            ListItemRow(
+                                title = strings.str(R.string.demo_sim_plan_gating_title),
+                                subtitle = strings.str(R.string.demo_sim_plan_gating_subtitle),
+                                trailing = {
+                                    Switch(
+                                        checked = demoPlanGatingEnabled,
+                                        onCheckedChange = onSetDemoPlanGatingEnabled,
+                                        modifier = Modifier.appTestTag("demo_plan_gating_switch")
+                                    )
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                            ListItemRow(
+                                title = strings.str(R.string.demo_sim_rewarded_fail_title),
+                                subtitle = strings.str(R.string.demo_sim_rewarded_fail_subtitle),
+                                trailing = {
+                                    Switch(
+                                        checked = demoSimulateRewardedFailure,
+                                        onCheckedChange = onSetDemoSimulateRewardedFailure,
+                                        modifier = Modifier.appTestTag("demo_rewarded_fail_switch")
+                                    )
+                                }
+                            )
+                        }
+                    }
                 }
             }
-        }
 
-        // Account Actions (Sign out & Delete Account)
-        item {
-            TransportCard {
-                OutlinedButton(
-                    onClick = { showSignOutDialog = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .appTestTag("sign_out_button")
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.str(R.string.sign_out_action))
+            // 5. Help & Diagnostics
+            item {
+                SectionHeader(title = strings.str(R.string.settings_section_help))
+            }
+            item {
+                InfoCard {
+                    ListItemRow(
+                        title = strings.str(R.string.link_check_action),
+                        leadingIcon = Icons.Rounded.BugReport,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = onOpenLinkCheck,
+                        modifier = Modifier.appTestTag("open_link_check_button")
+                    )
+
+                    if (!config.useFirestoreDataSource) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                        ListItemRow(
+                            title = strings.str(R.string.demo_sim_access_removed_title),
+                            subtitle = strings.str(R.string.demo_sim_access_removed_subtitle),
+                            trailing = {
+                                Switch(
+                                    checked = demoMembershipRemoved,
+                                    onCheckedChange = onSetDemoMembershipRemoved,
+                                    modifier = Modifier.appTestTag("demo_membership_removed_switch")
+                                )
+                            }
+                        )
+                    }
                 }
+            }
 
-                Button(
-                    onClick = { showDeleteDialog = true },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .appTestTag("delete_account_button")
-                ) {
-                    Icon(Icons.Rounded.DeleteForever, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.str(R.string.delete_account_action))
+            // 6. Legal & About
+            item {
+                SectionHeader(title = strings.str(R.string.settings_section_legal))
+            }
+            item {
+                InfoCard {
+                    LegalInfoRow(
+                        label = strings.str(R.string.version_label),
+                        value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+                    )
+                    LegalLinkRow(
+                        label = strings.str(R.string.privacy_policy_label),
+                        url = config.privacyPolicyUrl,
+                        notSetLabel = strings.str(R.string.link_not_set_yet),
+                        onOpenUrl = { url -> openExternalUrl(context, url) }
+                    )
+                    LegalLinkRow(
+                        label = strings.str(R.string.terms_label),
+                        url = config.termsUrl,
+                        notSetLabel = strings.str(R.string.link_not_set_yet),
+                        onOpenUrl = { url -> openExternalUrl(context, url) }
+                    )
+                    LegalInfoRow(
+                        label = strings.str(R.string.support_email_label),
+                        value = config.supportEmail.ifBlank { strings.str(R.string.link_not_set_yet) }
+                    )
+                    SecondaryButton(
+                        text = strings.str(R.string.open_source_licenses),
+                        onClick = { showLicensesDialog = true },
+                        leadingIcon = Icons.Rounded.Gavel,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("open_source_licenses_button")
+                    )
                 }
             }
         }
@@ -657,12 +629,13 @@ fun SettingsScreen(
 
     if (showUnlinkDialog && selectedBus != null) {
         val busLabel = selectedBus.busName.ifBlank { selectedBus.busNumber }
-        CenterConfirmDialog(
+        ConfirmDialog(
             title = strings.str(R.string.unlink_confirm_title),
             message = strings.str(R.string.unlink_confirm_message, busLabel),
             confirmText = strings.str(R.string.action_confirm),
             cancelText = strings.str(R.string.action_cancel),
             isDestructive = true,
+            destructiveWarningSentence = strings.str(R.string.destructive_unlink_warning),
             onConfirm = {
                 showUnlinkDialog = false
                 onSelfUnlinkCurrentBus()
@@ -672,11 +645,13 @@ fun SettingsScreen(
     }
 
     if (showSignOutDialog) {
-        CenterConfirmDialog(
+        ConfirmDialog(
             title = strings.str(R.string.sign_out_confirm_title),
             message = strings.str(R.string.sign_out_confirm_message),
             confirmText = strings.str(R.string.sign_out_action),
             cancelText = strings.str(R.string.action_cancel),
+            isDestructive = true,
+            destructiveWarningSentence = strings.str(R.string.destructive_sign_out_warning),
             onConfirm = {
                 showSignOutDialog = false
                 onSignOut()
@@ -686,12 +661,13 @@ fun SettingsScreen(
     }
 
     if (showDeleteDialog) {
-        CenterConfirmDialog(
+        ConfirmDialog(
             title = strings.str(R.string.delete_account_confirm_title),
             message = strings.str(R.string.delete_account_confirm_message),
             confirmText = strings.str(R.string.delete_account_action),
             cancelText = strings.str(R.string.action_cancel),
             isDestructive = true,
+            destructiveWarningSentence = strings.str(R.string.destructive_delete_warning),
             onConfirm = {
                 showDeleteDialog = false
                 onStartDeletion()
@@ -701,29 +677,32 @@ fun SettingsScreen(
     }
 
     if (showLicensesDialog) {
-        AlertDialog(
-            onDismissRequest = { showLicensesDialog = false },
-            title = { Text(strings.str(R.string.open_source_licenses)) },
-            text = {
-                Text(
-                    text = "• AndroidX & Jetpack Compose (Apache 2.0)\n" +
-                        "• Material Design 3 Components (Apache 2.0)\n" +
-                        "• Firebase Android SDKs — Auth, Firestore, Remote Config, Crashlytics, App Check (Apache 2.0)\n" +
-                        "• Jetpack Credential Manager & Biometric (Apache 2.0)\n" +
-                        "• Coil Image Loading (Apache 2.0)\n" +
-                        "• Kotlin Coroutines (Apache 2.0)",
-                    style = MaterialTheme.typography.bodySmall
+        AppDialog(onDismissRequest = { showLicensesDialog = false }) {
+            Text(
+                text = strings.str(R.string.open_source_licenses),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "• AndroidX & Jetpack Compose (Apache 2.0)\n" +
+                    "• Material Design 3 Components (Apache 2.0)\n" +
+                    "• Firebase Android SDKs — Auth, Firestore, Remote Config, Crashlytics, App Check (Apache 2.0)\n" +
+                    "• Jetpack Credential Manager & Biometric (Apache 2.0)\n" +
+                    "• Coil Image Loading (Apache 2.0)\n" +
+                    "• Kotlin Coroutines (Apache 2.0)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextActionButton(
+                    text = strings.str(R.string.action_close),
+                    onClick = { showLicensesDialog = false }
                 )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { showLicensesDialog = false },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text(strings.str(R.string.action_close))
-                }
             }
-        )
+        }
     }
 
     // Account Deletion Progress / Re-auth / Error Dialog
@@ -745,28 +724,45 @@ fun SettingsScreen(
                 is AccountDeletionState.WipingLocalData -> "Cleaning local data…"
                 else -> ""
             }
-            AlertDialog(
+            AppDialog(
                 onDismissRequest = {},
-                title = { Text(strings.str(R.string.delete_account_action)) },
-                text = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                        Text(statusText, style = MaterialTheme.typography.bodyMedium)
-                    }
-                },
-                confirmButton = {}
-            )
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false
+            ) {
+                Text(
+                    text = strings.str(R.string.delete_account_action),
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    Text(statusText, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
         is AccountDeletionState.NeedsReauthentication -> {
-            AlertDialog(
-                onDismissRequest = onResetDeletionState,
-                title = { Text(strings.str(R.string.delete_reauth_title)) },
-                text = { Text(strings.str(R.string.delete_reauth_message)) },
-                confirmButton = {
-                    Button(
+            AppDialog(onDismissRequest = onResetDeletionState) {
+                Text(
+                    text = strings.str(R.string.delete_reauth_title),
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Text(
+                    text = strings.str(R.string.delete_reauth_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md, Alignment.End)
+                ) {
+                    TextActionButton(
+                        text = strings.str(R.string.action_cancel),
+                        onClick = onResetDeletionState
+                    )
+                    PrimaryButton(
+                        text = strings.str(R.string.delete_reauth_button),
                         onClick = {
                             scope.launch {
                                 val outcome = GoogleAuthHelper.requestInteractiveGoogleIdToken(context)
@@ -774,41 +770,33 @@ fun SettingsScreen(
                                     onCompleteDeletionReauth(outcome.idToken)
                                 }
                             }
-                        },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text(strings.str(R.string.delete_reauth_button))
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = onResetDeletionState,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text(strings.str(R.string.action_cancel))
-                    }
+                        }
+                    )
                 }
-            )
+            }
         }
         is AccountDeletionState.Failed -> {
             val failure = deletionState.failure
-            AlertDialog(
-                onDismissRequest = onResetDeletionState,
-                title = {
-                    Text(if (strings.isHindi) failure.titleHi else failure.titleEn)
-                },
-                text = {
-                    Text(if (strings.isHindi) failure.messageHi else failure.messageEn)
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = onResetDeletionState,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text(strings.str(R.string.action_close))
-                    }
+            AppDialog(onDismissRequest = onResetDeletionState) {
+                Text(
+                    text = if (strings.isHindi) failure.titleHi else failure.titleEn,
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Text(
+                    text = if (strings.isHindi) failure.messageHi else failure.messageEn,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextActionButton(
+                        text = strings.str(R.string.action_close),
+                        onClick = onResetDeletionState
+                    )
                 }
-            )
+            }
         }
         AccountDeletionState.Idle,
         AccountDeletionState.Completed -> Unit

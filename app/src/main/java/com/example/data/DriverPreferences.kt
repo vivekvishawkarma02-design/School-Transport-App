@@ -23,7 +23,8 @@ data class DriverPrefsState(
     val language: AppLanguage = AppLanguage.SYSTEM,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val appLockEnabled: Boolean = false,
-    val demoModeEntered: Boolean = false
+    val demoModeEntered: Boolean = false,
+    val vibrationFeedbackEnabled: Boolean = true
 )
 
 class DriverPreferences(context: Context) {
@@ -39,12 +40,14 @@ class DriverPreferences(context: Context) {
         val themeName = prefs.getString(KEY_THEME, AppThemeMode.SYSTEM.name)
         val appLock = prefs.getBoolean(KEY_APP_LOCK, false)
         val demoEntered = prefs.getBoolean(KEY_DEMO_ENTERED, false)
+        val vibration = prefs.getBoolean(KEY_VIBRATION_FEEDBACK, true)
         return DriverPrefsState(
             selectedBusKey = busKey,
             language = enumValues<AppLanguage>().firstOrNull { it.name == langName } ?: AppLanguage.SYSTEM,
             themeMode = enumValues<AppThemeMode>().firstOrNull { it.name == themeName } ?: AppThemeMode.SYSTEM,
             appLockEnabled = appLock,
-            demoModeEntered = demoEntered
+            demoModeEntered = demoEntered,
+            vibrationFeedbackEnabled = vibration
         )
     }
 
@@ -76,17 +79,23 @@ class DriverPreferences(context: Context) {
         _state.value = _state.value.copy(demoModeEntered = entered)
     }
 
+    fun putVibrationFeedbackEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_VIBRATION_FEEDBACK, enabled).apply()
+        _state.value = _state.value.copy(vibrationFeedbackEnabled = enabled)
+    }
+
     fun clearSessionAndData() {
         prefs.edit().clear().commit()
         _state.value = DriverPrefsState()
     }
 
     companion object {
-        private const val PREFS_NAME = "school_transport_driver_prefs"
+        const val PREFS_NAME = "school_transport_driver_prefs"
         private const val KEY_SELECTED_BUS = "selected_bus_key"
         private const val KEY_LANGUAGE = "language_mode"
         private const val KEY_THEME = "theme_mode"
         private const val KEY_APP_LOCK = "app_lock_enabled"
         private const val KEY_DEMO_ENTERED = "demo_mode_entered"
+        const val KEY_VIBRATION_FEEDBACK = "vibration_feedback_enabled"
     }
 }

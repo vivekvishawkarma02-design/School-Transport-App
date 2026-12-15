@@ -5,12 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -22,20 +18,17 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.BoardingSyncDiagnostics
@@ -43,7 +36,12 @@ import com.example.domain.DriverCheckDisplay
 import com.example.domain.DriverCheckType
 import com.example.domain.ExpirySeverity
 import com.example.ui.LocalAppStrings
-import com.example.ui.theme.LocalTransportColors
+import com.example.ui.design.DesignSpacing
+import com.example.ui.design.InfoCard
+import com.example.ui.design.PrimaryButton
+import com.example.ui.design.SecondaryButton
+import com.example.ui.design.StatusChip
+import com.example.ui.design.StatusTone
 
 @Composable
 fun DriverChecksCard(
@@ -52,12 +50,11 @@ fun DriverChecksCard(
 ) {
     if (checks.isEmpty()) return
     val strings = LocalAppStrings.current
-    val transportColors = LocalTransportColors.current
 
-    TransportCard(modifier = modifier.appTestTag("driver_checks_card")) {
+    InfoCard(modifier = modifier.appTestTag("driver_checks_card")) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
         ) {
             Icon(
                 imageVector = Icons.Rounded.Badge,
@@ -66,7 +63,8 @@ fun DriverChecksCard(
             )
             Text(
                 text = strings.str(R.string.driver_checks_title),
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
             )
         }
 
@@ -80,30 +78,27 @@ fun DriverChecksCard(
                 DriverCheckType.POLICE_VERIFICATION -> strings.str(R.string.doc_driver_police)
                 DriverCheckType.TRAINING -> strings.str(R.string.doc_driver_training)
             }
-            val (statusText, icon, bgColor, fgColor) = when (check.severity) {
+            val (statusText, icon, tone) = when (check.severity) {
                 ExpirySeverity.VALID -> DriverBadgeTuple(
                     strings.str(R.string.expiry_valid),
                     Icons.Rounded.CheckCircle,
-                    transportColors.successContainer,
-                    transportColors.onSuccessContainer
+                    StatusTone.SUCCESS
                 )
                 ExpirySeverity.EXPIRING_SOON -> DriverBadgeTuple(
                     if (check.daysDelta == 0) strings.str(R.string.expiry_today)
                     else strings.str(R.string.expiry_soon_days, check.daysDelta),
                     Icons.Rounded.WarningAmber,
-                    transportColors.warningContainer,
-                    transportColors.onWarningContainer
+                    StatusTone.WARNING
                 )
                 ExpirySeverity.EXPIRED -> DriverBadgeTuple(
                     strings.str(R.string.expiry_expired),
                     Icons.Rounded.ErrorOutline,
-                    MaterialTheme.colorScheme.errorContainer,
-                    MaterialTheme.colorScheme.onErrorContainer
+                    StatusTone.ERROR
                 )
             }
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -122,22 +117,20 @@ fun DriverChecksCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                StatusPill(
+                StatusChip(
                     text = statusText,
                     icon = icon,
-                    containerColor = bgColor,
-                    contentColor = fgColor
+                    tone = tone
                 )
             }
         }
     }
 }
 
-private data class DriverBadgeTuple<A, B, C, D>(
-    val first: A,
-    val second: B,
-    val third: C,
-    val fourth: D
+private data class DriverBadgeTuple(
+    val text: String,
+    val icon: ImageVector,
+    val tone: StatusTone
 )
 
 @Composable
@@ -148,43 +141,37 @@ fun BoardingSyncStatusPill(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
-    val transportColors = LocalTransportColors.current
     val totalPending = diagnostics.pendingCount + pendingTripsCount
 
     when {
-        diagnostics.isSyncing -> StatusPill(
+        diagnostics.isSyncing -> StatusChip(
             text = strings.str(R.string.sync_syncing_count, totalPending.coerceAtLeast(1)),
             icon = Icons.Rounded.Sync,
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            tone = StatusTone.INFO,
             modifier = modifier.appTestTag("sync_status_pill")
         )
-        totalPending > 0 && !isNetworkOnline -> StatusPill(
+        totalPending > 0 && !isNetworkOnline -> StatusChip(
             text = strings.str(R.string.sync_offline_pending, totalPending),
             icon = Icons.Rounded.CloudOff,
-            containerColor = transportColors.warningContainer,
-            contentColor = transportColors.onWarningContainer,
+            tone = StatusTone.WARNING,
             modifier = modifier.appTestTag("sync_status_pill")
         )
-        diagnostics.failedCount > 0 -> StatusPill(
+        diagnostics.failedCount > 0 -> StatusChip(
             text = strings.str(R.string.sync_failed_retry, totalPending.coerceAtLeast(1)),
             icon = Icons.Rounded.WarningAmber,
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            tone = StatusTone.ERROR,
             modifier = modifier.appTestTag("sync_status_pill")
         )
-        totalPending > 0 -> StatusPill(
+        totalPending > 0 -> StatusChip(
             text = strings.str(R.string.sync_syncing_count, totalPending),
             icon = Icons.Rounded.Sync,
-            containerColor = transportColors.warningContainer,
-            contentColor = transportColors.onWarningContainer,
+            tone = StatusTone.WARNING,
             modifier = modifier.appTestTag("sync_status_pill")
         )
-        else -> StatusPill(
+        else -> StatusChip(
             text = strings.str(R.string.sync_all_synced),
             icon = Icons.Rounded.CloudDone,
-            containerColor = transportColors.successContainer,
-            contentColor = transportColors.onSuccessContainer,
+            tone = StatusTone.SUCCESS,
             modifier = modifier.appTestTag("sync_status_pill")
         )
     }
@@ -204,7 +191,7 @@ fun HomeBoardingAndHistoryCard(
     val strings = LocalAppStrings.current
     if (!isLinkedDriver) return
 
-    TransportCard(modifier = modifier.appTestTag("home_t3_actions_card")) {
+    InfoCard(modifier = modifier.appTestTag("home_t3_actions_card")) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -219,39 +206,25 @@ fun HomeBoardingAndHistoryCard(
 
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
         ) {
-            Button(
+            PrimaryButton(
+                text = strings.str(R.string.boarding_action_button),
                 onClick = onOpenBoarding,
+                leadingIcon = Icons.Rounded.FactCheck,
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 48.dp)
                     .appTestTag("home_open_boarding_button")
-            ) {
-                Icon(Icons.Rounded.FactCheck, contentDescription = null)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = strings.str(R.string.boarding_action_button),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            OutlinedButton(
+            )
+            SecondaryButton(
+                text = strings.str(R.string.trip_history_button),
                 onClick = onOpenHistory,
+                leadingIcon = Icons.Rounded.History,
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 48.dp)
                     .appTestTag("home_open_history_button")
-            ) {
-                Icon(Icons.Rounded.History, contentDescription = null)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = strings.str(R.string.trip_history_button),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            )
         }
     }
 }
@@ -276,13 +249,13 @@ fun AccessInactiveTopBanner(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = DesignSpacing.screenMargin, vertical = DesignSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.WarningAmber,
@@ -297,30 +270,20 @@ fun AccessInactiveTopBanner(
                     modifier = Modifier.weight(1f)
                 )
             }
-            Button(
+            PrimaryButton(
+                text = strings.str(R.string.access_check_again_button),
                 onClick = onCheckAgain,
                 enabled = !isChecking,
+                isLoading = isChecking,
+                leadingIcon = Icons.Rounded.Refresh,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
                     .appTestTag("access_check_again_button")
-            ) {
-                if (isChecking) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        color = MaterialTheme.colorScheme.onError,
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(strings.str(R.string.access_check_again_button))
-                }
-            }
+            )
         }
     }
 }

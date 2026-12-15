@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,22 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -51,11 +40,12 @@ import com.example.ui.DriverSessionInfo
 import com.example.ui.LocalAppStrings
 import com.example.ui.OrgJoinUiState
 import com.example.ui.PlanAndAdsUiState
-import com.example.ui.components.TransportBackdrop
-import com.example.ui.components.TransportCard
 import com.example.ui.components.appTestTag
+import com.example.ui.design.AppTopBar
+import com.example.ui.design.DesignSpacing
+import com.example.ui.design.InfoCard
+import com.example.ui.design.ScreenScaffold
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LinkCheckScreen(
     session: DriverSessionInfo,
@@ -95,304 +85,299 @@ fun LinkCheckScreen(
         "Granted (API < 33)"
     }
 
-    TransportBackdrop(modifier = modifier.fillMaxSize()) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                    title = {
-                        Text(
-                            text = strings.str(R.string.link_check_title),
-                            style = MaterialTheme.typography.titleLarge
+    ScreenScaffold(
+        modifier = modifier,
+        topBar = {
+            AppTopBar(
+                title = strings.str(R.string.link_check_title),
+                onBack = onBack,
+                backTestTag = "link_check_back_button"
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .appTestTag("link_check_screen"),
+            contentPadding = PaddingValues(
+                start = DesignSpacing.screenMargin,
+                end = DesignSpacing.screenMargin,
+                top = DesignSpacing.sm,
+                bottom = DesignSpacing.xxl
+            ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+        ) {
+            item {
+                InfoCard {
+                    Text(
+                        text = "Session & Sync",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    DiagRow("Signed-in UID tail", session.uidTail)
+                    DiagRow("Data source", diag.dataSourceKind.name)
+                    DiagRow("Named Firestore DB", dbId.takeLast(12))
+                    DiagRow("Listener state", diag.state.name)
+                    DiagRow("Buses found", dataState.buses.size.toString())
+                    DiagRow("Selected bus", selectedBus?.busKey ?: "None")
+                    DiagRow("Payload approx bytes", "${diag.approxPayloadBytes} B")
+                    if (selectedBus != null) {
+                        DiagRow(
+                            "Selected counts",
+                            "${selectedBus.routes.size} routes / ${selectedBus.totalStops} stops / ${selectedBus.totalStudents} students"
                         )
-                    },
-                    navigationIcon = {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .appTestTag("link_check_back_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = strings.str(R.string.action_back)
-                            )
-                        }
                     }
-                )
+                    DiagRow("Last updated (IST)", lastSync.formattedTextEn)
+                    DiagRow("From offline cache", diag.isFromCache.toString())
+                }
             }
-        ) { innerPadding ->
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .appTestTag("link_check_screen"),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item {
-                    TransportCard {
+
+            item {
+                InfoCard {
+                    Text(
+                        text = "Flags & Protection",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    DiagRow("use_firestore_data_source", config.useFirestoreDataSource.toString())
+                    DiagRow("app_check_enabled", config.appCheckEnabled.toString())
+                    DiagRow("App Check state", config.appCheckState.name)
+                    DiagRow("Remote Config status", config.remoteConfigStatus.name)
+                    DiagRow("join_requested_role", config.effectiveJoinRequestedRole)
+                    DiagRow("join_role_mode", config.effectiveJoinRoleMode)
+                    DiagRow("write_expire_at_timestamp", config.writeExpireAtTimestamp.toString())
+                }
+            }
+
+            item {
+                InfoCard(modifier = Modifier.appTestTag("link_check_access_card")) {
+                    Text(
+                        text = "Access",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    val safeDeniedPath = accessState.lastDeniedPath
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { DriverAccessMonitor.sanitizeCollectionPath(it) }
+                        ?: "None"
+                    val lastCheckedText = accessState.lastCheckedAtMs?.let {
+                        IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn
+                    } ?: "—"
+                    DiagRow("Last denied path", safeDeniedPath)
+                    DiagRow("Last error code", accessState.lastErrorCode ?: "None")
+                    DiagRow("Member status (last read)", accessState.lastMemberStatus)
+                    DiagRow("Pending uploads count", accessState.pendingUploadsCount.toString())
+                    DiagRow("Last checked (IST)", lastCheckedText)
+                }
+            }
+
+            item {
+                InfoCard(modifier = Modifier.appTestTag("link_check_org_join_card")) {
+                    Text(
+                        text = "School Join",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    val joinUidTail = if (orgJoinState.uid.length > 6) {
+                        orgJoinState.uid.takeLast(6)
+                    } else {
+                        orgJoinState.uid.ifBlank { session.uidTail }
+                    }
+                    val membershipLabel = orgJoinState.selectedMembership?.let { m ->
+                        "${m.status.uppercase()} (${m.role})"
+                    } ?: "NONE (${orgJoinState.activeMemberships.size})"
+                    val pendingLabel = orgJoinState.waitingRequest?.status
+                        ?: orgJoinState.activePendingOrRejectedRequest?.status
+                        ?: "NONE"
+                    DiagRow("Join UID tail", joinUidTail)
+                    DiagRow("Selected orgId tail", orgJoinState.selectedOrgIdTail)
+                    DiagRow("Membership status", membershipLabel)
+                    DiagRow("Pending request status", pendingLabel)
+                    DiagRow("Approval state", orgJoinState.approvalState.name)
+                    DiagRow("Active join listeners", orgJoinState.listenerDiagnostics.summaryText())
+                    DiagRow("Last join error", orgJoinState.listenerDiagnostics.lastErrorCode ?: "None")
+                }
+            }
+
+            item {
+                InfoCard(modifier = Modifier.appTestTag("link_check_trip_card")) {
+                    Text(
+                        text = "Trip Diagnostics",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    val lastPingText = tripState.lastPingAtMs?.let {
+                        IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn
+                    } ?: "—"
+                    val coordsStatus = when {
+                        selectedBus == null -> "N/A"
+                        selectedBus.routes.any { r -> r.stops.any { it.hasCoordinates } } ->
+                            "Stop coordinates present"
+                        else -> "Time-only fallback"
+                    }
+                    DiagRow("Trip state", tripState.phase.name)
+                    DiagRow("Trip ID", tripState.tripId.ifBlank { "—" })
+                    DiagRow("Last ping (IST)", lastPingText)
+                    DiagRow("Pings sent", tripState.counters.pingsSent.toString())
+                    DiagRow(
+                        "Pings skipped",
+                        "offline=${tripState.counters.skippedOffline}, " +
+                            "interval=${tripState.counters.skippedInterval}, " +
+                            "stationary=${tripState.counters.suppressedStationary}, " +
+                            "rate=${tripState.counters.skippedRateLimit}"
+                    )
+                    DiagRow(
+                        "Samples dropped",
+                        "accuracy=${tripState.counters.droppedPoorAccuracy}, " +
+                            "jump=${tripState.counters.droppedSpeedJump}"
+                    )
+                    DiagRow(
+                        "Trip ping budget",
+                        "${tripState.budgetSnapshot.tripPingsSent} / ${SharedWriteBudget.MAX_PINGS_PER_TRIP}"
+                    )
+                    DiagRow(
+                        "Daily bus budget",
+                        "${tripState.budgetSnapshot.busDailyPingsSent} / ${SharedWriteBudget.MAX_PINGS_PER_BUS_PER_DAY}"
+                    )
+                    DiagRow("Stop coordinate mode", coordsStatus)
+                    DiagRow("Precise location perm", if (hasFineLoc) "Granted" else "Not granted")
+                    DiagRow("Notification perm", notifStatus)
+                    DiagRow(
+                        "Battery optimization",
+                        if (isIgnoringBatteryOptimizations) "Unrestricted (Exempt)" else "Optimized (Standard)"
+                    )
+                    DiagRow(
+                        "Ping Remote Config",
+                        "near=${config.pingNearSeconds}s, far=${config.pingFarSeconds}s, " +
+                            "radius=${config.nearRadiusM}m, max=${config.tripMaxMinutes}m"
+                    )
+                    DiagRow("Last trip error", tripState.lastErrorCode ?: "None")
+                    if (!tripState.lastErrorMessage.isNullOrBlank()) {
                         Text(
-                            text = "Session & Sync",
-                            style = MaterialTheme.typography.titleMedium
+                            text = tripState.lastErrorMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
                         )
-                        DiagRow("Signed-in UID tail", session.uidTail)
-                        DiagRow("Data source", diag.dataSourceKind.name)
-                        DiagRow("Named Firestore DB", dbId.takeLast(12))
-                        DiagRow("Listener state", diag.state.name)
-                        DiagRow("Buses found", dataState.buses.size.toString())
-                        DiagRow("Selected bus", selectedBus?.busKey ?: "None")
-                        DiagRow("Payload approx bytes", "${diag.approxPayloadBytes} B")
-                        if (selectedBus != null) {
-                            DiagRow(
-                                "Selected counts",
-                                "${selectedBus.routes.size} routes / ${selectedBus.totalStops} stops / ${selectedBus.totalStudents} students"
-                            )
-                        }
-                        DiagRow("Last updated (IST)", lastSync.formattedTextEn)
-                        DiagRow("From offline cache", diag.isFromCache.toString())
                     }
                 }
+            }
 
+            item {
+                InfoCard(modifier = Modifier.appTestTag("link_check_boarding_history_card")) {
+                    Text(
+                        text = "Boarding & History",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    val lastBoardingSyncText = boardingDiagnostics.lastSyncTimeMs?.let {
+                        IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn
+                    } ?: "—"
+                    val lastHistorySyncText = tripHistoryDiagnostics.lastSyncTimeMs?.let {
+                        IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn
+                    } ?: "—"
+                    DiagRow("Pending boarding marks", boardingDiagnostics.pendingCount.toString())
+                    DiagRow("Failed boarding marks", boardingDiagnostics.failedCount.toString())
+                    DiagRow("Boarding marks written today", boardingDiagnostics.marksWrittenToday.toString())
+                    DiagRow("Last boarding sync (IST)", lastBoardingSyncText)
+                    DiagRow("Last boarding error", boardingDiagnostics.lastErrorCode ?: "None")
+                    DiagRow("Trip summaries written", tripHistoryDiagnostics.totalTripsWritten.toString())
+                    DiagRow("Pending trip summaries", tripHistoryDiagnostics.pendingTripsCount.toString())
+                    DiagRow("Last trip history sync (IST)", lastHistorySyncText)
+                    DiagRow("Last trip history error", tripHistoryDiagnostics.lastErrorCode ?: "None")
+                    DiagRow(
+                        "TTL expireAtMs field",
+                        if (boardingDiagnostics.hasExpireAtMsField) "Yes (8-day TTL)" else "No"
+                    )
+                    DiagRow(
+                        "TTL expireAt timestamp",
+                        if (boardingDiagnostics.hasExpireAtTimestampField) "Enabled" else "Off (pre-M13)"
+                    )
+                }
+            }
+
+            item {
+                InfoCard(modifier = Modifier.appTestTag("link_check_plan_ads_card")) {
+                    val p = planAndAdsState.resolvedPlan
+                    val effCfg = planAndAdsState.effectiveConfig
+                    val validText = p.validUntilMs?.let { IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn } ?: "—"
+                    val graceText = p.effectiveGraceUntilMs?.let { IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn } ?: "—"
+                    val trustedText = planAndAdsState.trustedClock.lastTrustedServerMs
+                        ?.let { IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn } ?: "—"
+                    val failOpenText = planAndAdsState.adDiagnostics.lastFailOpenReason
+                        ?: "None (failures=${planAndAdsState.adDiagnostics.consecutiveRewardedFailures})"
+
+                    Text(
+                        text = "Plan & Ads",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    DiagRow("plan_gating_enabled", effCfg.planGatingEnabled.toString())
+                    DiagRow("ads_enabled_transport", effCfg.adsEnabledTransport.toString())
+                    DiagRow("Tier (raw / effective)", "${p.rawTier.name} / ${p.effectiveTier.name}")
+                    DiagRow("Trip mode", p.tripMode.name)
+                    DiagRow("Resolution reason", p.reason.name)
+                    DiagRow("Plan valid until (IST)", validText)
+                    DiagRow("Plan grace until (IST)", graceText)
+                    DiagRow("Clock tamper suspected", p.isClockTamperSuspected.toString())
+                    DiagRow("Last trusted server time", trustedText)
+                    DiagRow(
+                        "UMP consent",
+                        "${planAndAdsState.consentState.statusLabel} (canRequest=${planAndAdsState.consentState.canRequestAds})"
+                    )
+                    DiagRow(
+                        "Rewarded credits",
+                        "${planAndAdsState.rewardedCredits.credits} / ${effCfg.freeTripAdCreditsRequired}"
+                    )
+                    DiagRow("Rewarded fail-open", failOpenText)
+                }
+            }
+
+            if (!diag.errorCode.isNullOrBlank() || !diag.errorMessage.isNullOrBlank()) {
                 item {
-                    TransportCard {
+                    InfoCard(modifier = Modifier.appTestTag("link_check_error_card")) {
                         Text(
-                            text = "Flags & Protection",
-                            style = MaterialTheme.typography.titleMedium
+                            text = "Last Error",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.error
                         )
-                        DiagRow("use_firestore_data_source", config.useFirestoreDataSource.toString())
-                        DiagRow("app_check_enabled", config.appCheckEnabled.toString())
-                        DiagRow("App Check state", config.appCheckState.name)
-                        DiagRow("Remote Config status", config.remoteConfigStatus.name)
-                        DiagRow("join_requested_role", config.effectiveJoinRequestedRole)
-                        DiagRow("join_role_mode", config.effectiveJoinRoleMode)
-                        DiagRow("write_expire_at_timestamp", config.writeExpireAtTimestamp.toString())
+                        DiagRow("Error code", diag.errorCode ?: "NONE")
+                        Text(
+                            text = diag.errorMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
+            }
 
-                item {
-                    TransportCard(modifier = Modifier.appTestTag("link_check_access_card")) {
+            item {
+                InfoCard(modifier = Modifier.appTestTag("link_check_warnings_card")) {
+                    Text(
+                        text = "Parse Warnings (${diag.parseWarnings.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (diag.parseWarnings.isEmpty()) {
                         Text(
-                            text = "Access",
-                            style = MaterialTheme.typography.titleMedium
+                            text = "No parse warnings",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        val safeDeniedPath = accessState.lastDeniedPath
-                            ?.takeIf { it.isNotBlank() }
-                            ?.let { DriverAccessMonitor.sanitizeCollectionPath(it) }
-                            ?: "None"
-                        val lastCheckedText = accessState.lastCheckedAtMs?.let {
-                            IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn
-                        } ?: "—"
-                        DiagRow("Last denied path", safeDeniedPath)
-                        DiagRow("Last error code", accessState.lastErrorCode ?: "None")
-                        DiagRow("Member status (last read)", accessState.lastMemberStatus)
-                        DiagRow("Pending uploads count", accessState.pendingUploadsCount.toString())
-                        DiagRow("Last checked (IST)", lastCheckedText)
-                    }
-                }
-
-                item {
-                    TransportCard(modifier = Modifier.appTestTag("link_check_org_join_card")) {
-                        Text(
-                            text = "School Join",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        val joinUidTail = if (orgJoinState.uid.length > 6) {
-                            orgJoinState.uid.takeLast(6)
-                        } else {
-                            orgJoinState.uid.ifBlank { session.uidTail }
-                        }
-                        val membershipLabel = orgJoinState.selectedMembership?.let { m ->
-                            "${m.status.uppercase()} (${m.role})"
-                        } ?: "NONE (${orgJoinState.activeMemberships.size})"
-                        val pendingLabel = orgJoinState.waitingRequest?.status
-                            ?: orgJoinState.activePendingOrRejectedRequest?.status
-                            ?: "NONE"
-                        DiagRow("Join UID tail", joinUidTail)
-                        DiagRow("Selected orgId tail", orgJoinState.selectedOrgIdTail)
-                        DiagRow("Membership status", membershipLabel)
-                        DiagRow("Pending request status", pendingLabel)
-                        DiagRow("Approval state", orgJoinState.approvalState.name)
-                        DiagRow("Active join listeners", orgJoinState.listenerDiagnostics.summaryText())
-                        DiagRow("Last join error", orgJoinState.listenerDiagnostics.lastErrorCode ?: "None")
-                    }
-                }
-
-                item {
-                    TransportCard(modifier = Modifier.appTestTag("link_check_trip_card")) {
-                        Text(
-                            text = "Trip Diagnostics",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        val lastPingText = tripState.lastPingAtMs?.let {
-                            IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn
-                        } ?: "—"
-                        val coordsStatus = when {
-                            selectedBus == null -> "N/A"
-                            selectedBus.routes.any { r -> r.stops.any { it.hasCoordinates } } ->
-                                "Stop coordinates present"
-                            else -> "Time-only fallback"
-                        }
-                        DiagRow("Trip state", tripState.phase.name)
-                        DiagRow("Trip ID", tripState.tripId.ifBlank { "—" })
-                        DiagRow("Last ping (IST)", lastPingText)
-                        DiagRow("Pings sent", tripState.counters.pingsSent.toString())
-                        DiagRow(
-                            "Pings skipped",
-                            "offline=${tripState.counters.skippedOffline}, " +
-                                "interval=${tripState.counters.skippedInterval}, " +
-                                "stationary=${tripState.counters.suppressedStationary}, " +
-                                "rate=${tripState.counters.skippedRateLimit}"
-                        )
-                        DiagRow(
-                            "Samples dropped",
-                            "accuracy=${tripState.counters.droppedPoorAccuracy}, " +
-                                "jump=${tripState.counters.droppedSpeedJump}"
-                        )
-                        DiagRow(
-                            "Trip ping budget",
-                            "${tripState.budgetSnapshot.tripPingsSent} / ${SharedWriteBudget.MAX_PINGS_PER_TRIP}"
-                        )
-                        DiagRow(
-                            "Daily bus budget",
-                            "${tripState.budgetSnapshot.busDailyPingsSent} / ${SharedWriteBudget.MAX_PINGS_PER_BUS_PER_DAY}"
-                        )
-                        DiagRow("Stop coordinate mode", coordsStatus)
-                        DiagRow("Precise location perm", if (hasFineLoc) "Granted" else "Not granted")
-                        DiagRow("Notification perm", notifStatus)
-                        DiagRow(
-                            "Battery optimization",
-                            if (isIgnoringBatteryOptimizations) "Unrestricted (Exempt)" else "Optimized (Standard)"
-                        )
-                        DiagRow(
-                            "Ping Remote Config",
-                            "near=${config.pingNearSeconds}s, far=${config.pingFarSeconds}s, " +
-                                "radius=${config.nearRadiusM}m, max=${config.tripMaxMinutes}m"
-                        )
-                        DiagRow("Last trip error", tripState.lastErrorCode ?: "None")
-                        if (!tripState.lastErrorMessage.isNullOrBlank()) {
+                    } else {
+                        diag.parseWarnings.forEachIndexed { idx, warning ->
+                            if (idx > 0) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                )
+                            }
                             Text(
-                                text = tripState.lastErrorMessage,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    TransportCard(modifier = Modifier.appTestTag("link_check_boarding_history_card")) {
-                        Text(
-                            text = "Boarding & History",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        val lastBoardingSyncText = boardingDiagnostics.lastSyncTimeMs?.let {
-                            IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn
-                        } ?: "—"
-                        val lastHistorySyncText = tripHistoryDiagnostics.lastSyncTimeMs?.let {
-                            IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn
-                        } ?: "—"
-                        DiagRow("Pending boarding marks", boardingDiagnostics.pendingCount.toString())
-                        DiagRow("Failed boarding marks", boardingDiagnostics.failedCount.toString())
-                        DiagRow("Boarding marks written today", boardingDiagnostics.marksWrittenToday.toString())
-                        DiagRow("Last boarding sync (IST)", lastBoardingSyncText)
-                        DiagRow("Last boarding error", boardingDiagnostics.lastErrorCode ?: "None")
-                        DiagRow("Trip summaries written", tripHistoryDiagnostics.totalTripsWritten.toString())
-                        DiagRow("Pending trip summaries", tripHistoryDiagnostics.pendingTripsCount.toString())
-                        DiagRow("Last trip history sync (IST)", lastHistorySyncText)
-                        DiagRow("Last trip history error", tripHistoryDiagnostics.lastErrorCode ?: "None")
-                        DiagRow(
-                            "TTL expireAtMs field",
-                            if (boardingDiagnostics.hasExpireAtMsField) "Yes (8-day TTL)" else "No"
-                        )
-                        DiagRow(
-                            "TTL expireAt timestamp",
-                            if (boardingDiagnostics.hasExpireAtTimestampField) "Enabled" else "Off (pre-M13)"
-                        )
-                    }
-                }
-
-                item {
-                    TransportCard(modifier = Modifier.appTestTag("link_check_plan_ads_card")) {
-                        val p = planAndAdsState.resolvedPlan
-                        val effCfg = planAndAdsState.effectiveConfig
-                        val validText = p.validUntilMs?.let { IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn } ?: "—"
-                        val graceText = p.effectiveGraceUntilMs?.let { IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn } ?: "—"
-                        val trustedText = planAndAdsState.trustedClock.lastTrustedServerMs
-                            ?.let { IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn } ?: "—"
-                        val failOpenText = planAndAdsState.adDiagnostics.lastFailOpenReason
-                            ?: "None (failures=${planAndAdsState.adDiagnostics.consecutiveRewardedFailures})"
-
-                        Text(
-                            text = "Plan & Ads",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        DiagRow("plan_gating_enabled", effCfg.planGatingEnabled.toString())
-                        DiagRow("ads_enabled_transport", effCfg.adsEnabledTransport.toString())
-                        DiagRow("Tier (raw / effective)", "${p.rawTier.name} / ${p.effectiveTier.name}")
-                        DiagRow("Trip mode", p.tripMode.name)
-                        DiagRow("Resolution reason", p.reason.name)
-                        DiagRow("Plan valid until (IST)", validText)
-                        DiagRow("Plan grace until (IST)", graceText)
-                        DiagRow("Clock tamper suspected", p.isClockTamperSuspected.toString())
-                        DiagRow("Last trusted server time", trustedText)
-                        DiagRow(
-                            "UMP consent",
-                            "${planAndAdsState.consentState.statusLabel} (canRequest=${planAndAdsState.consentState.canRequestAds})"
-                        )
-                        DiagRow(
-                            "Rewarded credits",
-                            "${planAndAdsState.rewardedCredits.credits} / ${effCfg.freeTripAdCreditsRequired}"
-                        )
-                        DiagRow("Rewarded fail-open", failOpenText)
-                    }
-                }
-
-                if (!diag.errorCode.isNullOrBlank() || !diag.errorMessage.isNullOrBlank()) {
-                    item {
-                        TransportCard(modifier = Modifier.appTestTag("link_check_error_card")) {
-                            Text(
-                                text = "Last Error",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                            DiagRow("Error code", diag.errorCode ?: "NONE")
-                            Text(
-                                text = diag.errorMessage.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    TransportCard(modifier = Modifier.appTestTag("link_check_warnings_card")) {
-                        Text(
-                            text = "Parse Warnings (${diag.parseWarnings.size})",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        if (diag.parseWarnings.isEmpty()) {
-                            Text(
-                                text = "No parse warnings",
+                                text = warning,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        } else {
-                            diag.parseWarnings.forEachIndexed { idx, warning ->
-                                if (idx > 0) {
-                                    HorizontalDivider(
-                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                                    )
-                                }
-                                Text(
-                                    text = warning,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
                         }
                     }
                 }
