@@ -13,7 +13,8 @@ import kotlinx.coroutines.flow.map
 class FirestoreBusDataSource(
     private val db: FirebaseFirestore,
     private val timeProvider: TimeProvider,
-    private val trustedClockGateway: TrustedClockGateway? = null
+    private val trustedClockGateway: TrustedClockGateway? = null,
+    private val contractV11EnabledProvider: () -> Boolean = { false }
 ) : BusDataSource {
 
     override val kind: DataSourceKind = DataSourceKind.FIRESTORE
@@ -34,7 +35,8 @@ class FirestoreBusDataSource(
                     val mapped = BusSummaryMapper.map(
                         documentId = doc.id,
                         raw = dataMap,
-                        fallbackOrgId = orgIdFromPath
+                        fallbackOrgId = orgIdFromPath,
+                        contractV11Enabled = contractV11EnabledProvider()
                     )
                     warnings += mapped.warnings.map { w -> "${mapped.bus.busKey}: $w" }
                     // Enforce strict driver membership client-side as well

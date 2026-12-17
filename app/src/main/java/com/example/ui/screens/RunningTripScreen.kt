@@ -67,6 +67,8 @@ import com.example.domain.IstDateClassifier
 import com.example.domain.ResolvedVehiclePlan
 import com.example.domain.SystemTimeProvider
 import com.example.domain.TimeProvider
+import com.example.model.BusLiveStatusCode
+import com.example.model.BusLiveStatusNoteCode
 import com.example.model.BusStop
 import com.example.model.TripMode
 import com.example.model.VehicleTier
@@ -74,6 +76,7 @@ import com.example.ui.LocalAppStrings
 import com.example.ui.components.AccessInactiveTopBanner
 import com.example.ui.components.PillGroup
 import com.example.ui.components.StatusPill
+import com.example.ui.components.TripLiveStatusSelector
 import com.example.ui.components.VehiclePlanStatusChips
 import com.example.ui.components.appTestTag
 import com.example.ui.design.AppDialog
@@ -116,6 +119,8 @@ fun RunningTripScreen(
     timeProvider: TimeProvider = SystemTimeProvider,
     keepScreenOnEnabled: Boolean = true,
     isNetworkOnline: Boolean = true,
+    busContractV11Enabled: Boolean = false,
+    onSelectLiveStatus: (BusLiveStatusCode, BusLiveStatusNoteCode?) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -571,6 +576,20 @@ fun RunningTripScreen(
                                 )
                             }
                         }
+                    }
+                }
+
+                if (busContractV11Enabled &&
+                    !isManualMode &&
+                    tripState.phase == TripLifecyclePhase.RUNNING &&
+                    !accessState.isPausedForAccess
+                ) {
+                    item(key = "trip_live_status_selector") {
+                        TripLiveStatusSelector(
+                            selectedStatus = tripState.liveStatusCode,
+                            selectedNote = tripState.liveStatusNoteCode,
+                            onSelectStatus = onSelectLiveStatus
+                        )
                     }
                 }
 

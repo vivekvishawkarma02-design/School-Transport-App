@@ -13,13 +13,14 @@ class TransportRepoBundle(
     demoDataSource: DemoBusDataSource,
     writeExpireAtTimestampProvider: () -> Boolean,
     isUploadPausedProvider: () -> Boolean,
-    onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit
+    onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit,
+    contractV11EnabledProvider: () -> Boolean = { false }
 ) {
     val trustedClockGateway: TrustedClockGateway = DataStoreTrustedClockGateway(appContext)
 
     val firestoreDataSource: FirestoreBusDataSource? by lazy {
         FirebaseRuntime.firestoreOrNull(appContext)?.let { db ->
-            FirestoreBusDataSource(db, timeProvider, trustedClockGateway)
+            FirestoreBusDataSource(db, timeProvider, trustedClockGateway, contractV11EnabledProvider)
         }
     }
 
@@ -34,14 +35,16 @@ class TransportRepoBundle(
         store = FirestoreBusLiveStore { FirebaseRuntime.firestoreOrNull(appContext) },
         timeProvider = timeProvider,
         isOnlineProvider = { FirebaseRuntime.isNetworkConnected(appContext) },
-        onWritePermissionDenied = onWritePermissionDenied
+        onWritePermissionDenied = onWritePermissionDenied,
+        contractV11EnabledProvider = contractV11EnabledProvider
     )
 
     val demoLiveRepository = BusLiveRepository(
         store = demoDataSource.demoLiveStore,
         timeProvider = timeProvider,
         isOnlineProvider = { true },
-        onWritePermissionDenied = onWritePermissionDenied
+        onWritePermissionDenied = onWritePermissionDenied,
+        contractV11EnabledProvider = contractV11EnabledProvider
     )
 
     val firestoreBoardingRepository = ChildBusStatusRepository(
@@ -71,7 +74,8 @@ class TransportRepoBundle(
         isOnlineProvider = { FirebaseRuntime.isNetworkConnected(appContext) },
         writeExpireAtTimestampProvider = writeExpireAtTimestampProvider,
         isUploadPausedProvider = isUploadPausedProvider,
-        onWritePermissionDenied = onWritePermissionDenied
+        onWritePermissionDenied = onWritePermissionDenied,
+        contractV11EnabledProvider = contractV11EnabledProvider
     )
 
     val demoTripRepository = BusTripRepository(
@@ -81,6 +85,7 @@ class TransportRepoBundle(
         isOnlineProvider = { true },
         writeExpireAtTimestampProvider = writeExpireAtTimestampProvider,
         isUploadPausedProvider = isUploadPausedProvider,
-        onWritePermissionDenied = onWritePermissionDenied
+        onWritePermissionDenied = onWritePermissionDenied,
+        contractV11EnabledProvider = contractV11EnabledProvider
     )
 }

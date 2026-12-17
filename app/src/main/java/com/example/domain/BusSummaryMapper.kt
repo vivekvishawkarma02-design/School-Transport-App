@@ -20,7 +20,8 @@ object BusSummaryMapper {
     fun map(
         documentId: String,
         raw: Map<String, Any?>?,
-        fallbackOrgId: String = ""
+        fallbackOrgId: String = "",
+        contractV11Enabled: Boolean = false
     ): MappedBusResult {
         val warnings = mutableListOf<String>()
         if (raw == null) {
@@ -66,16 +67,19 @@ object BusSummaryMapper {
         val publishedAtMs = coerceNonNegativeLong(raw["publishedAtMs"], "publishedAtMs", warnings)
         val summaryHash = coerceString(raw["summaryHash"])?.takeIf { it.isNotEmpty() }
         val truncated = coerceBoolean(raw["truncated"]) ?: false
+        val rawChildKeysTruncated = coerceBoolean(raw["childKeysTruncated"]) ?: false
         val lastLinkCode = coerceString(raw["lastLinkCode"])?.takeIf { it.isNotEmpty() }
+        val maxStudents = BusContractCaps.maxStudentsPerBus(contractV11Enabled)
 
         val hasExplicitChildKeys = raw.containsKey("childKeys")
-        val childKeys = if (hasExplicitChildKeys) {
-            parseChildKeys(raw["childKeys"], warnings)
+        val (childKeys, childKeysClamped) = if (hasExplicitChildKeys) {
+            parseChildKeys(raw["childKeys"], warnings, maxStudents)
         } else {
-            emptyList()
+            emptyList<String>() to false
         }
+        val childKeysTruncated = contractV11Enabled && (rawChildKeysTruncated || childKeysClamped)
 
-        val routes = parseRoutes(raw["routes"], warnings)
+        val routes = parseRoutes(raw["routes"], warnings, maxStudents)
         val vehicleChecks = parseVehicleChecks(raw["vehicleChecks"], warnings)
         val driverChecks = parseDriverChecks(raw["driverChecks"], warnings)
         val vehiclePlan = VehiclePlanResolver.parse(raw, warnings)
@@ -97,6 +101,7 @@ object BusSummaryMapper {
                 publishedAtMs = publishedAtMs,
                 summaryHash = summaryHash,
                 truncated = truncated,
+                childKeysTruncated = childKeysTruncated,
                 lastLinkCode = lastLinkCode,
                 routes = routes,
                 vehicleChecks = vehicleChecks,
@@ -120,7 +125,7 @@ object BusSummaryMapper {
         }
     }
 
-    private fun parseRoutes(raw: Any?, warnings: MutableList<String>): List<BusRoute> {
+    private fun parseRoutes(raw: Any?, warnings: MutableList<String>, maxStudents: Int): List<BusRoute> {
         val rawList = coerceList(raw)
         if (rawList.isEmpty()) return emptyList()
 
@@ -132,7 +137,7 @@ object BusSummaryMapper {
         }
 
         var remainingStops = BusContractCaps.MAX_STOPS_PER_BUS
-        var remainingStudents = BusContractCaps.MAX_STUDENTS_PER_BUS
+        var remainingStudents = maxStudents
         val resultRoutes = mutableListOf<BusRoute>()
 
         for ((routeIdx, routeAny) in cappedRoutes.withIndex()) {
@@ -185,11 +190,17 @@ object BusSummaryMapper {
 
                 val rawStudents = coerceList(stopMap["students"])
                 val parsedStudents = mutableListOf<BusStudent>()
+                var remainingInStop = BusContractCaps.MAX_STUDENTS_PER_STOP
                 var skippedStudentsForCap = 0
+                var skippedStudentsForStopCap = 0
 
                 for ((studentIdx, studentAny) in rawStudents.withIndex()) {
                     if (remainingStudents <= 0) {
                         skippedStudentsForCap++
+                        continue
+                    }
+                    if (remainingInStop <= 0) {
+                        skippedStudentsForStopCap++
                         continue
                     }
                     val studentMap = coerceMap(studentAny)
@@ -228,10 +239,14 @@ object BusSummaryMapper {
                         guardianCount = guardianCount
                     )
                     remainingStudents--
+                    remainingInStop--
                 }
 
+                if (skippedStudentsForStopCap > 0) {
+                    warnings += "stop $order students exceeded cap (${BusContractCaps.MAX_STUDENTS_PER_STOP}); clamped $skippedStudentsForStopCap"
+                }
                 if (skippedStudentsForCap > 0) {
-                    warnings += "students exceeded cap (${BusContractCaps.MAX_STUDENTS_PER_BUS}); clamped $skippedStudentsForCap"
+                    warnings += "students exceeded cap ($maxStudents); clamped $skippedStudentsForCap"
                 }
 
                 parsedStops += BusStop(
@@ -289,14 +304,18 @@ object BusSummaryMapper {
         )
     }
 
-    private fun parseChildKeys(raw: Any?, warnings: MutableList<String>): List<String> {
+    private fun parseChildKeys(
+        raw: Any?,
+        warnings: MutableList<String>,
+        maxStudents: Int
+    ): Pair<List<String>, Boolean> {
         val rawList = coerceList(raw)
         val cleaned = rawList.mapNotNull { coerceString(it)?.takeIf { s -> s.isNotBlank() } }.distinct()
-        return if (cleaned.size > BusContractCaps.MAX_STUDENTS_PER_BUS) {
-            warnings += "childKeys exceeded cap (${cleaned.size} > ${BusContractCaps.MAX_STUDENTS_PER_BUS}); clamped"
-            cleaned.take(BusContractCaps.MAX_STUDENTS_PER_BUS)
+        return if (cleaned.size > maxStudents) {
+            warnings += "childKeys exceeded cap (${cleaned.size} > $maxStudents); clamped"
+            cleaned.take(maxStudents) to true
         } else {
-            cleaned
+            cleaned to false
         }
     }
 

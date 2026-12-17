@@ -196,6 +196,7 @@ fun LinkCheckScreen(
                     DiagRow("join_requested_role", config.effectiveJoinRequestedRole)
                     DiagRow("join_role_mode", config.effectiveJoinRoleMode)
                     DiagRow("write_expire_at_timestamp", config.writeExpireAtTimestamp.toString())
+                    DiagRow("bus_contract_v11_enabled", config.busContractV11Enabled.toString())
                 }
             }
 

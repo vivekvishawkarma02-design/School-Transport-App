@@ -294,7 +294,11 @@ class DemoBusDataSource(
             throwIfDemoAccessRemoved()
             val current = docs.getOrPut("$orgId/$busKey") { LinkedHashMap() }
             for ((k, v) in fields) {
-                current[k] = v
+                if (v is String || v is Number || v is Boolean || k == "serverTime") {
+                    current[k] = v
+                } else {
+                    current.remove(k)
+                }
             }
         }
 

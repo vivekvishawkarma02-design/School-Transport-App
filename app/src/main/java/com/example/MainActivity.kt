@@ -651,7 +651,8 @@ private fun SchoolTransportRoot(
                                         },
                                         hasAdBannerBelow = isBannerShown,
                                         isNetworkOnline = isNetworkOnline,
-                                        onRetrySync = { viewModel.retrySync() }
+                                        onRetrySync = { viewModel.retrySync() },
+                                        showTruncatedNotice = config.busContractV11Enabled && selectedBus?.childKeysTruncated == true
                                     )
                                 }
 
@@ -1003,7 +1004,9 @@ private fun SchoolTransportRoot(
                                         },
                                         onBack = { navController.popBackStack() },
                                         boardingCounters = boardingScreenState.counters,
-                                        isNetworkOnline = isNetworkOnline
+                                        isNetworkOnline = isNetworkOnline,
+                                        busContractV11Enabled = config.busContractV11Enabled,
+                                        onSelectLiveStatus = { code, note -> viewModel.updateTripLiveStatus(code, note) }
                                     )
                                 }
 

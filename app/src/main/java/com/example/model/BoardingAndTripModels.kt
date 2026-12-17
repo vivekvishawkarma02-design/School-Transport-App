@@ -40,7 +40,8 @@ data class ChildBusStatusRecord(
     val expireAtMs: Long = 0L,
     val syncState: MarkSyncState = MarkSyncState.SYNCED,
     val lastError: String? = null,
-    val serverExists: Boolean = false
+    val serverExists: Boolean = false,
+    val docId: String = ""
 )
 
 data class PendingMarkOp(

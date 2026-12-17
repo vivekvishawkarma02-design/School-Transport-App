@@ -12,6 +12,8 @@ import com.example.domain.PingSkipReason
 import com.example.domain.TimeProvider
 import com.example.domain.TripSummaryBuilder
 import com.example.location.LocationSource
+import com.example.model.BusLiveStatusCode
+import com.example.model.BusLiveStatusNoteCode
 import com.example.model.BusStatus
 import com.example.model.BusStop
 import com.example.model.BusSummary
@@ -84,7 +86,9 @@ data class TripSessionState(
     val vehicleTier: VehicleTier = VehicleTier.PAID,
     val manualStopOrdersReached: Set<Int> = emptySet(),
     val manualStopUndoOrder: Int? = null,
-    val manualStopUndoExpiresAtMs: Long? = null
+    val manualStopUndoExpiresAtMs: Long? = null,
+    val liveStatusCode: BusLiveStatusCode = BusLiveStatusCode.RUNNING,
+    val liveStatusNoteCode: BusLiveStatusNoteCode? = null
 ) {
     val isTripActiveOrStarting: Boolean
         get() = phase == TripLifecyclePhase.ACQUIRING_FIRST_FIX ||
@@ -525,6 +529,8 @@ class TripStateMachine(
             !hasStartedOnServer -> TripSyncChip.GPS_WEAK
             else -> TripSyncChip.SENDING_OK
         }
+        val restoredStatus = BusLiveStatusCode.fromWireOrDefault(persisted.statusCode)
+        val restoredNote = BusLiveStatusNoteCode.sanitize(restoredStatus, BusLiveStatusNoteCode.fromWireOrNull(persisted.statusNoteCode))
         _state.value = TripSessionState(
             phase = restoredPhase,
             busKey = bus.busKey,
@@ -546,7 +552,9 @@ class TripStateMachine(
             pendingOfflineEnd = _state.value.pendingOfflineEnd,
             isDemoMode = isDemoMode,
             tripMode = TripMode.GPS,
-            vehicleTier = vehicleTier
+            vehicleTier = vehicleTier,
+            liveStatusCode = restoredStatus,
+            liveStatusNoteCode = restoredNote
         )
 
         onStartPlatformService(busLabel)
@@ -607,6 +615,17 @@ class TripStateMachine(
             manualStopUndoOrder = null,
             manualStopUndoExpiresAtMs = null
         )
+        return true
+    }
+
+    fun updateLiveStatus(statusCode: BusLiveStatusCode, noteCode: BusLiveStatusNoteCode? = null): Boolean {
+        val current = _state.value
+        if (!current.isTripActiveOrStarting || current.tripMode != TripMode.GPS || current.phase == TripLifecyclePhase.ENDING) return false
+        val safeCode = BusLiveStatusCode.sanitizeActive(statusCode)
+        val safeNote = BusLiveStatusNoteCode.sanitize(safeCode, noteCode)
+        if (current.liveStatusCode == safeCode && current.liveStatusNoteCode == safeNote) return true
+        _state.value = current.copy(liveStatusCode = safeCode, liveStatusNoteCode = safeNote)
+        scope.launch { budget.updateActiveTripStatus(safeCode.name, safeNote?.name) }
         return true
     }
 
@@ -746,6 +765,7 @@ class TripStateMachine(
                 _state.value = current.copy(syncChip = TripSyncChip.WAITING_NETWORK)
                 return
             }
+            val liveNow = _state.value
             val startPayload = BusLiveStartPayload(
                 orgId = bus.orgId,
                 busKey = bus.busKey,
@@ -760,7 +780,9 @@ class TripStateMachine(
                 nextStopOrder = orderedStops.firstOrNull()?.order,
                 atStop = false,
                 startedAtMs = current.startedAtMs ?: sample.timestampMs,
-                updatedAtMs = sample.timestampMs
+                updatedAtMs = sample.timestampMs,
+                statusCode = liveNow.liveStatusCode,
+                statusNoteCode = liveNow.liveStatusNoteCode
             )
             when (val res = repository.startTrip(bus, startPayload)) {
                 is BusLiveWriteResult.Success -> {
@@ -849,6 +871,7 @@ class TripStateMachine(
         }
 
         val generation = repository.currentGeneration()
+        val liveNow = _state.value
         val pingPayload = BusLivePingPayload(
             orgId = bus.orgId,
             busKey = bus.busKey,
@@ -861,7 +884,9 @@ class TripStateMachine(
             headingDeg = evaluation.clampedHeadingDeg,
             nextStopOrder = evaluation.nextStopOrder,
             atStop = evaluation.atStop,
-            updatedAtMs = sample.timestampMs
+            updatedAtMs = sample.timestampMs,
+            statusCode = liveNow.liveStatusCode,
+            statusNoteCode = liveNow.liveStatusNoteCode
         )
         when (val writeRes = repository.sendPing(bus, pingPayload, expectedGeneration = generation)) {
             is BusLiveWriteResult.Success -> {

@@ -18,7 +18,8 @@ data class UndoSnapshot(
     val previousDroppedAtMs: Long?,
     val previousDroppedStopOrder: Int?,
     val previousServerExists: Boolean,
-    val hadUnsentCreateOnly: Boolean
+    val hadUnsentCreateOnly: Boolean,
+    val docId: String = ""
 )
 
 data class BoardingUndoToken(
@@ -33,7 +34,7 @@ data class BoardingUndoToken(
 
 data class BoardingConflictNotice(
     val childName: String,
-    val otherDriverUidTail: String,
+    val otherDriverUidTail: String = "",
     val newStatus: BoardingStatus
 )
 
@@ -87,8 +88,8 @@ object BoardingStateMachine {
         "${childKey}_${dateIst.toCompactString()}"
 
     /**
-     * Builds a `childBusStatus` document ID from an ISO date string (`yyyy-MM-dd`) by
-     * delegating to [docId] so no duplicate ID format exists elsewhere in the codebase.
+     * Builds a legacy `childBusStatus` document ID (`{childKey}_{yyyyMMdd}`) from an ISO
+     * date string (`yyyy-MM-dd`) by delegating to [docId].
      */
     fun docIdFromIsoDate(childKey: String, dateIso: String): String {
         val parsed = IstDateClassifier.parseIsoDateOrNull(dateIso)
@@ -96,6 +97,99 @@ object BoardingStateMachine {
             docId(childKey, parsed)
         } else {
             "${childKey}_${dateIso.replace("-", "")}"
+        }
+    }
+
+    fun shiftSuffix(shift: RouteShift): String =
+        if (normalizeShift(shift) == RouteShift.EVENING) "E" else "M"
+
+    /**
+     * Bus Contract v1.1 shift-aware document ID: `{childKey}_{yyyyMMdd}_M` or `_E`.
+     * Normalizes [shift] so `_M` always pairs with MORNING and `_E` with EVENING.
+     */
+    fun docIdForShift(childKey: String, dateIst: IstDate, shift: RouteShift): String =
+        "${docId(childKey, dateIst)}_${shiftSuffix(shift)}"
+
+    fun docIdForShift(childKey: String, dateIso: String, shift: RouteShift): String =
+        "${docIdFromIsoDate(childKey, dateIso)}_${shiftSuffix(shift)}"
+
+    /**
+     * Single selector choosing between v1.1 shift-aware IDs (`useShiftAwareId = true`)
+     * and legacy `{childKey}_{yyyyMMdd}` IDs (`false`).
+     */
+    fun resolveDocId(
+        childKey: String,
+        dateIst: IstDate,
+        shift: RouteShift,
+        useShiftAwareId: Boolean
+    ): String = if (useShiftAwareId) docIdForShift(childKey, dateIst, shift) else docId(childKey, dateIst)
+
+    fun resolveDocIdFromIsoDate(
+        childKey: String,
+        dateIso: String,
+        shift: RouteShift,
+        useShiftAwareId: Boolean
+    ): String = if (useShiftAwareId) docIdForShift(childKey, dateIso, shift) else docIdFromIsoDate(childKey, dateIso)
+
+    fun parseShiftSuffixOrNull(docId: String): RouteShift? = when {
+        docId.endsWith("_M") -> RouteShift.MORNING
+        docId.endsWith("_E") -> RouteShift.EVENING
+        else -> null
+    }
+
+    fun isSuffixedDocId(docId: String): Boolean = parseShiftSuffixOrNull(docId) != null
+
+    fun matchesDocId(
+        childKey: String,
+        shift: RouteShift,
+        storedDocId: String,
+        dateIso: String,
+        targetDocId: String
+    ): Boolean {
+        if (storedDocId.isNotBlank()) return storedDocId == targetDocId
+        return docIdFromIsoDate(childKey, dateIso) == targetDocId ||
+            docIdForShift(childKey, dateIso, shift) == targetDocId
+    }
+
+    fun extractChildKeyFallback(docId: String): String {
+        val withoutShift = when {
+            docId.endsWith("_M") || docId.endsWith("_E") -> docId.dropLast(2)
+            else -> docId
+        }
+        return withoutShift.substringBeforeLast('_')
+    }
+
+    /**
+     * Deduplication rule when both an unsuffixed legacy doc and a suffixed `_M`/`_E`
+     * doc exist for the same child/date/shift: the suffixed doc always wins.
+     */
+    fun selectPreferredRecord(
+        existing: ChildBusStatusRecord?,
+        candidate: ChildBusStatusRecord
+    ): ChildBusStatusRecord {
+        if (existing == null) return candidate
+        val existingSuffixed = isSuffixedDocId(existing.docId)
+        val candidateSuffixed = isSuffixedDocId(candidate.docId)
+        return when {
+            candidateSuffixed && !existingSuffixed -> candidate
+            existingSuffixed && !candidateSuffixed -> existing
+            candidate.updatedAtMs >= existing.updatedAtMs -> candidate
+            else -> existing
+        }
+    }
+
+    fun selectPreferredPendingOp(
+        existing: PendingMarkOp?,
+        candidate: PendingMarkOp
+    ): PendingMarkOp {
+        if (existing == null) return candidate
+        val existingSuffixed = isSuffixedDocId(existing.docId)
+        val candidateSuffixed = isSuffixedDocId(candidate.docId)
+        return when {
+            candidateSuffixed && !existingSuffixed -> candidate
+            existingSuffixed && !candidateSuffixed -> existing
+            candidate.updatedAtMs >= existing.updatedAtMs -> candidate
+            else -> existing
         }
     }
 
@@ -187,7 +281,8 @@ object BoardingStateMachine {
         existingRecord: ChildBusStatusRecord?,
         hasUnsentCreatePending: Boolean,
         isBlockedByOtherDriver: Boolean,
-        nowMs: Long
+        nowMs: Long,
+        useShiftAwareDocIds: Boolean = false
     ): MarkTransitionResult {
         if (isBlockedByOtherDriver) return MarkTransitionResult.Rejected("OTHER_DRIVER_RUNNING")
         if (driverUid.isBlank() || driverUid !in bus.driverUids) {
@@ -197,17 +292,22 @@ object BoardingStateMachine {
             return MarkTransitionResult.Rejected("CHILD_NOT_ON_BUS")
         }
 
-        val currentStatus = existingRecord?.status ?: BoardingStatus.WAITING
+        val normalizedShift = normalizeShift(shift)
+        val scopedExisting = existingRecord?.takeIf {
+            !useShiftAwareDocIds || normalizeShift(it.shift) == normalizedShift
+        }
+        val currentStatus = scopedExisting?.status ?: BoardingStatus.WAITING
         if (!isValidTransition(currentStatus, targetStatus)) {
             return MarkTransitionResult.Rejected("INVALID_TRANSITION")
         }
 
         val todayIst = IstDateClassifier.todayIst(nowMs)
-        val docId = docId(childKey, todayIst)
-        val serverExists = existingRecord?.serverExists == true
+        val docId = resolveDocId(childKey, todayIst, normalizedShift, useShiftAwareDocIds)
+        val serverExists = scopedExisting?.serverExists == true &&
+            (scopedExisting.docId.isBlank() || scopedExisting.docId == docId)
         val opType = if (
             serverExists ||
-            (existingRecord?.status == BoardingStatus.BOARDED && targetStatus == BoardingStatus.DROPPED)
+            (scopedExisting?.status == BoardingStatus.BOARDED && targetStatus == BoardingStatus.DROPPED)
         ) {
             PendingMarkOpType.UPDATE
         } else {
@@ -229,25 +329,26 @@ object BoardingStateMachine {
             busKey = bus.busKey,
             childKey = childKey,
             todayIst = todayIst,
-            shift = normalizeShift(shift),
+            shift = normalizedShift,
             tripId = tripId,
             driverUid = driverUid,
             opType = opType,
             targetStatus = targetStatus,
             stopOrder = stopOrder,
-            existingRecord = existingRecord,
+            existingRecord = scopedExisting,
             nowMs = nowMs
         )
 
         val undoSnapshot = UndoSnapshot(
             childKey = childKey,
             previousStatus = currentStatus,
-            previousBoardedAtMs = existingRecord?.boardedAtMs,
-            previousBoardedStopOrder = existingRecord?.boardedStopOrder,
-            previousDroppedAtMs = existingRecord?.droppedAtMs,
-            previousDroppedStopOrder = existingRecord?.droppedStopOrder,
+            previousBoardedAtMs = scopedExisting?.boardedAtMs,
+            previousBoardedStopOrder = scopedExisting?.boardedStopOrder,
+            previousDroppedAtMs = scopedExisting?.droppedAtMs,
+            previousDroppedStopOrder = scopedExisting?.droppedStopOrder,
             previousServerExists = serverExists,
-            hadUnsentCreateOnly = hasUnsentCreatePending && !serverExists
+            hadUnsentCreateOnly = hasUnsentCreatePending && !serverExists,
+            docId = docId
         )
 
         val token = BoardingUndoToken(
@@ -271,12 +372,14 @@ object BoardingStateMachine {
         records: Map<String, ChildBusStatusRecord>,
         unsentCreateDocIds: Set<String>,
         isBlockedByOtherDriver: Boolean,
-        nowMs: Long
+        nowMs: Long,
+        useShiftAwareDocIds: Boolean = false
     ): MarkTransitionResult {
         if (isBlockedByOtherDriver) return MarkTransitionResult.Rejected("OTHER_DRIVER_RUNNING")
         if (driverUid.isBlank() || driverUid !in bus.driverUids) {
             return MarkTransitionResult.Rejected("DRIVER_NOT_LINKED")
         }
+        val normalizedShift = normalizeShift(shift)
         val allowedKeys = bus.allowedChildKeys()
         val todayIst = IstDateClassifier.todayIst(nowMs)
 
@@ -285,12 +388,15 @@ object BoardingStateMachine {
 
         for (student in studentsAtStop) {
             if (student.childKey !in allowedKeys) continue
-            val existing = records[student.childKey]
+            val existing = records[student.childKey]?.takeIf {
+                !useShiftAwareDocIds || normalizeShift(it.shift) == normalizedShift
+            }
             val current = existing?.status ?: BoardingStatus.WAITING
             if (current != BoardingStatus.WAITING) continue
 
-            val docId = docId(student.childKey, todayIst)
-            val serverExists = existing?.serverExists == true
+            val docId = resolveDocId(student.childKey, todayIst, normalizedShift, useShiftAwareDocIds)
+            val serverExists = existing?.serverExists == true &&
+                (existing.docId.isBlank() || existing.docId == docId)
             val opType = if (serverExists) PendingMarkOpType.UPDATE else PendingMarkOpType.CREATE
             ops += buildOp(
                 docId = docId,
@@ -298,7 +404,7 @@ object BoardingStateMachine {
                 busKey = bus.busKey,
                 childKey = student.childKey,
                 todayIst = todayIst,
-                shift = normalizeShift(shift),
+                shift = normalizedShift,
                 tripId = tripId,
                 driverUid = driverUid,
                 opType = opType,
@@ -315,7 +421,8 @@ object BoardingStateMachine {
                 previousDroppedAtMs = existing?.droppedAtMs,
                 previousDroppedStopOrder = existing?.droppedStopOrder,
                 previousServerExists = serverExists,
-                hadUnsentCreateOnly = !serverExists && docId in unsentCreateDocIds
+                hadUnsentCreateOnly = !serverExists && docId in unsentCreateDocIds,
+                docId = docId
             )
         }
 
@@ -341,12 +448,14 @@ object BoardingStateMachine {
         schoolStopOrder: Int?,
         records: Map<String, ChildBusStatusRecord>,
         isBlockedByOtherDriver: Boolean,
-        nowMs: Long
+        nowMs: Long,
+        useShiftAwareDocIds: Boolean = false
     ): MarkTransitionResult {
         if (isBlockedByOtherDriver) return MarkTransitionResult.Rejected("OTHER_DRIVER_RUNNING")
         if (driverUid.isBlank() || driverUid !in bus.driverUids) {
             return MarkTransitionResult.Rejected("DRIVER_NOT_LINKED")
         }
+        val normalizedShift = normalizeShift(shift)
         val allowedKeys = bus.allowedChildKeys()
         val todayIst = IstDateClassifier.todayIst(nowMs)
 
@@ -355,17 +464,17 @@ object BoardingStateMachine {
 
         for ((childKey, record) in records) {
             if (childKey !in allowedKeys) continue
+            if (useShiftAwareDocIds && normalizeShift(record.shift) != normalizedShift) continue
             if (record.status != BoardingStatus.BOARDED) continue
-            val docId = docId(childKey, todayIst)
-            // Bulk drop transitions already-boarded children -> always UPDATE if doc already created, or UPDATE on server
-            val opType = if (record.serverExists) PendingMarkOpType.UPDATE else PendingMarkOpType.UPDATE
+            val docId = resolveDocId(childKey, todayIst, normalizedShift, useShiftAwareDocIds)
+            val opType = PendingMarkOpType.UPDATE
             ops += buildOp(
                 docId = docId,
                 orgId = bus.orgId,
                 busKey = bus.busKey,
                 childKey = childKey,
                 todayIst = todayIst,
-                shift = normalizeShift(shift),
+                shift = normalizedShift,
                 tripId = tripId,
                 driverUid = driverUid,
                 opType = opType,
@@ -381,8 +490,9 @@ object BoardingStateMachine {
                 previousBoardedStopOrder = record.boardedStopOrder,
                 previousDroppedAtMs = record.droppedAtMs,
                 previousDroppedStopOrder = record.droppedStopOrder,
-                previousServerExists = record.serverExists,
-                hadUnsentCreateOnly = false
+                previousServerExists = record.serverExists && (record.docId.isBlank() || record.docId == docId),
+                hadUnsentCreateOnly = false,
+                docId = docId
             )
         }
 
@@ -408,18 +518,23 @@ object BoardingStateMachine {
         token: BoardingUndoToken,
         currentRecords: Map<String, ChildBusStatusRecord>,
         unsentDocIds: Set<String>,
-        nowMs: Long
+        nowMs: Long,
+        useShiftAwareDocIds: Boolean = false
     ): MarkTransitionResult {
         if (token.isExpired(nowMs)) {
             return MarkTransitionResult.Rejected("UNDO_EXPIRED")
         }
+        val normalizedShift = normalizeShift(shift)
         val todayIst = IstDateClassifier.todayIst(nowMs)
         val ops = mutableListOf<PendingMarkOp>()
         val cancelIds = mutableListOf<String>()
 
         for (entry in token.entries) {
-            val docId = docId(entry.childKey, todayIst)
-            val current = currentRecords[entry.childKey]
+            val docId = entry.docId.ifBlank {
+                resolveDocId(entry.childKey, todayIst, normalizedShift, useShiftAwareDocIds)
+            }
+            val opShift = parseShiftSuffixOrNull(docId) ?: normalizedShift
+            val current = currentRecords[entry.childKey]?.takeIf { it.docId.isBlank() || it.docId == docId }
             val existsOnServer = entry.previousServerExists || current?.serverExists == true
             val isStillUnsentInQueue = docId in unsentDocIds
 
@@ -444,7 +559,7 @@ object BoardingStateMachine {
                     busKey = bus.busKey,
                     childKey = entry.childKey,
                     date = todayIst.toIsoString(),
-                    shift = normalizeShift(shift),
+                    shift = opShift,
                     tripId = tripId,
                     driverUid = driverUid,
                     opType = opType,
@@ -572,7 +687,7 @@ object BoardingStateMachine {
             busKey = busKey,
             childKey = childKey,
             date = todayIst.toIsoString(),
-            shift = shift,
+            shift = parseShiftSuffixOrNull(docId) ?: normalizeShift(shift),
             tripId = tripId,
             driverUid = driverUid,
             opType = opType,

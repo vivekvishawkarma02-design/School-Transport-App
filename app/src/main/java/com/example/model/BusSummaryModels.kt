@@ -96,6 +96,7 @@ data class BusSummary(
     val publishedAtMs: Long? = null,
     val summaryHash: String? = null,
     val truncated: Boolean = false,
+    val childKeysTruncated: Boolean = false,
     val lastLinkCode: String? = null,
     val routes: List<BusRoute> = emptyList(),
     val vehicleChecks: VehicleChecks? = null,
@@ -170,5 +171,10 @@ object BusContractCaps {
     const val MAX_ROUTES = 2
     const val MAX_STOPS_PER_BUS = 40
     const val MAX_STUDENTS_PER_BUS = 60
+    const val MAX_STUDENTS_PER_BUS_V11 = 120
+    const val MAX_STUDENTS_PER_STOP = 60
     const val LIVE_TRIP_STALE_MS = 10L * 60L * 1000L
+
+    fun maxStudentsPerBus(contractV11Enabled: Boolean): Int =
+        if (contractV11Enabled) MAX_STUDENTS_PER_BUS_V11 else MAX_STUDENTS_PER_BUS
 }

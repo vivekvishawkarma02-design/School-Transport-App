@@ -220,7 +220,7 @@
     <string name="boarding_bulk_school_drop_confirm_title">स्कूल पहुँच गए — सभी को उतारें?</string>
     <string name="boarding_bulk_school_drop_confirm_msg">बस में चढ़े सभी %1$d छात्रों को स्कूल में उतारा गया चिह्नित करें।</string>
     <string name="boarding_undo_button">वापस लें</string>
-    <string name="boarding_conflict_notice">%1$s की स्थिति सह-ड्राइवर (…%2$s) ने %3$s की।</string>
+    <string name="boarding_conflict_notice">%1$s की स्थिति ड्राइवर या हेल्पर ने %2$s की।</string>
     <string name="boarding_blocked_other_driver">मार्किंग रुकी है — अभी दूसरे ड्राइवर की ट्रिप चल रही है।</string>
     <string name="boarding_no_students">इस बस शिफ्ट के लिए कोई छात्र नहीं मिला।</string>
     <string name="boarding_sheet_title">छात्र की स्थिति बदलें</string>
@@ -458,4 +458,19 @@
     <string name="delete_unlinking_buses_fmt">बसें अनलिंक हो रही हैं (%1$d/%2$d)…</string>
     <string name="delete_deleting_account">खाता हटाया जा रहा है…</string>
     <string name="delete_cleaning_local_data">फ़ोन का स्थानीय डेटा साफ़ हो रहा है…</string>
+
+    <!-- T9: बस कॉन्ट्रैक्ट v1.1 -->
+    <string name="roster_child_keys_truncated_info">कुछ छात्र सूची में नहीं दिख रहे — स्कूल से संपर्क करें।</string>
+    <string name="boarding_permission_denied_message">आपको इस बस पर छात्रों को चिह्नित करने की अनुमति नहीं है। स्कूल कार्यालय से बात करें।</string>
+    <string name="trip_status_section_title">ट्रिप की स्थिति</string>
+    <string name="trip_status_running">सामान्य</string>
+    <string name="trip_status_delayed">देरी</string>
+    <string name="trip_status_breakdown">खराबी</string>
+    <string name="trip_status_arrived">पहुँच गए</string>
+    <string name="trip_status_reason_label">कारण</string>
+    <string name="trip_status_note_traffic">ट्रैफ़िक</string>
+    <string name="trip_status_note_tyre">टायर</string>
+    <string name="trip_status_note_engine">इंजन</string>
+    <string name="trip_status_note_other">अन्य</string>
+    <string name="trip_status_next_ping_hint">अगले लाइव GPS अपडेट के साथ भेजा जाएगा।</string>
 </resources>

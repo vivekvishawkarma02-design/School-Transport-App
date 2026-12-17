@@ -12,6 +12,7 @@ import com.example.domain.BusTripMapper
 import com.example.domain.IstDateClassifier
 import com.example.domain.LinkErrorCode
 import com.example.domain.TimeProvider
+import com.example.model.BusContractCaps
 import com.example.model.BusTripSummary
 import com.example.model.RouteShift
 import com.example.model.StopArrivalRecord
@@ -311,7 +312,8 @@ class BusTripRepository(
     private val writeExpireAtTimestampProvider: () -> Boolean = { false },
     private val timestampFactory: (Long) -> Any = { ms -> Timestamp(Date(ms)) },
     private val isUploadPausedProvider: () -> Boolean = { false },
-    private val onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit = { _, _ -> }
+    private val onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit = { _, _ -> },
+    private val contractV11EnabledProvider: () -> Boolean = { false }
 ) {
     private val mutex = Mutex()
 
@@ -547,9 +549,10 @@ class BusTripRepository(
                 stop.departedAtMs?.let { put("departedAtMs", it) }
             }
         }
-        map["boardedCount"] = trip.boardedCount.coerceAtLeast(0)
-        map["droppedCount"] = trip.droppedCount.coerceAtLeast(0)
-        map["absentCount"] = trip.absentCount.coerceAtLeast(0)
+        val maxCount = BusContractCaps.maxStudentsPerBus(contractV11EnabledProvider())
+        map["boardedCount"] = trip.boardedCount.coerceIn(0, maxCount)
+        map["droppedCount"] = trip.droppedCount.coerceIn(0, maxCount)
+        map["absentCount"] = trip.absentCount.coerceIn(0, maxCount)
         map["expireAtMs"] = trip.expireAtMs
         if (trip.includeExpireAtTimestamp && trip.expireAtMs > 0L) {
             map["expireAt"] = timestampFactory(trip.expireAtMs)

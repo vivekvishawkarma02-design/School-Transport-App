@@ -228,11 +228,13 @@ class TripSummaryBuilder {
         droppedCount: Int,
         absentCount: Int,
         unmarkedCount: Int = 0,
-        pendingDropCount: Int = 0
+        pendingDropCount: Int = 0,
+        maxStudentCount: Int = com.example.model.BusContractCaps.MAX_STUDENTS_PER_BUS_V11
     ): BusTripSummary {
         val safeEnded = endedAtMs.coerceAtLeast(startedAtMs)
         val dateIso = IstDateClassifier.epochMsToIstDate(startedAtMs.coerceAtLeast(1L)).toIsoString()
         val normalizedShift = if (shift == RouteShift.EVENING) RouteShift.EVENING else RouteShift.MORNING
+        val countCap = maxStudentCount.coerceIn(0, com.example.model.BusContractCaps.MAX_STUDENTS_PER_BUS_V11)
         return BusTripSummary(
             orgId = orgId,
             busKey = busKey,
@@ -246,9 +248,9 @@ class TripSummaryBuilder {
             distanceKm = currentDistanceKm(),
             pingsSent = pingsSent.coerceAtLeast(0),
             stopsReached = currentStopsReached(),
-            boardedCount = boardedCount.coerceAtLeast(0),
-            droppedCount = droppedCount.coerceAtLeast(0),
-            absentCount = absentCount.coerceAtLeast(0),
+            boardedCount = boardedCount.coerceIn(0, countCap),
+            droppedCount = droppedCount.coerceIn(0, countCap),
+            absentCount = absentCount.coerceIn(0, countCap),
             expireAtMs = IstDateClassifier.expireAtMsFromEpochPlusDays(safeEnded, 8),
             isPendingUpload = true,
             hasStopCoordinates = hasStopCoordinates,

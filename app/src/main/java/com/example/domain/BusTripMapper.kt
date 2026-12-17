@@ -1,5 +1,6 @@
 package com.example.domain
 
+import com.example.model.BusContractCaps
 import com.example.model.BusTripSummary
 import com.example.model.RouteShift
 import com.example.model.StopArrivalRecord
@@ -50,9 +51,10 @@ object BusTripMapper {
             .coerceIn(0.0, MAX_DISTANCE_KM)
         val pingsSent = (coerceInt(raw["pingsSent"]) ?: 0).coerceAtLeast(0)
         val stopsReached = parseStopsReached(raw["stopsReached"])
-        val boardedCount = (coerceInt(raw["boardedCount"]) ?: 0).coerceAtLeast(0)
-        val droppedCount = (coerceInt(raw["droppedCount"]) ?: 0).coerceAtLeast(0)
-        val absentCount = (coerceInt(raw["absentCount"]) ?: 0).coerceAtLeast(0)
+        val maxCount = BusContractCaps.MAX_STUDENTS_PER_BUS_V11
+        val boardedCount = (coerceInt(raw["boardedCount"]) ?: 0).coerceIn(0, maxCount)
+        val droppedCount = (coerceInt(raw["droppedCount"]) ?: 0).coerceIn(0, maxCount)
+        val absentCount = (coerceInt(raw["absentCount"]) ?: 0).coerceIn(0, maxCount)
         val expireAtMs = coerceNonNegativeLong(raw["expireAtMs"]) ?: 0L
 
         return BusTripSummary(

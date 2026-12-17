@@ -34,6 +34,7 @@ import com.example.model.BusStudent
 import com.example.model.BusSummary
 import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
+import com.example.ui.components.RosterTruncatedInfoRow
 import com.example.ui.components.appTestTag
 import com.example.ui.design.AppTopBar
 import com.example.ui.design.DesignSpacing
@@ -58,6 +59,7 @@ fun AllStudentsScreen(
     hasAdBannerBelow: Boolean = false,
     isNetworkOnline: Boolean = true,
     onRetrySync: (() -> Unit)? = null,
+    showTruncatedNotice: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -210,6 +212,14 @@ fun AllStudentsScreen(
                             }
                         },
                         modifier = Modifier.appTestTag("all_students_search_input")
+                    )
+                }
+            }
+
+            if (showTruncatedNotice) {
+                item {
+                    RosterTruncatedInfoRow(
+                        modifier = Modifier.appTestTag("all_students_truncated_info")
                     )
                 }
             }

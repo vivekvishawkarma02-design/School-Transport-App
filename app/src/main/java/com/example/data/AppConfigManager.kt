@@ -55,7 +55,8 @@ data class AppConfigState(
     val transportStartupIntervalMin: Int = DEFAULT_STARTUP_INTERVAL_MIN,
     val transportInterstitialMinGapMin: Int = DEFAULT_INTERSTITIAL_MIN_GAP_MIN,
     val freeTripAdCreditsRequired: Int = DEFAULT_FREE_TRIP_AD_CREDITS_REQUIRED,
-    val rewardedGateFailOpen: Boolean = DEFAULT_REWARDED_GATE_FAIL_OPEN
+    val rewardedGateFailOpen: Boolean = DEFAULT_REWARDED_GATE_FAIL_OPEN,
+    val busContractV11Enabled: Boolean = DEFAULT_BUS_CONTRACT_V11_ENABLED
 ) {
     val effectiveJoinRequestedRole: String
         get() = com.example.domain.OrgJoinPayloadBuilder.resolveRequestedRole(joinRequestedRoleRaw)
@@ -99,6 +100,7 @@ data class AppConfigState(
         const val MIN_FREE_TRIP_AD_CREDITS_REQUIRED = 0
         const val MAX_FREE_TRIP_AD_CREDITS_REQUIRED = 6
         const val DEFAULT_REWARDED_GATE_FAIL_OPEN = true
+        const val DEFAULT_BUS_CONTRACT_V11_ENABLED = false
 
         fun clampPingNearSeconds(raw: Long): Int =
             raw.coerceIn(MIN_PING_NEAR_SECONDS.toLong(), MAX_PING_NEAR_SECONDS.toLong()).toInt()
@@ -119,6 +121,12 @@ data class AppConfigState(
         }
 
         fun parsePlanGatingEnabled(raw: Any?): Boolean = when (raw) {
+            is Boolean -> raw
+            is String -> raw.trim().equals("true", ignoreCase = true)
+            else -> false
+        }
+
+        fun parseBusContractV11Enabled(raw: Any?): Boolean = when (raw) {
             is Boolean -> raw
             is String -> raw.trim().equals("true", ignoreCase = true)
             else -> false
@@ -258,7 +266,8 @@ class AppConfigManager(context: Context) {
                     KEY_TRANSPORT_STARTUP_INTERVAL_MIN to AppConfigState.DEFAULT_STARTUP_INTERVAL_MIN.toLong(),
                     KEY_TRANSPORT_INTERSTITIAL_MIN_GAP_MIN to AppConfigState.DEFAULT_INTERSTITIAL_MIN_GAP_MIN.toLong(),
                     KEY_FREE_TRIP_AD_CREDITS_REQUIRED to AppConfigState.DEFAULT_FREE_TRIP_AD_CREDITS_REQUIRED.toLong(),
-                    KEY_REWARDED_GATE_FAIL_OPEN to AppConfigState.DEFAULT_REWARDED_GATE_FAIL_OPEN
+                    KEY_REWARDED_GATE_FAIL_OPEN to AppConfigState.DEFAULT_REWARDED_GATE_FAIL_OPEN,
+                    KEY_BUS_CONTRACT_V11_ENABLED to AppConfigState.DEFAULT_BUS_CONTRACT_V11_ENABLED
                 )
                 rc.setDefaultsAsync(defaults).await()
 
@@ -355,6 +364,11 @@ class AppConfigManager(context: Context) {
         } catch (_: Exception) {
             AppConfigState.DEFAULT_REWARDED_GATE_FAIL_OPEN
         }
+        val busContractV11Enabled = try {
+            AppConfigState.parseBusContractV11Enabled(rc.getValue(KEY_BUS_CONTRACT_V11_ENABLED).asString())
+        } catch (_: Exception) {
+            AppConfigState.DEFAULT_BUS_CONTRACT_V11_ENABLED
+        }
 
         val appCheckState = if (appCheckFlag) {
             installAppCheckIfNeeded()
@@ -373,6 +387,7 @@ class AppConfigManager(context: Context) {
             crashlytics.setCustomKey("write_expire_at_timestamp", writeExpireAtTimestamp)
             crashlytics.setCustomKey("plan_gating_enabled", planGatingEnabled)
             crashlytics.setCustomKey("ads_enabled_transport", adsEnabledTransport)
+            crashlytics.setCustomKey("bus_contract_v11_enabled", busContractV11Enabled)
         }
 
         _configState.value = AppConfigState(
@@ -397,7 +412,8 @@ class AppConfigManager(context: Context) {
             transportStartupIntervalMin = startupIntervalMin,
             transportInterstitialMinGapMin = interstitialMinGapMin,
             freeTripAdCreditsRequired = freeTripAdCreditsRequired,
-            rewardedGateFailOpen = rewardedGateFailOpen
+            rewardedGateFailOpen = rewardedGateFailOpen,
+            busContractV11Enabled = busContractV11Enabled
         )
     }
 
@@ -453,5 +469,6 @@ class AppConfigManager(context: Context) {
         const val KEY_TRANSPORT_INTERSTITIAL_MIN_GAP_MIN = "transport_interstitial_min_gap_min"
         const val KEY_FREE_TRIP_AD_CREDITS_REQUIRED = "free_trip_ad_credits_required"
         const val KEY_REWARDED_GATE_FAIL_OPEN = "rewarded_gate_fail_open"
+        const val KEY_BUS_CONTRACT_V11_ENABLED = "bus_contract_v11_enabled"
     }
 }

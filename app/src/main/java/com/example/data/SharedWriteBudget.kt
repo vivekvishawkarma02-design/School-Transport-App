@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.IstDateClassifier
 import com.example.domain.TimeProvider
+import com.example.model.BusLiveStatusCode
 import com.example.model.RouteShift
 import com.example.model.TripMode
 import kotlinx.coroutines.flow.first
@@ -29,7 +30,9 @@ data class PersistedActiveTrip(
     val startedAtMs: Long,
     val pingsSent: Int,
     val lastPingAtMs: Long?,
-    val tripMode: TripMode = TripMode.GPS
+    val tripMode: TripMode = TripMode.GPS,
+    val statusCode: String = BusLiveStatusCode.RUNNING.name,
+    val statusNoteCode: String? = null
 )
 
 data class PendingEndWrite(
@@ -128,6 +131,8 @@ class DataStoreTripBudgetStore(context: Context) : TripBudgetStore {
         val lastPing = prefs[KEY_LAST_PING_MS]?.takeIf { it > 0L }
         val modeName = prefs[KEY_TRIP_MODE] ?: TripMode.GPS.name
         val tripMode = enumValues<TripMode>().firstOrNull { it.name == modeName } ?: TripMode.GPS
+        val statusCode = prefs[KEY_STATUS_CODE]?.takeIf { it.isNotBlank() } ?: BusLiveStatusCode.RUNNING.name
+        val statusNoteCode = prefs[KEY_STATUS_NOTE_CODE]?.takeIf { it.isNotBlank() }
         return PersistedActiveTrip(
             orgId = orgId,
             busKey = busKey,
@@ -137,7 +142,9 @@ class DataStoreTripBudgetStore(context: Context) : TripBudgetStore {
             startedAtMs = startedAtMs,
             pingsSent = pingsSent,
             lastPingAtMs = lastPing,
-            tripMode = tripMode
+            tripMode = tripMode,
+            statusCode = statusCode,
+            statusNoteCode = statusNoteCode
         )
     }
 
@@ -153,6 +160,8 @@ class DataStoreTripBudgetStore(context: Context) : TripBudgetStore {
                 prefs.remove(KEY_PINGS_SENT)
                 prefs.remove(KEY_LAST_PING_MS)
                 prefs.remove(KEY_TRIP_MODE)
+                prefs.remove(KEY_STATUS_CODE)
+                prefs.remove(KEY_STATUS_NOTE_CODE)
             } else {
                 prefs[KEY_TRIP_ID] = trip.tripId
                 prefs[KEY_ORG_ID] = trip.orgId
@@ -162,6 +171,12 @@ class DataStoreTripBudgetStore(context: Context) : TripBudgetStore {
                 prefs[KEY_STARTED_AT_MS] = trip.startedAtMs
                 prefs[KEY_PINGS_SENT] = trip.pingsSent
                 prefs[KEY_TRIP_MODE] = trip.tripMode.name
+                prefs[KEY_STATUS_CODE] = trip.statusCode.ifBlank { BusLiveStatusCode.RUNNING.name }
+                if (!trip.statusNoteCode.isNullOrBlank()) {
+                    prefs[KEY_STATUS_NOTE_CODE] = trip.statusNoteCode
+                } else {
+                    prefs.remove(KEY_STATUS_NOTE_CODE)
+                }
                 if (trip.lastPingAtMs != null) {
                     prefs[KEY_LAST_PING_MS] = trip.lastPingAtMs
                 } else {
@@ -222,6 +237,8 @@ class DataStoreTripBudgetStore(context: Context) : TripBudgetStore {
         private val KEY_PINGS_SENT = intPreferencesKey("active_trip_pings_sent")
         private val KEY_LAST_PING_MS = longPreferencesKey("active_trip_last_ping_ms")
         private val KEY_TRIP_MODE = stringPreferencesKey("active_trip_mode")
+        private val KEY_STATUS_CODE = stringPreferencesKey("active_trip_status_code")
+        private val KEY_STATUS_NOTE_CODE = stringPreferencesKey("active_trip_status_note_code")
 
         private val KEY_PENDING_END_TRIP_ID = stringPreferencesKey("pending_end_trip_id")
         private val KEY_PENDING_END_ORG_ID = stringPreferencesKey("pending_end_org_id")
@@ -283,6 +300,11 @@ class SharedWriteBudget(
 
     suspend fun savePersistedActiveTrip(trip: PersistedActiveTrip?) = mutex.withLock {
         store.saveActiveTrip(trip)
+    }
+
+    suspend fun updateActiveTripStatus(statusCode: String, statusNoteCode: String?) = mutex.withLock {
+        val active = store.getActiveTrip() ?: return@withLock
+        store.saveActiveTrip(active.copy(statusCode = statusCode, statusNoteCode = statusNoteCode))
     }
 
     suspend fun getPendingEndWrite(): PendingEndWrite? = mutex.withLock {

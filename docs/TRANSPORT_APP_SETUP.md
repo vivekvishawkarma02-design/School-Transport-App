@@ -85,6 +85,7 @@ Firebase Console -> **Engage -> Remote Config** mein ye parameters add/verify ka
 | `transport_interstitial_min_gap_min` | `5` *(clamped `1..60`)* | Minimum gap (minutes) between post-summary interstitial ads |
 | `free_trip_ad_credits_required` | `4` *(clamped `0..6`)* | Rewarded ad credits required before starting a free trip (`0` = no gate) |
 | `rewarded_gate_fail_open` | `true` | Fail-open after 3 failures or 60s wait so driver is never stuck |
+| `bus_contract_v11_enabled` | `false` *(flip `true` ONLY after "Deploy Firebase rules-only" succeeds)* | Bus Contract v1.1 (shift-aware `_M`/`_E` IDs, helper co-marking, 120-student cap, `busLive` status codes) |
 
 Publish changes par click karna na bhulein.
 
@@ -215,4 +216,19 @@ Publish changes par click karna na bhulein.
 6. **Full Audit & Play Submission Checklist:**
    - Release submission se pehle `docs/SECURITY_AND_PLAY_READINESS.md` aur `docs/PLAY_STORE_LISTING.md` ke sabhi checkpoints aur `docs/TRANSPORT_R8_REVIEW.md` review karein.
 7. **Kotlin Import Integrity Check:** `node scripts/check-kotlin-imports.mjs` run karke verify karein ki sabhi `com.example.*` imports valid declarations se resolve hote hain (0 unresolved).
+
+---
+
+## 13. T9: Bus Contract v1.1 Rollout (`bus_contract_v11_enabled`)
+
+1. **Default Safe State (`bus_contract_v11_enabled = false`):**
+   - Jab tak flag `false` hai (ya invalid/missing value hai), app poori tarah purane legacy contract par chalta hai (`{childKey}_{yyyyMMdd}` IDs, 60-student cap, aur 10-key `busLive` `ENDED` doc).
+2. **Exact Rollout Order (Follow Strictly):**
+   - **Step 1:** Main repo mein **"Deploy Firebase rules-only"** run karke confirm karein ki woh successfully complete ho gaya hai (`firestore.rules` is repo mein nahi hai). **Isse pehle flag `true` mat karein.**
+   - **Step 2:** Firebase Console -> **Engage -> Remote Config** mein **`bus_contract_v11_enabled`** ko **`true`** set karke **Publish changes** karein (bina app update ke).
+   - **Step 3:** Ek test bus par verify karein:
+     - **Settings -> Link check** mein `bus_contract_v11_enabled = true` dikhna chahiye.
+     - Morning aur Evening shift mark karne par alag `_M` aur `_E` `childBusStatus` docs banne chahiye; linked helper/driver dusre driver ki chalti trip ke dauran bhi mark/undo kar sake.
+     - GPS bus ki chalti trip par **Trip status** selector (Normal / Delayed / Breakdown / Arrived + reason chips) dikhna chahiye (Manual/FREE bus par nahi), aur **End trip** ke baad `busLive` doc mein 11 keys (`statusCode: "ENDED"`) honi chahiye bina kisi location ya `statusNoteCode` field ke.
+3. **Full Details:** `docs/BUS_CONTRACT_V1_1_ADOPTION.md` dekhein.
 

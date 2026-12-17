@@ -221,7 +221,7 @@
     <string name="boarding_bulk_school_drop_confirm_title">Reached school — drop all?</string>
     <string name="boarding_bulk_school_drop_confirm_msg">Mark all %1$d boarded students as Dropped at school.</string>
     <string name="boarding_undo_button">Undo</string>
-    <string name="boarding_conflict_notice">%1$s updated by co-driver (…%2$s) to %3$s.</string>
+    <string name="boarding_conflict_notice">%1$s updated by driver or helper to %2$s.</string>
     <string name="boarding_blocked_other_driver">Marking paused — another driver is running this trip.</string>
     <string name="boarding_no_students">No students assigned to this bus shift.</string>
     <string name="boarding_sheet_title">Update student status</string>
@@ -459,4 +459,19 @@
     <string name="delete_unlinking_buses_fmt">Unlinking buses (%1$d/%2$d)…</string>
     <string name="delete_deleting_account">Deleting account…</string>
     <string name="delete_cleaning_local_data">Cleaning local data…</string>
+
+    <!-- T9: Bus Contract v1.1 -->
+    <string name="roster_child_keys_truncated_info">Some students are not shown in the list — contact your school.</string>
+    <string name="boarding_permission_denied_message">You do not have permission to mark students on this bus. Ask your school office.</string>
+    <string name="trip_status_section_title">Trip status</string>
+    <string name="trip_status_running">Normal</string>
+    <string name="trip_status_delayed">Delayed</string>
+    <string name="trip_status_breakdown">Breakdown</string>
+    <string name="trip_status_arrived">Arrived</string>
+    <string name="trip_status_reason_label">Reason</string>
+    <string name="trip_status_note_traffic">Traffic</string>
+    <string name="trip_status_note_tyre">Tyre</string>
+    <string name="trip_status_note_engine">Engine</string>
+    <string name="trip_status_note_other">Other</string>
+    <string name="trip_status_next_ping_hint">Sent with the next live GPS update.</string>
 </resources>

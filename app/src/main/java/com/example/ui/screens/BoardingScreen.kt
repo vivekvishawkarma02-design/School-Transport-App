@@ -67,6 +67,7 @@ import com.example.domain.BoardingCounters
 import com.example.domain.BoardingStateMachine
 import com.example.domain.BoardingStopSection
 import com.example.domain.BoardingUndoToken
+import com.example.domain.LinkErrorCode
 import com.example.model.BoardingStatus
 import com.example.model.BusStop
 import com.example.model.BusStudent
@@ -75,6 +76,7 @@ import com.example.model.MarkSyncState
 import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
 import com.example.ui.components.BoardingSyncStatusPill
+import com.example.ui.components.RosterTruncatedInfoRow
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TransportCard
 import com.example.ui.components.appTestTag
@@ -108,7 +110,8 @@ data class BoardingScreenState(
     val isDemoMode: Boolean = false,
     val syncDiagnostics: BoardingSyncDiagnostics = BoardingSyncDiagnostics(),
     val activeUndo: BoardingUndoToken? = null,
-    val conflictNotice: BoardingConflictNotice? = null
+    val conflictNotice: BoardingConflictNotice? = null,
+    val isChildKeysTruncated: Boolean = false
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -381,6 +384,40 @@ fun BoardingScreen(
                     }
                 }
 
+                if (state.isChildKeysTruncated) {
+                    item {
+                        RosterTruncatedInfoRow(
+                            modifier = Modifier.appTestTag("boarding_truncated_info")
+                        )
+                    }
+                }
+
+                val hasPermissionError = state.syncDiagnostics.isPausedForAccess ||
+                    state.syncDiagnostics.lastErrorCode == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP.diagnosticCode ||
+                    state.syncDiagnostics.lastErrorCode == LinkErrorCode.PERMISSION_DENIED.diagnosticCode
+                if (hasPermissionError) {
+                    item {
+                        TransportCard(modifier = Modifier.appTestTag("boarding_permission_error_card")) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Block,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                                Text(
+                                    text = strings.str(R.string.boarding_permission_denied_message),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (state.isBlockedByOtherDriver) {
                     item {
                         TransportCard(modifier = Modifier.appTestTag("boarding_blocked_card")) {
@@ -415,13 +452,12 @@ fun BoardingScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.WarningAmber,
                                     contentDescription = null,
-                                    tint = transportColors.warningContainer
+                                    tint = transportColors.warning
                                 )
                                 Text(
                                     text = strings.str(
                                         R.string.boarding_conflict_notice,
                                         c.childName,
-                                        c.otherDriverUidTail,
                                         boardingStatusLabel(strings, c.newStatus)
                                     ),
                                     style = MaterialTheme.typography.bodySmall,

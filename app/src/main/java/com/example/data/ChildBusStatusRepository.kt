@@ -290,7 +290,8 @@ class DataStorePendingMarkQueueStore(context: Context) : PendingMarkQueueStore {
                             expireAtMs = obj.optLong("expireAtMs"),
                             syncState = syncState,
                             lastError = obj.optString("lastError").takeIf { it.isNotBlank() },
-                            serverExists = obj.optBoolean("serverExists", false)
+                            serverExists = obj.optBoolean("serverExists", false),
+                            docId = obj.optString("docId")
                         )
                     )
                 }
@@ -326,6 +327,7 @@ class DataStorePendingMarkQueueStore(context: Context) : PendingMarkQueueStore {
                     put("syncState", rec.syncState.name)
                     rec.lastError?.let { put("lastError", it) }
                     put("serverExists", rec.serverExists)
+                    if (rec.docId.isNotBlank()) put("docId", rec.docId)
                 }
             )
         }
@@ -413,25 +415,47 @@ class ChildBusStatusRepository(
         }
     }
 
-    suspend fun loadCachedToday(busKey: String, dateIso: String): Map<String, ChildBusStatusRecord> {
+    suspend fun loadCachedToday(
+        busKey: String,
+        dateIso: String,
+        shiftFilter: RouteShift? = null
+    ): Map<String, ChildBusStatusRecord> {
+        val targetShift = shiftFilter?.let { BoardingStateMachine.normalizeShift(it) }
         return mutex.withLock {
-            queueStore.loadCachedRecords(busKey, dateIso).associateBy { it.childKey }
+            val map = LinkedHashMap<String, ChildBusStatusRecord>()
+            for (rec in queueStore.loadCachedRecords(busKey, dateIso)) {
+                if (targetShift != null && BoardingStateMachine.normalizeShift(rec.shift) != targetShift) continue
+                map[rec.childKey] = BoardingStateMachine.selectPreferredRecord(map[rec.childKey], rec)
+            }
+            map
         }
     }
 
-    suspend fun loadPendingOpsMap(): Map<String, PendingMarkOp> {
+    suspend fun loadPendingOpsMap(shiftFilter: RouteShift? = null): Map<String, PendingMarkOp> {
+        val targetShift = shiftFilter?.let { BoardingStateMachine.normalizeShift(it) }
         return mutex.withLock {
-            queueStore.loadPendingOps().associateBy { it.childKey }
+            val map = LinkedHashMap<String, PendingMarkOp>()
+            for (op in queueStore.loadPendingOps()) {
+                if (targetShift != null && BoardingStateMachine.normalizeShift(op.shift) != targetShift) continue
+                map[op.childKey] = BoardingStateMachine.selectPreferredPendingOp(map[op.childKey], op)
+            }
+            map
         }
+    }
+
+    suspend fun loadAllPendingDocIds(): Set<String> = mutex.withLock {
+        queueStore.loadPendingOps().mapTo(LinkedHashSet()) { it.docId }
     }
 
     suspend fun fetchServerToday(
         bus: BusSummary,
-        dateIso: String
+        dateIso: String,
+        shiftFilter: RouteShift? = null
     ): Result<Map<String, ChildBusStatusRecord>> {
         if (bus.orgId.isBlank() || bus.busKey.isBlank()) {
             return Result.success(emptyMap())
         }
+        val targetShift = shiftFilter?.let { BoardingStateMachine.normalizeShift(it) }
         return try {
             val allowedKeys = bus.allowedChildKeys()
             val rawDocs = withTimeout(OPERATION_TIMEOUT_MS) {
@@ -440,9 +464,9 @@ class ChildBusStatusRepository(
             val map = LinkedHashMap<String, ChildBusStatusRecord>()
             for ((docId, data) in rawDocs) {
                 val mapped = mapServerDoc(docId, data, bus.orgId, bus.busKey, dateIso) ?: continue
-                if (mapped.childKey in allowedKeys) {
-                    map[mapped.childKey] = mapped
-                }
+                if (mapped.childKey !in allowedKeys) continue
+                if (targetShift != null && BoardingStateMachine.normalizeShift(mapped.shift) != targetShift) continue
+                map[mapped.childKey] = BoardingStateMachine.selectPreferredRecord(map[mapped.childKey], mapped)
             }
             Result.success(map)
         } catch (e: CancellationException) {
@@ -464,7 +488,8 @@ class ChildBusStatusRepository(
         dateIso: String,
         ops: List<PendingMarkOp>,
         cancelDocIds: List<String>,
-        currentRecords: Map<String, ChildBusStatusRecord>
+        currentRecords: Map<String, ChildBusStatusRecord>,
+        activeShift: RouteShift? = null
     ): Map<String, ChildBusStatusRecord> = mutex.withLock {
         val existingOps = queueStore.loadPendingOps().associateBy { it.docId }.toMutableMap()
 
@@ -504,11 +529,11 @@ class ChildBusStatusRepository(
             cancelDocIds = cancelDocIds,
             dateIso = dateIso
         )
-        queueStore.saveCachedRecords(bus.busKey, dateIso, updatedRecords.values.toList())
+        saveCachedRecordsLocked(bus.busKey, dateIso, updatedRecords, activeShift)
         refreshDiagnosticsLocked(updatedOpsList, lastErrorOverride = _diagnostics.value.lastErrorCode)
 
         if (isOnlineProvider() && !isUploadPausedProvider() && updatedOpsList.isNotEmpty()) {
-            return@withLock flushQueueInternalLocked(bus.busKey, dateIso, updatedRecords, forceRetry = true)
+            return@withLock flushQueueInternalLocked(bus.busKey, dateIso, updatedRecords, forceRetry = true, activeShift = activeShift)
         }
         return@withLock updatedRecords
     }
@@ -517,18 +542,45 @@ class ChildBusStatusRepository(
         busKey: String,
         dateIso: String,
         currentRecords: Map<String, ChildBusStatusRecord>,
-        forceRetry: Boolean = false
+        forceRetry: Boolean = false,
+        activeShift: RouteShift? = null
     ): Map<String, ChildBusStatusRecord> = mutex.withLock {
         if (!isOnlineProvider()) return@withLock currentRecords
-        flushQueueInternalLocked(busKey, dateIso, currentRecords, forceRetry)
+        flushQueueInternalLocked(busKey, dateIso, currentRecords, forceRetry, activeShift)
     }
 
     suspend fun saveLocalRecordsSnapshot(
         busKey: String,
         dateIso: String,
-        records: Map<String, ChildBusStatusRecord>
+        records: Map<String, ChildBusStatusRecord>,
+        activeShift: RouteShift? = null
     ) = mutex.withLock {
-        queueStore.saveCachedRecords(busKey, dateIso, records.values.toList())
+        saveCachedRecordsLocked(busKey, dateIso, records, activeShift)
+    }
+
+    private suspend fun saveCachedRecordsLocked(
+        busKey: String,
+        dateIso: String,
+        records: Map<String, ChildBusStatusRecord>,
+        activeShift: RouteShift?
+    ) {
+        if (activeShift == null) {
+            queueStore.saveCachedRecords(busKey, dateIso, records.values.toList())
+            return
+        }
+        val targetShift = BoardingStateMachine.normalizeShift(activeShift)
+        val combined = LinkedHashMap<Pair<String, RouteShift>, ChildBusStatusRecord>()
+        for (existing in queueStore.loadCachedRecords(busKey, dateIso)) {
+            val s = BoardingStateMachine.normalizeShift(existing.shift)
+            if (s != targetShift) {
+                combined[existing.childKey to s] = BoardingStateMachine.selectPreferredRecord(combined[existing.childKey to s], existing)
+            }
+        }
+        for (rec in records.values) {
+            val s = BoardingStateMachine.normalizeShift(rec.shift)
+            combined[rec.childKey to s] = BoardingStateMachine.selectPreferredRecord(combined[rec.childKey to s], rec)
+        }
+        queueStore.saveCachedRecords(busKey, dateIso, combined.values.toList())
     }
 
     suspend fun clearAllLocal() = mutex.withLock {
@@ -540,7 +592,8 @@ class ChildBusStatusRepository(
         busKey: String,
         dateIso: String,
         currentRecords: Map<String, ChildBusStatusRecord>,
-        forceRetry: Boolean
+        forceRetry: Boolean,
+        activeShift: RouteShift? = null
     ): Map<String, ChildBusStatusRecord> {
         val ops = queueStore.loadPendingOps()
         if (ops.isEmpty()) {
@@ -598,11 +651,12 @@ class ChildBusStatusRepository(
                 anySucceeded = true
                 writtenCountDelta++
                 val existingRec = updatedRecords[op.childKey]
-                if (existingRec != null && existingRec.updatedAtMs <= op.updatedAtMs) {
+                if (existingRec != null && matchesOpRecord(existingRec, op)) {
                     updatedRecords[op.childKey] = existingRec.copy(
                         syncState = MarkSyncState.SYNCED,
                         lastError = null,
-                        serverExists = true
+                        serverExists = true,
+                        docId = existingRec.docId.ifBlank { op.docId }
                     )
                 }
             } catch (e: CancellationException) {
@@ -615,15 +669,22 @@ class ChildBusStatusRepository(
                     OperationType.WRITE,
                     "organisations/${op.orgId}/childBusStatus/${op.docId}"
                 )
-                if (mapped.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP) {
+                if (mapped.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP ||
+                    mapped.code == LinkErrorCode.PERMISSION_DENIED
+                ) {
                     pausedByPermission = true
                     onWritePermissionDenied(op.orgId, "organisations/{orgId}/childBusStatus")
-                    remainingOps += op.copy(nextRetryAtMs = 0L, lastError = mapped.diagnosticCode)
+                    remainingOps += op.copy(nextRetryAtMs = Long.MAX_VALUE, lastError = mapped.diagnosticCode)
                     for (restIndex in (index + 1) until ops.size) {
-                        remainingOps += ops[restIndex]
+                        val rest = ops[restIndex]
+                        remainingOps += if (rest.orgId == op.orgId && rest.busKey == op.busKey) {
+                            rest.copy(nextRetryAtMs = Long.MAX_VALUE, lastError = mapped.diagnosticCode)
+                        } else {
+                            rest
+                        }
                     }
                     val existingRec = updatedRecords[op.childKey]
-                    if (existingRec != null && existingRec.updatedAtMs <= op.updatedAtMs) {
+                    if (existingRec != null && matchesOpRecord(existingRec, op)) {
                         updatedRecords[op.childKey] = existingRec.copy(
                             syncState = MarkSyncState.PENDING,
                             lastError = mapped.diagnosticCode
@@ -639,7 +700,7 @@ class ChildBusStatusRepository(
                         lastError = mapped.diagnosticCode
                     )
                     val existingRec = updatedRecords[op.childKey]
-                    if (existingRec != null && existingRec.updatedAtMs <= op.updatedAtMs) {
+                    if (existingRec != null && matchesOpRecord(existingRec, op)) {
                         updatedRecords[op.childKey] = existingRec.copy(
                             syncState = MarkSyncState.FAILED,
                             lastError = mapped.diagnosticCode
@@ -651,7 +712,7 @@ class ChildBusStatusRepository(
 
         queueStore.savePendingOps(remainingOps)
         if (busKey.isNotBlank() && dateIso.isNotBlank()) {
-            queueStore.saveCachedRecords(busKey, dateIso, updatedRecords.values.toList())
+            saveCachedRecordsLocked(busKey, dateIso, updatedRecords, activeShift)
         }
 
         val todayIso = IstDateClassifier.todayIst(nowMs).toIsoString()
@@ -704,6 +765,12 @@ class ChildBusStatusRepository(
         )
     }
 
+    private fun matchesOpRecord(rec: ChildBusStatusRecord, op: PendingMarkOp): Boolean {
+        if (rec.updatedAtMs > op.updatedAtMs) return false
+        if (rec.docId.isNotBlank() && rec.docId != op.docId) return false
+        return BoardingStateMachine.normalizeShift(rec.shift) == BoardingStateMachine.normalizeShift(op.shift)
+    }
+
     private fun applyOpsToRecords(
         base: Map<String, ChildBusStatusRecord>,
         ops: List<PendingMarkOp>,
@@ -713,7 +780,7 @@ class ChildBusStatusRepository(
         val result = LinkedHashMap(base)
         for (cancelId in cancelDocIds) {
             val childKey = result.entries.firstOrNull {
-                BoardingStateMachine.docIdFromIsoDate(it.key, dateIso) == cancelId
+                BoardingStateMachine.matchesDocId(it.key, it.value.shift, it.value.docId, dateIso, cancelId)
             }?.key
             if (childKey != null) {
                 result.remove(childKey)
@@ -721,6 +788,7 @@ class ChildBusStatusRepository(
         }
         for (op in ops) {
             val prev = result[op.childKey]
+            val sameServerDoc = prev != null && prev.serverExists && (prev.docId.isBlank() || prev.docId == op.docId)
             result[op.childKey] = ChildBusStatusRecord(
                 orgId = op.orgId,
                 busKey = op.busKey,
@@ -728,7 +796,7 @@ class ChildBusStatusRepository(
                 date = op.date,
                 shift = op.shift,
                 tripId = op.tripId,
-                driverUid = op.driverUid,
+                driverUid = if (sameServerDoc && prev.driverUid.isNotBlank()) prev.driverUid else op.driverUid,
                 status = op.status,
                 boardedAtMs = op.boardedAtMs,
                 boardedStopOrder = op.boardedStopOrder,
@@ -738,7 +806,8 @@ class ChildBusStatusRepository(
                 expireAtMs = op.expireAtMs,
                 syncState = MarkSyncState.PENDING,
                 lastError = null,
-                serverExists = prev?.serverExists == true
+                serverExists = sameServerDoc,
+                docId = op.docId
             )
         }
         return result
@@ -799,7 +868,7 @@ class ChildBusStatusRepository(
         fallbackDateIso: String
     ): ChildBusStatusRecord? {
         val childKey = (raw["childKey"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
-            ?: docId.substringBeforeLast('_').takeIf { it.isNotEmpty() }
+            ?: BoardingStateMachine.extractChildKeyFallback(docId).takeIf { it.isNotEmpty() }
             ?: return null
         val statusName = (raw["status"] as? String)?.trim()?.uppercase()
         val status = when (statusName) {
@@ -809,9 +878,11 @@ class ChildBusStatusRepository(
             "NOT_BOARDED" -> BoardingStatus.NOT_BOARDED
             else -> return null
         }
-        val shift = when ((raw["shift"] as? String)?.trim()?.uppercase()) {
+        val shiftRaw = (raw["shift"] as? String)?.trim()?.uppercase()
+        val shift = when (shiftRaw) {
             "EVENING" -> RouteShift.EVENING
-            else -> RouteShift.MORNING
+            "MORNING" -> RouteShift.MORNING
+            else -> BoardingStateMachine.parseShiftSuffixOrNull(docId) ?: RouteShift.MORNING
         }
         val updatedAtMs = coerceLong(raw["updatedAtMs"]) ?: 0L
         return ChildBusStatusRecord(
@@ -831,7 +902,8 @@ class ChildBusStatusRepository(
             expireAtMs = coerceLong(raw["expireAtMs"]) ?: 0L,
             syncState = MarkSyncState.SYNCED,
             lastError = null,
-            serverExists = true
+            serverExists = true,
+            docId = docId
         )
     }
 

@@ -116,7 +116,7 @@ class TransportViewModel(
         onAccessRestored = {
             val bus = selectedBus.value
             val todayIso = IstDateClassifier.todayIst(timeProvider.nowMs()).toIsoString()
-            val flushed = activeBoardingRepository().flushPendingQueue(bus?.busKey.orEmpty(), todayIso, _boardingRecords.value, forceRetry = true)
+            val flushed = activeBoardingRepository().flushPendingQueue(bus?.busKey.orEmpty(), todayIso, _boardingRecords.value, forceRetry = true, activeShift = activeBoardingShiftFilter())
             if (bus != null) _boardingRecords.value = flushed
             activeTripRepository().flushPendingTrips()
         },
@@ -130,7 +130,8 @@ class TransportViewModel(
         demoDataSource = demoDataSource,
         writeExpireAtTimestampProvider = { configState.value.writeExpireAtTimestamp },
         isUploadPausedProvider = { accessMonitor.state.value.isPausedForAccess },
-        onWritePermissionDenied = { orgId, path -> accessMonitor.onWritePermissionDenied(orgId, path) }
+        onWritePermissionDenied = { orgId, path -> accessMonitor.onWritePermissionDenied(orgId, path) },
+        contractV11EnabledProvider = { configState.value.busContractV11Enabled }
     )
     private val linkRepository get() = repos.linkRepository
     private val firestoreLiveRepository get() = repos.firestoreLiveRepository
@@ -253,64 +254,22 @@ class TransportViewModel(
     )
 
     val boardingScreenState: StateFlow<BoardingScreenState> = combine(
-        selectedBus,
-        tripState,
-        _boardingShift,
-        _boardingRecords,
-        boardingDiagnostics
+        selectedBus, tripState, _boardingShift, _boardingRecords, boardingDiagnostics
     ) { bus, trip, chosenShift, records, diag ->
         Triple(Triple(bus, trip, chosenShift), records, diag)
     }.combine(
         combine(
-            _otherDriverRunningTrip,
-            _boardingLoading,
-            _isNetworkOnline,
-            _activeUndo,
-            _conflictNotice
+            _otherDriverRunningTrip, _boardingLoading, _isNetworkOnline, _activeUndo, _conflictNotice
         ) { otherTrip, loading, online, undo, conflict ->
             listOf<Any?>(otherTrip, loading, online, undo, conflict)
         }
-    ) { left, extras ->
-        val (bus, trip, chosenShift) = left.first
-        val records = left.second
-        val diag = left.third
-        val otherTrip = extras[0] as BusLiveSnapshot?
-        val loading = extras[1] as Boolean
-        val online = extras[2] as Boolean
-        val undo = extras[3] as BoardingUndoToken?
-        val conflict = extras[4] as BoardingConflictNotice?
-
-        val isTripOnBus = trip.isTripActiveOrStarting && bus != null && trip.busKey == bus.busKey
-        val activeShift = if (isTripOnBus) {
-            BoardingStateMachine.normalizeShift(trip.shift)
-        } else {
-            chosenShift
-        }
-        val sections = if (bus != null) {
-            BoardingStateMachine.resolveStopsForShift(bus, activeShift)
-        } else {
-            emptyList()
-        }
-        val counters = BoardingStateMachine.computeCounters(sections, records)
-        val distinctShifts = bus?.routes?.filter { it.stops.isNotEmpty() }?.map { it.shift }?.distinct().orEmpty()
-        val showToggle = !isTripOnBus && (distinctShifts.size > 1 || distinctShifts.contains(RouteShift.BOTH))
-        val validUndo = undo?.takeIf { !it.isExpired(timeProvider.nowMs()) }
-
-        BoardingScreenState(
-            busName = bus?.busName?.ifBlank { bus.busKey }.orEmpty(),
-            shift = activeShift,
-            showShiftToggle = showToggle,
-            sections = sections,
-            records = records,
-            counters = counters,
-            nearestStopOrder = if (isTripOnBus) trip.nearestStopOrder else null,
-            isBlockedByOtherDriver = otherTrip != null,
-            isLoading = loading,
-            isNetworkOnline = online || !configState.value.useFirestoreDataSource,
-            isDemoMode = !configState.value.useFirestoreDataSource,
-            syncDiagnostics = diag,
-            activeUndo = validUndo,
-            conflictNotice = conflict
+    ) { left, extras -> left to extras }.combine(configState) { (left, extras), cfg ->
+        buildBoardingScreenState(
+            bus = left.first.first, trip = left.first.second, chosenShift = left.first.third,
+            records = left.second, diag = left.third,
+            otherTrip = extras[0] as BusLiveSnapshot?, loading = extras[1] as Boolean,
+            online = extras[2] as Boolean, undo = extras[3] as BoardingUndoToken?,
+            conflict = extras[4] as BoardingConflictNotice?, config = cfg, nowMs = timeProvider.nowMs()
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), BoardingScreenState())
 
@@ -326,6 +285,7 @@ class TransportViewModel(
         }
 
         viewModelScope.launch {
+            var lastV11 = configState.value.busContractV11Enabled
             combine(
                 session,
                 configState,
@@ -348,6 +308,12 @@ class TransportViewModel(
                     dataSource = activeSource,
                     foreground = foreground
                 )
+                if (config.busContractV11Enabled != lastV11) {
+                    lastV11 = config.busContractV11Enabled
+                    if (config.useFirestoreDataSource && foreground && dataState.value.buses.isNotEmpty()) {
+                        listenerController.retry()
+                    }
+                }
                 if (foreground) {
                     refreshNetworkConnectivity()
                     effectiveUid?.let { tripStateMachine.inspectStartupRecovery(it) }
@@ -457,7 +423,8 @@ class TransportViewModel(
                     val flushed = activeBoardingRepository().flushPendingQueue(
                         busKey = bus.busKey,
                         dateIso = todayIso,
-                        currentRecords = _boardingRecords.value
+                        currentRecords = _boardingRecords.value,
+                        activeShift = activeBoardingShiftFilter()
                     )
                     _boardingRecords.value = flushed
                     activeTripRepository().flushPendingTrips()
@@ -530,6 +497,8 @@ class TransportViewModel(
 
     fun markManualStopReached(stopOrder: Int) = tripStateMachine.markManualStopReached(stopOrder)
     fun undoLastManualStop() = tripStateMachine.undoLastManualStop()
+    fun updateTripLiveStatus(code: com.example.model.BusLiveStatusCode, note: com.example.model.BusLiveStatusNoteCode?) =
+        tripStateMachine.updateLiveStatus(code, note)
 
     fun unmarkedOrNotDroppedCountForActiveTrip(): Int {
         val counters = boardingScreenState.value.counters
@@ -611,8 +580,26 @@ class TransportViewModel(
         refreshBoardingData()
     }
 
+    private fun resolveActiveBoardingShift(): RouteShift {
+        val bus = selectedBus.value
+        val trip = tripState.value
+        return if (trip.isTripActiveOrStarting && bus != null && trip.busKey == bus.busKey) {
+            BoardingStateMachine.normalizeShift(trip.shift)
+        } else {
+            BoardingStateMachine.normalizeShift(_boardingShift.value)
+        }
+    }
+
+    private fun activeBoardingShiftFilter(): RouteShift? =
+        if (configState.value.busContractV11Enabled) resolveActiveBoardingShift() else null
+
     fun selectBoardingShift(shift: RouteShift) {
         _boardingShift.value = BoardingStateMachine.normalizeShift(shift)
+        if (configState.value.busContractV11Enabled) {
+            _boardingRecords.value = emptyMap()
+            _activeUndo.value = null
+            refreshBoardingData()
+        }
     }
 
     fun refreshBoardingData() {
@@ -620,42 +607,40 @@ class TransportViewModel(
         val uid = _session.value.uid
         val repo = activeBoardingRepository()
         val todayIso = IstDateClassifier.todayIst(timeProvider.nowMs()).toIsoString()
+        val v11 = configState.value.busContractV11Enabled
+        val shiftFilter = if (v11) resolveActiveBoardingShift() else null
+        fun isStillCurrent() = selectedBus.value?.busKey == bus.busKey && (!v11 || activeBoardingShiftFilter() == shiftFilter)
 
         viewModelScope.launch {
             _boardingLoading.value = true
             try {
-                val cached = repo.loadCachedToday(bus.busKey, todayIso)
-                if (_boardingRecords.value.isEmpty() && cached.isNotEmpty()) {
+                val cached = repo.loadCachedToday(bus.busKey, todayIso, shiftFilter)
+                if (!isStillCurrent()) return@launch
+                if (v11 || (_boardingRecords.value.isEmpty() && cached.isNotEmpty())) {
                     _boardingRecords.value = cached
                 }
                 if (refreshNetworkConnectivity()) {
                     refreshSelectedBusLiveConflict(bus)
-                    val flushed = repo.flushPendingQueue(
-                        busKey = bus.busKey,
-                        dateIso = todayIso,
-                        currentRecords = _boardingRecords.value
-                    )
+                    val base = if (v11) _boardingRecords.value.filterValues {
+                        BoardingStateMachine.normalizeShift(it.shift) == shiftFilter
+                    } else _boardingRecords.value
+                    val flushed = repo.flushPendingQueue(bus.busKey, todayIso, base, activeShift = shiftFilter)
+                    if (!isStillCurrent()) return@launch
                     _boardingRecords.value = flushed
 
-                    val serverRes = repo.fetchServerToday(bus, todayIso)
-                    val serverRecords = serverRes.getOrNull()
+                    val serverRecords = repo.fetchServerToday(bus, todayIso, shiftFilter).getOrNull()
                     if (serverRecords != null) {
-                        val pendingOps = repo.loadPendingOpsMap()
-                        val studentNames = bus.routes.flatMap { it.stops }
-                            .flatMap { it.students }
+                        val pendingOps = repo.loadPendingOpsMap(shiftFilter)
+                        val studentNames = bus.routes.flatMap { it.stops }.flatMap { it.students }
                             .associate { it.childKey to it.childName }
                         val (merged, conflict) = BoardingStateMachine.mergeServerRecords(
-                            localRecords = flushed,
-                            serverRecords = serverRecords,
-                            pendingOpsByChildKey = pendingOps,
-                            currentUid = uid,
-                            studentNamesByKey = studentNames
+                            localRecords = flushed, serverRecords = serverRecords,
+                            pendingOpsByChildKey = pendingOps, currentUid = uid, studentNamesByKey = studentNames
                         )
+                        if (!isStillCurrent()) return@launch
                         _boardingRecords.value = merged
-                        repo.saveLocalRecordsSnapshot(bus.busKey, todayIso, merged)
-                        if (conflict != null) {
-                            _conflictNotice.value = conflict
-                        }
+                        repo.saveLocalRecordsSnapshot(bus.busKey, todayIso, merged, activeShift = shiftFilter)
+                        if (conflict != null) _conflictNotice.value = conflict
                     }
                 }
                 syncBoardingCountsToTripStateMachine()
@@ -668,62 +653,42 @@ class TransportViewModel(
     fun retryBoardingSync() {
         val bus = selectedBus.value ?: return
         val todayIso = IstDateClassifier.todayIst(timeProvider.nowMs()).toIsoString()
+        val shiftFilter = activeBoardingShiftFilter()
         viewModelScope.launch {
             if (!refreshNetworkConnectivity()) return@launch
-            val updated = activeBoardingRepository().flushPendingQueue(
-                busKey = bus.busKey,
-                dateIso = todayIso,
-                currentRecords = _boardingRecords.value,
-                forceRetry = true
+            _boardingRecords.value = activeBoardingRepository().flushPendingQueue(
+                bus.busKey, todayIso, _boardingRecords.value, forceRetry = true, activeShift = shiftFilter
             )
-            _boardingRecords.value = updated
         }
     }
 
     fun markStudentStatus(student: BusStudent, stopOrder: Int?, targetStatus: BoardingStatus) {
         val bus = selectedBus.value ?: return
         val uid = _session.value.uid
-        val screenState = boardingScreenState.value
+        val v11 = configState.value.busContractV11Enabled
+        val activeShift = resolveActiveBoardingShift()
+        val shiftFilter = if (v11) activeShift else null
+        val blocked = !v11 && _otherDriverRunningTrip.value != null
         val activeTripId = tripState.value.takeIf { it.isTripActiveOrStarting && it.busKey == bus.busKey }
             ?.tripId ?: "DAY_${IstDateClassifier.todayIst(timeProvider.nowMs()).toCompactString()}"
         val todayIst = IstDateClassifier.todayIst(timeProvider.nowMs())
-        val docId = BoardingStateMachine.docId(student.childKey, todayIst)
+        val docId = BoardingStateMachine.resolveDocId(student.childKey, todayIst, activeShift, v11)
 
         viewModelScope.launch {
             val repo = activeBoardingRepository()
-            val pendingOps = repo.loadPendingOpsMap()
+            val pendingOps = repo.loadPendingOpsMap(shiftFilter)
             val existingRec = _boardingRecords.value[student.childKey]
             val hasUnsentCreate = pendingOps[student.childKey]?.docId == docId && existingRec?.serverExists != true
-
-            when (
-                val res = BoardingStateMachine.applySingleMark(
-                    bus = bus,
-                    driverUid = uid,
-                    tripId = activeTripId,
-                    shift = screenState.shift,
-                    childKey = student.childKey,
-                    childName = student.childName,
-                    stopOrder = stopOrder,
-                    targetStatus = targetStatus,
-                    existingRecord = existingRec,
-                    hasUnsentCreatePending = hasUnsentCreate,
-                    isBlockedByOtherDriver = screenState.isBlockedByOtherDriver,
-                    nowMs = timeProvider.nowMs()
+            val res = BoardingStateMachine.applySingleMark(
+                bus, uid, activeTripId, activeShift, student.childKey, student.childName, stopOrder,
+                targetStatus, existingRec, hasUnsentCreate, blocked, timeProvider.nowMs(), useShiftAwareDocIds = v11
+            )
+            if (res is MarkTransitionResult.Applied) {
+                _activeUndo.value = res.undoToken
+                _boardingRecords.value = repo.enqueueAndSync(
+                    bus, todayIst.toIsoString(), res.ops, res.cancelPendingDocIds, _boardingRecords.value, activeShift = shiftFilter
                 )
-            ) {
-                is MarkTransitionResult.Applied -> {
-                    _activeUndo.value = res.undoToken
-                    val updated = repo.enqueueAndSync(
-                        bus = bus,
-                        dateIso = todayIst.toIsoString(),
-                        ops = res.ops,
-                        cancelDocIds = res.cancelPendingDocIds,
-                        currentRecords = _boardingRecords.value
-                    )
-                    _boardingRecords.value = updated
-                    syncBoardingCountsToTripStateMachine()
-                }
-                is MarkTransitionResult.Rejected -> Unit
+                syncBoardingCountsToTripStateMachine()
             }
         }
     }
@@ -731,44 +696,29 @@ class TransportViewModel(
     fun markStopAllBoarded(stop: BusStop) {
         val bus = selectedBus.value ?: return
         val uid = _session.value.uid
-        val screenState = boardingScreenState.value
+        val v11 = configState.value.busContractV11Enabled
+        val activeShift = resolveActiveBoardingShift()
+        val shiftFilter = if (v11) activeShift else null
+        val blocked = !v11 && _otherDriverRunningTrip.value != null
         val activeTripId = tripState.value.takeIf { it.isTripActiveOrStarting && it.busKey == bus.busKey }
             ?.tripId ?: "DAY_${IstDateClassifier.todayIst(timeProvider.nowMs()).toCompactString()}"
         val todayIst = IstDateClassifier.todayIst(timeProvider.nowMs())
 
         viewModelScope.launch {
             val repo = activeBoardingRepository()
-            val pendingOps = repo.loadPendingOpsMap()
-            val unsentIds = pendingOps.values.map { it.docId }.toSet()
-            val studentsAtStop = screenState.sections.firstOrNull { it.stop.order == stop.order }?.students.orEmpty()
-
-            when (
-                val res = BoardingStateMachine.applyStopAllBoarded(
-                    bus = bus,
-                    driverUid = uid,
-                    tripId = activeTripId,
-                    shift = screenState.shift,
-                    stopOrder = stop.order,
-                    studentsAtStop = studentsAtStop,
-                    records = _boardingRecords.value,
-                    unsentCreateDocIds = unsentIds,
-                    isBlockedByOtherDriver = screenState.isBlockedByOtherDriver,
-                    nowMs = timeProvider.nowMs()
+            val unsentIds = repo.loadPendingOpsMap(shiftFilter).values.map { it.docId }.toSet()
+            val studentsAtStop = BoardingStateMachine.resolveStopsForShift(bus, activeShift)
+                .firstOrNull { it.stop.order == stop.order }?.students.orEmpty()
+            val res = BoardingStateMachine.applyStopAllBoarded(
+                bus, uid, activeTripId, activeShift, stop.order, studentsAtStop,
+                _boardingRecords.value, unsentIds, blocked, timeProvider.nowMs(), useShiftAwareDocIds = v11
+            )
+            if (res is MarkTransitionResult.Applied) {
+                _activeUndo.value = res.undoToken
+                _boardingRecords.value = repo.enqueueAndSync(
+                    bus, todayIst.toIsoString(), res.ops, res.cancelPendingDocIds, _boardingRecords.value, activeShift = shiftFilter
                 )
-            ) {
-                is MarkTransitionResult.Applied -> {
-                    _activeUndo.value = res.undoToken
-                    val updated = repo.enqueueAndSync(
-                        bus = bus,
-                        dateIso = todayIst.toIsoString(),
-                        ops = res.ops,
-                        cancelDocIds = res.cancelPendingDocIds,
-                        currentRecords = _boardingRecords.value
-                    )
-                    _boardingRecords.value = updated
-                    syncBoardingCountsToTripStateMachine()
-                }
-                is MarkTransitionResult.Rejected -> Unit
+                syncBoardingCountsToTripStateMachine()
             }
         }
     }
@@ -776,38 +726,26 @@ class TransportViewModel(
     fun markSchoolDropAll(schoolStopOrder: Int?) {
         val bus = selectedBus.value ?: return
         val uid = _session.value.uid
-        val screenState = boardingScreenState.value
+        val v11 = configState.value.busContractV11Enabled
+        val activeShift = resolveActiveBoardingShift()
+        val shiftFilter = if (v11) activeShift else null
+        val blocked = !v11 && _otherDriverRunningTrip.value != null
         val activeTripId = tripState.value.takeIf { it.isTripActiveOrStarting && it.busKey == bus.busKey }
             ?.tripId ?: "DAY_${IstDateClassifier.todayIst(timeProvider.nowMs()).toCompactString()}"
         val todayIst = IstDateClassifier.todayIst(timeProvider.nowMs())
 
         viewModelScope.launch {
             val repo = activeBoardingRepository()
-            when (
-                val res = BoardingStateMachine.applySchoolDropAllBoarded(
-                    bus = bus,
-                    driverUid = uid,
-                    tripId = activeTripId,
-                    shift = screenState.shift,
-                    schoolStopOrder = schoolStopOrder,
-                    records = _boardingRecords.value,
-                    isBlockedByOtherDriver = screenState.isBlockedByOtherDriver,
-                    nowMs = timeProvider.nowMs()
+            val res = BoardingStateMachine.applySchoolDropAllBoarded(
+                bus, uid, activeTripId, activeShift, schoolStopOrder,
+                _boardingRecords.value, blocked, timeProvider.nowMs(), useShiftAwareDocIds = v11
+            )
+            if (res is MarkTransitionResult.Applied) {
+                _activeUndo.value = res.undoToken
+                _boardingRecords.value = repo.enqueueAndSync(
+                    bus, todayIst.toIsoString(), res.ops, res.cancelPendingDocIds, _boardingRecords.value, activeShift = shiftFilter
                 )
-            ) {
-                is MarkTransitionResult.Applied -> {
-                    _activeUndo.value = res.undoToken
-                    val updated = repo.enqueueAndSync(
-                        bus = bus,
-                        dateIso = todayIst.toIsoString(),
-                        ops = res.ops,
-                        cancelDocIds = res.cancelPendingDocIds,
-                        currentRecords = _boardingRecords.value
-                    )
-                    _boardingRecords.value = updated
-                    syncBoardingCountsToTripStateMachine()
-                }
-                is MarkTransitionResult.Rejected -> Unit
+                syncBoardingCountsToTripStateMachine()
             }
         }
     }
@@ -816,43 +754,26 @@ class TransportViewModel(
         val bus = selectedBus.value ?: return
         val token = _activeUndo.value ?: return
         val uid = _session.value.uid
-        val screenState = boardingScreenState.value
+        val v11 = configState.value.busContractV11Enabled
+        val activeShift = resolveActiveBoardingShift()
+        val shiftFilter = if (v11) activeShift else null
         val activeTripId = tripState.value.takeIf { it.isTripActiveOrStarting && it.busKey == bus.busKey }
             ?.tripId ?: "DAY_${IstDateClassifier.todayIst(timeProvider.nowMs()).toCompactString()}"
         val todayIst = IstDateClassifier.todayIst(timeProvider.nowMs())
 
         viewModelScope.launch {
             val repo = activeBoardingRepository()
-            val pendingOps = repo.loadPendingOpsMap()
-            val unsentIds = pendingOps.values.map { it.docId }.toSet()
-
-            when (
-                val res = BoardingStateMachine.applyUndo(
-                    bus = bus,
-                    driverUid = uid,
-                    tripId = activeTripId,
-                    shift = screenState.shift,
-                    token = token,
-                    currentRecords = _boardingRecords.value,
-                    unsentDocIds = unsentIds,
-                    nowMs = timeProvider.nowMs()
+            val unsentIds = repo.loadAllPendingDocIds()
+            val res = BoardingStateMachine.applyUndo(
+                bus, uid, activeTripId, activeShift, token,
+                _boardingRecords.value, unsentIds, timeProvider.nowMs(), useShiftAwareDocIds = v11
+            )
+            _activeUndo.value = null
+            if (res is MarkTransitionResult.Applied) {
+                _boardingRecords.value = repo.enqueueAndSync(
+                    bus, todayIst.toIsoString(), res.ops, res.cancelPendingDocIds, _boardingRecords.value, activeShift = shiftFilter
                 )
-            ) {
-                is MarkTransitionResult.Applied -> {
-                    _activeUndo.value = null
-                    val updated = repo.enqueueAndSync(
-                        bus = bus,
-                        dateIso = todayIst.toIsoString(),
-                        ops = res.ops,
-                        cancelDocIds = res.cancelPendingDocIds,
-                        currentRecords = _boardingRecords.value
-                    )
-                    _boardingRecords.value = updated
-                    syncBoardingCountsToTripStateMachine()
-                }
-                is MarkTransitionResult.Rejected -> {
-                    _activeUndo.value = null
-                }
+                syncBoardingCountsToTripStateMachine()
             }
         }
     }
@@ -903,13 +824,14 @@ class TransportViewModel(
 
     private fun syncBoardingCountsToTripStateMachine() {
         val bus = selectedBus.value ?: return
-        val sections = BoardingStateMachine.resolveStopsForShift(bus, _boardingShift.value)
-        val counters = BoardingStateMachine.computeCounters(sections, _boardingRecords.value)
-        tripStateMachine.updateBoardingCounts(
-            boardedCount = counters.boarded + counters.dropped,
-            droppedCount = counters.dropped,
-            absentCount = counters.absent
-        )
+        val activeShift = resolveActiveBoardingShift()
+        val scoped = if (configState.value.busContractV11Enabled) {
+            _boardingRecords.value.filterValues { BoardingStateMachine.normalizeShift(it.shift) == activeShift }
+        } else {
+            _boardingRecords.value
+        }
+        val counters = BoardingStateMachine.computeCounters(BoardingStateMachine.resolveStopsForShift(bus, activeShift), scoped)
+        tripStateMachine.updateBoardingCounts(counters.boarded + counters.dropped, counters.dropped, counters.absent)
     }
 
     fun recoverInterruptedTrip(onlineMessage: String, offlineQueuedMessage: String) {

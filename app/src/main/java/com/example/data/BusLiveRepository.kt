@@ -6,6 +6,8 @@ import com.example.domain.LinkFailure
 import com.example.domain.PingPolicy
 import com.example.domain.TimeProvider
 import com.example.model.BusLiveSnapshot
+import com.example.model.BusLiveStatusCode
+import com.example.model.BusLiveStatusNoteCode
 import com.example.model.BusSummary
 import com.example.model.LiveTripStatus
 import com.example.model.RouteShift
@@ -35,7 +37,9 @@ data class BusLiveStartPayload(
     val nextStopOrder: Int? = null,
     val atStop: Boolean? = null,
     val startedAtMs: Long,
-    val updatedAtMs: Long
+    val updatedAtMs: Long,
+    val statusCode: BusLiveStatusCode = BusLiveStatusCode.RUNNING,
+    val statusNoteCode: BusLiveStatusNoteCode? = null
 )
 
 data class BusLivePingPayload(
@@ -50,7 +54,9 @@ data class BusLivePingPayload(
     val headingDeg: Int? = null,
     val nextStopOrder: Int? = null,
     val atStop: Boolean? = null,
-    val updatedAtMs: Long
+    val updatedAtMs: Long,
+    val statusCode: BusLiveStatusCode = BusLiveStatusCode.RUNNING,
+    val statusNoteCode: BusLiveStatusNoteCode? = null
 )
 
 sealed interface BusLiveWriteResult {
@@ -129,7 +135,8 @@ class BusLiveRepository(
     private val isOnlineProvider: () -> Boolean,
     private val serverTimestampToken: () -> Any = { FieldValue.serverTimestamp() },
     private val deleteFieldToken: () -> Any = { FieldValue.delete() },
-    private val onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit = { _, _ -> }
+    private val onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit = { _, _ -> },
+    private val contractV11EnabledProvider: () -> Boolean = { false }
 ) {
     private val writeMutex = Mutex()
 
@@ -345,7 +352,10 @@ class BusLiveRepository(
         activeTripId = tripId
     }
 
-    fun buildStartFields(payload: BusLiveStartPayload): Map<String, Any> {
+    fun buildStartFields(
+        payload: BusLiveStartPayload,
+        includeContractV11: Boolean = contractV11EnabledProvider()
+    ): Map<String, Any> {
         val map = LinkedHashMap<String, Any>()
         map["schemaVersion"] = 1
         map["orgId"] = payload.orgId
@@ -364,10 +374,20 @@ class BusLiveRepository(
         map["startedAtMs"] = payload.startedAtMs
         map["updatedAtMs"] = payload.updatedAtMs
         map["serverTime"] = serverTimestampToken()
+        if (includeContractV11) {
+            val safeCode = BusLiveStatusCode.sanitizeActive(payload.statusCode)
+            map["statusCode"] = safeCode.name
+            BusLiveStatusNoteCode.sanitize(safeCode, payload.statusNoteCode)?.let {
+                map["statusNoteCode"] = it.name
+            }
+        }
         return map
     }
 
-    fun buildPingFields(payload: BusLivePingPayload): Map<String, Any> {
+    fun buildPingFields(
+        payload: BusLivePingPayload,
+        includeContractV11: Boolean = contractV11EnabledProvider()
+    ): Map<String, Any> {
         val map = LinkedHashMap<String, Any>()
         map["lat"] = payload.lat
         map["lng"] = payload.lng
@@ -378,14 +398,25 @@ class BusLiveRepository(
         payload.atStop?.let { map["atStop"] = it }
         map["updatedAtMs"] = payload.updatedAtMs
         map["serverTime"] = serverTimestampToken()
+        if (includeContractV11) {
+            val safeCode = BusLiveStatusCode.sanitizeActive(payload.statusCode)
+            map["statusCode"] = safeCode.name
+            val safeNote = BusLiveStatusNoteCode.sanitize(safeCode, payload.statusNoteCode)
+            map["statusNoteCode"] = safeNote?.name ?: deleteFieldToken()
+        }
         return map
     }
 
     /**
-     * Explicit choice documented in docs/DRIVER_DATA_CONTRACT_V1.md:
+     * Explicit choice documented in docs/DRIVER_DATA_CONTRACT_V1.md and docs/BUS_CONTRACT_V1_1_ADOPTION.md:
      * On ENDED, remove transient telemetry fields via FieldValue.delete() so no stale coordinates remain.
+     * With v1.1 enabled, writes `statusCode = "ENDED"` and deletes `statusNoteCode` so the resulting
+     * ENDED document contains exactly the 10 legacy keys + `statusCode` (11 keys total).
      */
-    fun buildEndFields(updatedAtMs: Long): Map<String, Any> {
+    fun buildEndFields(
+        updatedAtMs: Long,
+        includeContractV11: Boolean = contractV11EnabledProvider()
+    ): Map<String, Any> {
         val map = LinkedHashMap<String, Any>()
         val deleteToken = deleteFieldToken()
         map["status"] = STATUS_ENDED
@@ -398,6 +429,10 @@ class BusLiveRepository(
         map["headingDeg"] = deleteToken
         map["nextStopOrder"] = deleteToken
         map["atStop"] = deleteToken
+        if (includeContractV11) {
+            map["statusCode"] = STATUS_ENDED
+            map["statusNoteCode"] = deleteToken
+        }
         return map
     }
 
