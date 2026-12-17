@@ -595,30 +595,42 @@ fun OfflineBanner(
         color = transportColors.warningContainer,
         border = BorderStroke(1.dp, transportColors.warning.copy(alpha = 0.4f))
     ) {
-        Row(
-            modifier = Modifier.padding(DesignSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(DesignSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.CloudOff,
-                contentDescription = null,
-                tint = transportColors.onWarningContainer,
-                modifier = Modifier.size(20.dp)
-            )
-            Text(
-                text = resolvedMessage,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = transportColors.onWarningContainer,
-                modifier = Modifier.weight(1f)
-            )
-            if (onRetry != null) {
-                TextActionButton(
-                    text = strings.str(R.string.action_retry),
-                    onClick = onRetry,
-                    modifier = Modifier.appTestTag("offline_banner_retry_button")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CloudOff,
+                    contentDescription = null,
+                    tint = transportColors.onWarningContainer,
+                    modifier = Modifier.size(20.dp)
                 )
+                Text(
+                    text = resolvedMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = transportColors.onWarningContainer,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (onRetry != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextActionButton(
+                        text = strings.str(R.string.action_retry),
+                        onClick = onRetry,
+                        modifier = Modifier.appTestTag("offline_banner_retry_button")
+                    )
+                }
             }
         }
     }

@@ -4,16 +4,35 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.BuildConfig
 import com.example.R
@@ -51,12 +69,20 @@ import com.example.ui.OrgJoinUiState
 import com.example.ui.PlanAndAdsUiState
 import com.example.ui.components.ReportProblemDialog
 import com.example.ui.components.appTestTag
+import com.example.ui.components.copyTextToClipboard
+import com.example.ui.components.shareSupportReport
 import com.example.ui.design.AppTopBar
+import com.example.ui.design.DesignMotion
 import com.example.ui.design.DesignSpacing
+import com.example.ui.design.DesignTouch
 import com.example.ui.design.InfoCard
+import com.example.ui.design.LocalFeedbackController
+import com.example.ui.design.PrimaryButton
 import com.example.ui.design.ScreenScaffold
 import com.example.ui.design.SecondaryButton
+import com.example.ui.theme.LocalMotionPolicy
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LinkCheckScreen(
     session: DriverSessionInfo,
@@ -102,6 +128,9 @@ fun LinkCheckScreen(
     val maskedErrors = remember(context, nowMs, diag.errorCode, tripState.lastErrorCode) {
         MaskedErrorDiagnosticsStore.snapshot(context)
     }
+    val feedbackController = LocalFeedbackController.current
+    val motionPolicy = LocalMotionPolicy.current
+    var areErrorsExpanded by remember { mutableStateOf(false) }
     var showReportDialog by remember { mutableStateOf(false) }
 
     ScreenScaffold(
@@ -404,43 +433,124 @@ fun LinkCheckScreen(
 
             item {
                 InfoCard(modifier = Modifier.appTestTag("link_check_masked_errors_card")) {
-                    Text(
-                        text = strings.str(R.string.link_check_masked_errors_title, maskedErrors.size),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                    val maskedErrorsTitle = strings.str(
+                        R.string.link_check_masked_errors_title,
+                        maskedErrors.size
                     )
-                    if (maskedErrors.isEmpty()) {
-                        Text(
-                            text = strings.str(R.string.link_check_masked_errors_empty),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        maskedErrors.reversed().forEachIndexed { idx, entry ->
-                            if (idx > 0) {
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                                )
-                            }
-                            val ts = if (entry.timestampMs > 0L) {
-                                IstDateClassifier.formatIstTime(entry.timestampMs)
-                            } else {
-                                "—"
-                            }
-                            Text(
-                                text = "[$ts] ${entry.operation} · ${entry.pathPattern} · ${entry.errorCode}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    SecondaryButton(
-                        text = strings.str(R.string.report_problem_title),
-                        onClick = { showReportDialog = true },
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .appTestTag("link_check_report_problem_button")
-                    )
+                            .heightIn(min = DesignTouch.minTarget)
+                            .appTestTag("link_check_masked_errors_toggle")
+                            .clickable { areErrorsExpanded = !areErrorsExpanded }
+                            .padding(vertical = DesignSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = maskedErrorsTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = if (areErrorsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = areErrorsExpanded,
+                        enter = if (motionPolicy.reduceMotion) {
+                            EnterTransition.None
+                        } else {
+                            fadeIn(tween(DesignMotion.STANDARD_MS)) +
+                                expandVertically(tween(DesignMotion.STANDARD_MS))
+                        },
+                        exit = if (motionPolicy.reduceMotion) {
+                            ExitTransition.None
+                        } else {
+                            fadeOut(tween(DesignMotion.MICRO_MS)) +
+                                shrinkVertically(tween(DesignMotion.MICRO_MS))
+                        }
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)) {
+                            if (maskedErrors.isEmpty()) {
+                                Text(
+                                    text = strings.str(R.string.link_check_masked_errors_empty),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                maskedErrors.reversed().forEachIndexed { idx, entry ->
+                                    if (idx > 0) {
+                                        HorizontalDivider(
+                                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                        )
+                                    }
+                                    val ts = if (entry.timestampMs > 0L) {
+                                        IstDateClassifier.formatIstTime(entry.timestampMs)
+                                    } else {
+                                        "—"
+                                    }
+                                    Text(
+                                        text = "[$ts] ${entry.operation} · ${entry.pathPattern} · ${entry.errorCode}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                    ) {
+                        SecondaryButton(
+                            text = strings.str(R.string.report_problem_copy),
+                            leadingIcon = Icons.Rounded.ContentCopy,
+                            enabled = maskedErrors.isNotEmpty(),
+                            onClick = {
+                                val errorsText = maskedErrors.reversed().joinToString("\n") { entry ->
+                                    val ts = if (entry.timestampMs > 0L) IstDateClassifier.formatIstTime(entry.timestampMs) else "—"
+                                    "[$ts] ${entry.operation} | ${entry.pathPattern} | ${entry.errorCode}"
+                                }
+                                copyTextToClipboard(context, maskedErrorsTitle, errorsText)
+                                feedbackController?.showSuccess(
+                                    strings.str(R.string.report_problem_copied),
+                                    isCritical = false
+                                )
+                            },
+                            modifier = Modifier.appTestTag("link_check_copy_errors_button")
+                        )
+                        SecondaryButton(
+                            text = strings.str(R.string.report_problem_share),
+                            leadingIcon = Icons.Rounded.Share,
+                            enabled = maskedErrors.isNotEmpty(),
+                            onClick = {
+                                val errorsText = maskedErrors.reversed().joinToString("\n") { entry ->
+                                    val ts = if (entry.timestampMs > 0L) IstDateClassifier.formatIstTime(entry.timestampMs) else "—"
+                                    "[$ts] ${entry.operation} | ${entry.pathPattern} | ${entry.errorCode}"
+                                }
+                                shareSupportReport(
+                                    context = context,
+                                    reportText = errorsText,
+                                    supportEmail = config.supportEmail,
+                                    chooserTitle = maskedErrorsTitle,
+                                    subject = strings.str(R.string.report_problem_subject)
+                                )
+                            },
+                            modifier = Modifier.appTestTag("link_check_share_errors_button")
+                        )
+                        PrimaryButton(
+                            text = strings.str(R.string.report_problem_title),
+                            onClick = { showReportDialog = true },
+                            modifier = Modifier.appTestTag("link_check_report_problem_button")
+                        )
+                    }
                 }
             }
         }
@@ -487,7 +597,13 @@ fun LinkCheckScreen(
         ReportProblemDialog(
             reportText = reportText,
             supportEmail = config.supportEmail,
-            onDismiss = { showReportDialog = false }
+            onDismiss = { showReportDialog = false },
+            onCopied = {
+                feedbackController?.showSuccess(
+                    strings.str(R.string.report_problem_copied),
+                    isCritical = false
+                )
+            }
         )
     }
 }
@@ -505,7 +621,7 @@ private fun DiagRow(label: String, value: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(DesignSpacing.sm))
         Text(
             text = value,
             style = MaterialTheme.typography.bodySmall,

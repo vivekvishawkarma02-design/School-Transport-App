@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -51,9 +53,12 @@ fun AppDialog(
     ) {
         Surface(
             modifier = modifier
-                .fillMaxWidth()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = DesignSpacing.screenMargin, vertical = DesignSpacing.lg)
-                .widthIn(max = 540.dp),
+                .widthIn(max = 540.dp)
+                .fillMaxWidth(),
             shape = RoundedCornerShape(DesignRadius.dialog),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, transportColors.cardBorder),
@@ -93,30 +98,24 @@ fun ConfirmDialog(
         )
 
         if (isDestructive) {
-            Surface(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(DesignRadius.button),
-                color = MaterialTheme.colorScheme.errorContainer
+                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+                verticalAlignment = Alignment.Top
             ) {
-                Row(
-                    modifier = Modifier.padding(DesignSpacing.md),
-                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.WarningAmber,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = destructiveWarningSentence ?: message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.WarningAmber,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = destructiveWarningSentence ?: message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f)
+                )
             }
             if (!destructiveWarningSentence.isNullOrBlank() && destructiveWarningSentence != message) {
                 Text(

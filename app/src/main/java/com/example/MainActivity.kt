@@ -493,14 +493,15 @@ private fun SchoolTransportRoot(
                                         var batteryGuideSeen by UiPreferencesStore.rememberBooleanPref(
                                             DriverPreferences.KEY_BATTERY_OPT_GUIDE_SEEN, false, context
                                         )
-                                        val showBatteryGuide = selectedBus != null && !isDemoHome &&
-                                            session.uid.isNotBlank() && session.uid in selectedBus!!.driverUids &&
+                                        val bus = selectedBus
+                                        val showBatteryGuide = bus != null && !isDemoHome &&
+                                            session.uid.isNotBlank() && session.uid in bus.driverUids &&
                                             !tripState.isTripActiveOrStarting &&
                                             planAndAdsState.resolvedPlan.tripMode == TripMode.GPS &&
                                             !batteryGuideSeen && !viewModel.isIgnoringBatteryOptimizations()
                                         HomeScreen(
                                             dataState = dataState,
-                                            selectedBus = selectedBus,
+                                            selectedBus = bus,
                                             isDemoSource = isDemoHome,
                                             onSelectBus = { viewModel.selectBus(it) },
                                             onNavigateAddBus = navigateAddBusGated,
@@ -858,16 +859,17 @@ private fun SchoolTransportRoot(
                                 ) { entry ->
                                     val routeIndex = entry.arguments?.getInt("routeIndex") ?: 0
                                     val stopOrder = entry.arguments?.getInt("stopOrder") ?: 0
-                                    val route = selectedBus?.routes?.getOrNull(routeIndex)
+                                    val bus = selectedBus
+                                    val route = bus?.routes?.getOrNull(routeIndex)
                                     val stop = route?.stops?.firstOrNull { it.order == stopOrder }
-                                    val isLinkedDriver = selectedBus != null && session.uid in selectedBus!!.driverUids
+                                    val isLinkedDriver = bus != null && session.uid in bus.driverUids
                                     StopDetailScreen(
                                         stop = stop,
                                         routeName = route?.routeName.orEmpty(),
                                         onBack = { navController.popBackStack() },
                                         onOpenBoardingAtStop = if (isLinkedDriver && stop != null) {
                                             {
-                                                viewModel.openBoardingForSelectedBus(shiftOverride = route?.shift)
+                                                viewModel.openBoardingForSelectedBus(shiftOverride = route.shift)
                                                 navController.navigate(AppRoutes.boarding(stopOrder))
                                             }
                                         } else {

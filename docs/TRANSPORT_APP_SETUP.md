@@ -214,4 +214,5 @@ Publish changes par click karna na bhulein.
    - Home par dikhne wale one-time battery tip card (ya **Settings -> Battery optimization**) se Android battery settings khulni chahiye (bina kisi `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` popup ke). Dismiss karne ke baad card dobara nahi aata.
 6. **Full Audit & Play Submission Checklist:**
    - Release submission se pehle `docs/SECURITY_AND_PLAY_READINESS.md` aur `docs/PLAY_STORE_LISTING.md` ke sabhi checkpoints aur `docs/TRANSPORT_R8_REVIEW.md` review karein.
+7. **Kotlin Import Integrity Check:** `node scripts/check-kotlin-imports.mjs` run karke verify karein ki sabhi `com.example.*` imports valid declarations se resolve hote hain (0 unresolved).
 

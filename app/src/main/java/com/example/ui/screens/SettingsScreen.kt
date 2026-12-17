@@ -193,65 +193,7 @@ fun SettingsScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
         ) {
-            // 1. Account
-            item {
-                SectionHeader(title = strings.str(R.string.settings_section_account))
-            }
-            item {
-                InfoCard {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
-                    ) {
-                        Avatar(
-                            name = session.displayName.ifBlank { strings.str(R.string.driver_account_label) },
-                            photoUrl = null,
-                            size = 48.dp
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = session.displayName.ifBlank { strings.str(R.string.driver_account_label) },
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            if (session.email.isNotBlank()) {
-                                Text(
-                                    text = session.email,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Text(
-                                text = strings.str(R.string.uid_tail_label, session.uidTail),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-
-                    SecondaryButton(
-                        text = strings.str(R.string.sign_out_action),
-                        onClick = { showSignOutDialog = true },
-                        leadingIcon = Icons.AutoMirrored.Rounded.Logout,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .appTestTag("sign_out_button")
-                    )
-
-                    DestructiveButton(
-                        text = strings.str(R.string.delete_account_action),
-                        onClick = { showDeleteDialog = true },
-                        leadingIcon = Icons.Rounded.DeleteForever,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .appTestTag("delete_account_button")
-                    )
-                }
-            }
-
-            // 2. Language & Preferences
+            // 1. Preferences
             item {
                 SectionHeader(title = strings.str(R.string.settings_section_preferences))
             }
@@ -346,20 +288,17 @@ fun SettingsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
 
                     ListItemRow(
-                        title = strings.str(R.string.app_lock_label),
-                        subtitle = if (canUseDeviceAuth) {
-                            strings.str(R.string.app_lock_subtitle)
-                        } else {
-                            strings.str(R.string.app_lock_unavailable)
-                        },
-                        leadingIcon = Icons.Rounded.Lock,
-                        enabled = canUseDeviceAuth,
+                        title = strings.str(R.string.crashlytics_toggle_label),
+                        subtitle = strings.str(R.string.crashlytics_toggle_subtitle),
+                        leadingIcon = Icons.Rounded.Security,
                         trailing = {
                             Switch(
-                                checked = prefs.appLockEnabled && canUseDeviceAuth,
-                                onCheckedChange = { enabled -> onSetAppLock(enabled) },
-                                enabled = canUseDeviceAuth,
-                                modifier = Modifier.appTestTag("app_lock_switch")
+                                checked = crashlyticsEnabled,
+                                onCheckedChange = { enabled ->
+                                    crashlyticsEnabled = enabled
+                                    CrashReporter.applyCollectionPreference(context, enabled)
+                                },
+                                modifier = Modifier.appTestTag("crashlytics_switch")
                             )
                         }
                     )
@@ -385,19 +324,162 @@ fun SettingsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
 
                     ListItemRow(
-                        title = strings.str(R.string.crashlytics_toggle_label),
-                        subtitle = strings.str(R.string.crashlytics_toggle_subtitle),
-                        leadingIcon = Icons.Rounded.Security,
+                        title = strings.str(R.string.app_lock_label),
+                        subtitle = if (canUseDeviceAuth) {
+                            strings.str(R.string.app_lock_subtitle)
+                        } else {
+                            strings.str(R.string.app_lock_unavailable)
+                        },
+                        leadingIcon = Icons.Rounded.Lock,
+                        enabled = canUseDeviceAuth,
                         trailing = {
                             Switch(
-                                checked = crashlyticsEnabled,
-                                onCheckedChange = { enabled ->
-                                    crashlyticsEnabled = enabled
-                                    CrashReporter.applyCollectionPreference(context, enabled)
-                                },
-                                modifier = Modifier.appTestTag("crashlytics_switch")
+                                checked = prefs.appLockEnabled && canUseDeviceAuth,
+                                onCheckedChange = { enabled -> onSetAppLock(enabled) },
+                                enabled = canUseDeviceAuth,
+                                modifier = Modifier.appTestTag("app_lock_switch")
                             )
                         }
+                    )
+                }
+            }
+
+            // 2. Help & Diagnostics
+            item {
+                SectionHeader(title = strings.str(R.string.settings_section_help))
+            }
+            item {
+                InfoCard {
+                    ListItemRow(
+                        title = strings.str(R.string.battery_opt_settings_title),
+                        subtitle = if (isBatteryUnrestricted) {
+                            strings.str(R.string.battery_opt_status_unrestricted)
+                        } else {
+                            strings.str(R.string.battery_opt_status_optimized)
+                        },
+                        leadingIcon = Icons.Rounded.BatteryStd,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = { openBatteryOptimizationSettings(context) },
+                        modifier = Modifier.appTestTag("battery_optimization_settings_row")
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                    ListItemRow(
+                        title = strings.str(R.string.report_problem_title),
+                        subtitle = strings.str(R.string.report_problem_subtitle),
+                        leadingIcon = Icons.Rounded.Feedback,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = {
+                            reportSnapshot = onBuildSupportReport?.invoke() ?: buildFallbackSupportReport(
+                                context = context,
+                                session = session,
+                                config = config,
+                                selectedBus = selectedBus,
+                                isHindi = strings.isHindi,
+                                isBatteryUnrestricted = isBatteryUnrestricted
+                            )
+                            showReportDialog = true
+                        },
+                        modifier = Modifier.appTestTag("report_problem_button")
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                    ListItemRow(
+                        title = strings.str(R.string.link_check_action),
+                        leadingIcon = Icons.Rounded.BugReport,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = onOpenLinkCheck,
+                        modifier = Modifier.appTestTag("open_link_check_button")
+                    )
+
+                    if (!config.useFirestoreDataSource) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                        ListItemRow(
+                            title = strings.str(R.string.demo_sim_access_removed_title),
+                            subtitle = strings.str(R.string.demo_sim_access_removed_subtitle),
+                            trailing = {
+                                Switch(
+                                    checked = demoMembershipRemoved,
+                                    onCheckedChange = onSetDemoMembershipRemoved,
+                                    modifier = Modifier.appTestTag("demo_membership_removed_switch")
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
+            // 3. Account
+            item {
+                SectionHeader(title = strings.str(R.string.settings_section_account))
+            }
+            item {
+                InfoCard {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+                    ) {
+                        Avatar(
+                            name = session.displayName.ifBlank { strings.str(R.string.driver_account_label) },
+                            photoUrl = null,
+                            size = 48.dp
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = session.displayName.ifBlank { strings.str(R.string.driver_account_label) },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (session.email.isNotBlank()) {
+                                Text(
+                                    text = session.email,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = strings.str(R.string.uid_tail_label, session.uidTail),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                    SecondaryButton(
+                        text = strings.str(R.string.sign_out_action),
+                        onClick = { showSignOutDialog = true },
+                        leadingIcon = Icons.AutoMirrored.Rounded.Logout,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("sign_out_button")
+                    )
+
+                    DestructiveButton(
+                        text = strings.str(R.string.delete_account_action),
+                        onClick = { showDeleteDialog = true },
+                        leadingIcon = Icons.Rounded.DeleteForever,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("delete_account_button")
                     )
                 }
             }
@@ -615,89 +697,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. Help & Diagnostics
-            item {
-                SectionHeader(title = strings.str(R.string.settings_section_help))
-            }
-            item {
-                InfoCard {
-                    ListItemRow(
-                        title = strings.str(R.string.link_check_action),
-                        leadingIcon = Icons.Rounded.BugReport,
-                        trailing = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null
-                            )
-                        },
-                        onClick = onOpenLinkCheck,
-                        modifier = Modifier.appTestTag("open_link_check_button")
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-
-                    ListItemRow(
-                        title = strings.str(R.string.report_problem_title),
-                        subtitle = strings.str(R.string.report_problem_subtitle),
-                        leadingIcon = Icons.Rounded.Feedback,
-                        trailing = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null
-                            )
-                        },
-                        onClick = {
-                            reportSnapshot = onBuildSupportReport?.invoke() ?: buildFallbackSupportReport(
-                                context = context,
-                                session = session,
-                                config = config,
-                                selectedBus = selectedBus,
-                                isHindi = strings.isHindi,
-                                isBatteryUnrestricted = isBatteryUnrestricted
-                            )
-                            showReportDialog = true
-                        },
-                        modifier = Modifier.appTestTag("report_problem_button")
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-
-                    ListItemRow(
-                        title = strings.str(R.string.battery_opt_settings_title),
-                        subtitle = if (isBatteryUnrestricted) {
-                            strings.str(R.string.battery_opt_status_unrestricted)
-                        } else {
-                            strings.str(R.string.battery_opt_status_optimized)
-                        },
-                        leadingIcon = Icons.Rounded.BatteryStd,
-                        trailing = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null
-                            )
-                        },
-                        onClick = { openBatteryOptimizationSettings(context) },
-                        modifier = Modifier.appTestTag("battery_optimization_settings_row")
-                    )
-
-                    if (!config.useFirestoreDataSource) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-                        ListItemRow(
-                            title = strings.str(R.string.demo_sim_access_removed_title),
-                            subtitle = strings.str(R.string.demo_sim_access_removed_subtitle),
-                            trailing = {
-                                Switch(
-                                    checked = demoMembershipRemoved,
-                                    onCheckedChange = onSetDemoMembershipRemoved,
-                                    modifier = Modifier.appTestTag("demo_membership_removed_switch")
-                                )
-                            }
-                        )
-                    }
-                }
-            }
-
-            // 6. Legal & About
+            // 5. Legal & About
             item {
                 SectionHeader(title = strings.str(R.string.settings_section_legal))
             }
@@ -853,7 +853,6 @@ fun SettingsScreen(
                     strings.str(R.string.delete_deleting_account)
                 is AccountDeletionState.WipingLocalData ->
                     strings.str(R.string.delete_cleaning_local_data)
-                else -> ""
             }
             AppDialog(
                 onDismissRequest = {},

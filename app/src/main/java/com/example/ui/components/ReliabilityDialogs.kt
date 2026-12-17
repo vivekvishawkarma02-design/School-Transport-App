@@ -10,7 +10,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -25,12 +24,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,22 +45,113 @@ import com.example.data.AppConfigState
 import com.example.data.BoardingSyncDiagnostics
 import com.example.data.DriverAccessState
 import com.example.data.MaskedErrorDiagnosticsStore
+import com.example.data.PersistedActiveTrip
 import com.example.data.SupportReportBuilder
 import com.example.data.SupportReportInput
 import com.example.data.TripHistoryDiagnostics
 import com.example.data.TripSessionState
+import com.example.domain.IstDateClassifier
 import com.example.location.DeviceLocationHelpers
 import com.example.model.BusSummary
+import com.example.model.RouteShift
+import com.example.model.TripMode
 import com.example.ui.DriverSessionInfo
 import com.example.ui.LocalAppStrings
 import com.example.ui.design.AppDialog
 import com.example.ui.design.DesignRadius
 import com.example.ui.design.DesignSpacing
+import com.example.ui.design.DestructiveButton
 import com.example.ui.design.InfoCard
 import com.example.ui.design.PrimaryButton
 import com.example.ui.design.SecondaryButton
 import com.example.ui.design.TextActionButton
 import com.example.ui.theme.LocalTransportColors
+
+@Composable
+fun TripRecoveryCard(
+    recovery: PersistedActiveTrip,
+    onRecoverInterruptedTrip: () -> Unit,
+    modifier: Modifier = Modifier,
+    onResumeInterruptedTrip: (() -> Unit)? = null,
+    busName: String? = null
+) {
+    val strings = LocalAppStrings.current
+    val shiftLabel = when (recovery.shift) {
+        RouteShift.MORNING -> strings.str(R.string.shift_morning)
+        RouteShift.EVENING -> strings.str(R.string.shift_evening)
+        RouteShift.BOTH -> strings.str(R.string.shift_morning)
+    }
+    val startedTime = remember(recovery.startedAtMs) {
+        IstDateClassifier.formatIstTime(recovery.startedAtMs)
+    }
+    val modeLabel = if (recovery.tripMode == TripMode.MANUAL) {
+        strings.str(R.string.trip_recovery_mode_manual)
+    } else {
+        strings.str(R.string.trip_recovery_mode_gps)
+    }
+    val detailLine = buildString {
+        if (!busName.isNullOrBlank()) {
+            append(busName)
+            append(" · ")
+        }
+        append(strings.str(R.string.trip_recovery_details, shiftLabel, startedTime, modeLabel))
+    }
+
+    InfoCard(
+        modifier = modifier.appTestTag("trip_recovery_card"),
+        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+        borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.4f)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.WarningAmber,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+            ) {
+                Text(
+                    text = strings.str(R.string.trip_recovery_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = strings.str(R.string.trip_recovery_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = detailLine,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+        if (onResumeInterruptedTrip != null) {
+            PrimaryButton(
+                text = strings.str(R.string.trip_recovery_resume),
+                onClick = onResumeInterruptedTrip,
+                leadingIcon = Icons.Rounded.PlayArrow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .appTestTag("resume_trip_button")
+            )
+        }
+        DestructiveButton(
+            text = strings.str(R.string.trip_recovery_end_now),
+            onClick = onRecoverInterruptedTrip,
+            modifier = Modifier
+                .fillMaxWidth()
+                .appTestTag("recover_end_trip_button")
+        )
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -72,7 +165,7 @@ fun BatteryOptimizationGuideCard(
 
     InfoCard(
         modifier = modifier.appTestTag("battery_opt_guide_card"),
-        containerColor = transportColors.infoContainer.copy(alpha = 0.7f),
+        containerColor = transportColors.infoContainer,
         borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
     ) {
         Row(
@@ -132,7 +225,10 @@ fun ReportProblemDialog(
     val context = LocalContext.current
     val scrollState = rememberScrollState()
 
-    AppDialog(onDismissRequest = onDismiss) {
+    AppDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.appTestTag("report_problem_dialog")
+    ) {
         Text(
             text = strings.str(R.string.report_problem_title),
             style = MaterialTheme.typography.headlineMedium,
@@ -146,10 +242,10 @@ fun ReportProblemDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 240.dp),
+                .weight(1f, fill = false)
+                .heightIn(min = 80.dp, max = 320.dp),
             shape = RoundedCornerShape(DesignRadius.button),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         ) {
             Text(
                 text = reportText,
@@ -199,7 +295,7 @@ fun ReportProblemDialog(
     }
 }
 
-private fun copyTextToClipboard(context: Context, label: String, text: String) {
+fun copyTextToClipboard(context: Context, label: String, text: String) {
     try {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
