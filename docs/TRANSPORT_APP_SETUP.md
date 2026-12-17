@@ -190,3 +190,28 @@ Publish changes par click karna na bhulein.
 3. **Production AdMob & M14 Cutover:**
    - GitHub Secrets mein 5 `ADMOB_*_TRANSPORT` keys add karein, M14 main app update se `busSummaries` par `planTier` publish hone dein, phir Firebase Remote Config mein `plan_gating_enabled = true` Publish karein. Details ke liye `docs/TRANSPORT_PLAN_BEHAVIOUR.md` dekhein.
 
+---
+
+## 12. T8: Reliability, Privacy & Diagnostics Testing Guide (Hinglish)
+
+1. **Force-Stop / Phone Restart Ke Baad Trip Resume Check:**
+   - Koi active trip shuru karein (Demo ya Live GPS/Manual mode).
+   - Android Settings -> Apps -> **School Transport** -> **Force stop** karein (ya phone restart karein), phir app dobara kholein.
+   - Home screen par **Interrupted trip** card dikhna chahiye jisme shift, shuru hone ka IST samay, aur mode (GPS/Manual) likha hoga:
+     - **Resume trip** tap karein: trip usi `tripId` ke saath wapas chalu ho jaayega (GPS trip mein naya `START` doc nahi banega, sirf location updates aur foreground service resume hogi; agar permission hat gayi ho toh pehle consent screen khulegi).
+     - **End now** tap karein: trip cleanly end ho jaayega aur recovery card hat jaayega.
+     - Agar trip `trip_max_minutes` se zyada purana ho chuka hai toh **Resume trip** tap karte hi woh automatically end ho jaayega.
+2. **Offline Banners & Auto-Sync Check:**
+   - Airplane mode ON karke **Home**, **Boarding & Drop**, **All Students**, **Trip History**, aur **Running Trip** (manual mode) par offline banner aur **Retry** button check karein.
+   - Airplane mode band karte hi queued boarding marks / pending end-of-trip summary bina manual restart ke automatically sync hone chahiye.
+3. **Privacy Controls (`Settings`):**
+   - **Screen protection** toggle ON karke screenshot lene ya Recent Apps preview dekhne ki koshish karein (`FLAG_SECURE` screen ko block karega). Default OFF rehta hai.
+   - **Crash reports** toggle OFF karke confirm karein Crashlytics opt-out save hota hai (default ON; release builds mein hi Crashlytics send hota hai).
+4. **Diagnostics & Report a Problem:**
+   - **Settings -> Link check** mein **Recent Masked Errors** card dekhein (max 20 entries, bina kisi email, phone, UID, coordinate, ya raw doc ID ke).
+   - **Settings -> Report a problem** (ya **Link check** ke button) se **Copy** ya **Share** report test karein aur confirm karein ki report mein sirf version, device API, counts, aur masked error codes hain.
+5. **Battery Optimization Guidance:**
+   - Home par dikhne wale one-time battery tip card (ya **Settings -> Battery optimization**) se Android battery settings khulni chahiye (bina kisi `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` popup ke). Dismiss karne ke baad card dobara nahi aata.
+6. **Full Audit & Play Submission Checklist:**
+   - Release submission se pehle `docs/SECURITY_AND_PLAY_READINESS.md` aur `docs/PLAY_STORE_LISTING.md` ke sabhi checkpoints aur `docs/TRANSPORT_R8_REVIEW.md` review karein.
+

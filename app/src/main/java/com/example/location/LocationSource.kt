@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Looper
 import android.os.PowerManager
 import androidx.core.location.LocationManagerCompat
+import com.example.data.CrashReporter
 import com.example.domain.DesiredLocationAccuracy
 import com.example.domain.LocationSample
 import com.example.domain.TimeProvider
@@ -77,10 +78,36 @@ class PlayServicesLocationSource(
                             trySend(loc.toSample(timeProvider.nowMs()))
                         }
                     }
-            } catch (_: SecurityException) {
-                close()
+                    .addOnFailureListener { e ->
+                        CrashReporter.recordNonFatal(
+                            context = appContext,
+                            tag = "LocationSource",
+                            errorCode = "LOCATION_REQUEST_FAILED",
+                            operation = "location",
+                            rawPathOrHint = "location",
+                            throwable = e
+                        )
+                    }
+            } catch (e: SecurityException) {
+                CrashReporter.recordNonFatal(
+                    context = appContext,
+                    tag = "LocationSource",
+                    errorCode = "LOCATION_PERMISSION_REVOKED",
+                    operation = "location",
+                    rawPathOrHint = "location",
+                    throwable = e
+                )
+                close(e)
                 return@callbackFlow
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                CrashReporter.recordNonFatal(
+                    context = appContext,
+                    tag = "LocationSource",
+                    errorCode = "LOCATION_REQUEST_FAILED",
+                    operation = "location",
+                    rawPathOrHint = "location",
+                    throwable = e
+                )
                 // Continue to location updates
             }
 
@@ -90,7 +117,13 @@ class PlayServicesLocationSource(
                 desiredAccuracy
                     .distinctUntilChanged()
                     .collectLatest { mode ->
-                        activeCallback?.let { fusedClient.removeLocationUpdates(it) }
+                        activeCallback?.let { cb ->
+                            try {
+                                fusedClient.removeLocationUpdates(cb)
+                            } catch (_: Exception) {
+                                // Ignore removal errors during mode switch
+                            }
+                        }
                         val priority = when (mode) {
                             DesiredLocationAccuracy.HIGH_ACCURACY -> Priority.PRIORITY_HIGH_ACCURACY
                             DesiredLocationAccuracy.BALANCED -> Priority.PRIORITY_BALANCED_POWER_ACCURACY
@@ -116,9 +149,36 @@ class PlayServicesLocationSource(
                                 request,
                                 callback,
                                 Looper.getMainLooper()
+                            ).addOnFailureListener { e ->
+                                CrashReporter.recordNonFatal(
+                                    context = appContext,
+                                    tag = "LocationSource",
+                                    errorCode = "LOCATION_REQUEST_FAILED",
+                                    operation = "location",
+                                    rawPathOrHint = "location",
+                                    throwable = e
+                                )
+                            }
+                        } catch (e: SecurityException) {
+                            CrashReporter.recordNonFatal(
+                                context = appContext,
+                                tag = "LocationSource",
+                                errorCode = "LOCATION_PERMISSION_REVOKED",
+                                operation = "location",
+                                rawPathOrHint = "location",
+                                throwable = e
                             )
-                        } catch (_: SecurityException) {
-                            close()
+                            close(e)
+                        } catch (e: Exception) {
+                            CrashReporter.recordNonFatal(
+                                context = appContext,
+                                tag = "LocationSource",
+                                errorCode = "LOCATION_REQUEST_FAILED",
+                                operation = "location",
+                                rawPathOrHint = "location",
+                                throwable = e
+                            )
+                            close(e)
                         }
                     }
             }
@@ -126,7 +186,13 @@ class PlayServicesLocationSource(
             awaitClose {
                 cts.cancel()
                 collectorJob.cancel()
-                activeCallback?.let { fusedClient.removeLocationUpdates(it) }
+                activeCallback?.let { cb ->
+                    try {
+                        fusedClient.removeLocationUpdates(cb)
+                    } catch (_: Exception) {
+                        // Ignore removal errors on close
+                    }
+                }
             }
         }
 

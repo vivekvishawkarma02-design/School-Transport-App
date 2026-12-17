@@ -40,6 +40,7 @@ import com.example.ui.design.DesignSpacing
 import com.example.ui.design.EmptyState
 import com.example.ui.design.FormField
 import com.example.ui.design.InfoCard
+import com.example.ui.design.OfflineBanner
 import com.example.ui.design.ScreenScaffold
 
 private data class StudentWithStopInfo(
@@ -55,6 +56,8 @@ fun AllStudentsScreen(
     hasActiveOrgMembership: Boolean = true,
     onNavigateJoinOrg: () -> Unit = {},
     hasAdBannerBelow: Boolean = false,
+    isNetworkOnline: Boolean = true,
+    onRetrySync: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -130,6 +133,16 @@ fun AllStudentsScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
         ) {
+            if (!isNetworkOnline && !isDemoSource) {
+                item {
+                    OfflineBanner(
+                        isVisible = true,
+                        onRetry = onRetrySync,
+                        modifier = Modifier.appTestTag("all_students_offline_banner")
+                    )
+                }
+            }
+
             if (selectedBus == null) {
                 item {
                     if (!hasActiveOrgMembership) {

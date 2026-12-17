@@ -86,6 +86,7 @@ class DriverPreferences(context: Context) {
 
     fun clearSessionAndData() {
         prefs.edit().clear().commit()
+        MaskedErrorDiagnosticsStore.clear()
         _state.value = DriverPrefsState()
     }
 
@@ -97,5 +98,8 @@ class DriverPreferences(context: Context) {
         private const val KEY_APP_LOCK = "app_lock_enabled"
         private const val KEY_DEMO_ENTERED = "demo_mode_entered"
         const val KEY_VIBRATION_FEEDBACK = "vibration_feedback_enabled"
+        const val KEY_CRASHLYTICS_ENABLED = "crashlytics_collection_enabled"
+        const val KEY_FLAG_SECURE_ENABLED = "flag_secure_screen_lock_enabled"
+        const val KEY_BATTERY_OPT_GUIDE_SEEN = "battery_opt_guide_seen"
     }
 }

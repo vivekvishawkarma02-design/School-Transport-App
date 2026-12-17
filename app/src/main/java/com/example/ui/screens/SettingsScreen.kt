@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,13 +27,17 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apartment
+import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DirectionsBus
+import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.ScreenshotMonitor
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -54,21 +61,29 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.AccountDeletionState
 import com.example.data.AppConfigState
 import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
+import com.example.data.CrashReporter
 import com.example.data.DriverPrefsState
 import com.example.data.GoogleAuthHelper
 import com.example.data.GoogleSignInOutcome
+import com.example.data.MaskedErrorDiagnosticsStore
+import com.example.data.SupportReportBuilder
+import com.example.data.SupportReportInput
+import com.example.location.DeviceLocationHelpers
 import com.example.model.BusSummary
 import com.example.model.OrgMembership
 import com.example.model.PendingJoinRequest
 import com.example.ui.DriverSessionInfo
 import com.example.ui.LocalAppStrings
+import com.example.ui.components.ReportProblemDialog
 import com.example.ui.components.appTestTag
+import com.example.ui.components.openBatteryOptimizationSettings
 import com.example.ui.design.AppDialog
 import com.example.ui.design.AppTopBar
 import com.example.ui.design.Avatar
@@ -78,11 +93,13 @@ import com.example.ui.design.DesignSpacing
 import com.example.ui.design.DestructiveButton
 import com.example.ui.design.InfoCard
 import com.example.ui.design.ListItemRow
+import com.example.ui.design.LocalFeedbackController
 import com.example.ui.design.PrimaryButton
 import com.example.ui.design.ScreenScaffold
 import com.example.ui.design.SecondaryButton
 import com.example.ui.design.SectionHeader
 import com.example.ui.design.TextActionButton
+import com.example.ui.design.UiPreferencesStore
 import com.example.ui.design.performLightHapticIfEnabled
 import kotlinx.coroutines.launch
 
@@ -121,17 +138,27 @@ fun SettingsScreen(
     onSetDemoSimulateRewardedFailure: (Boolean) -> Unit = {},
     vibrationFeedbackEnabled: Boolean = true,
     onSetVibrationFeedback: (Boolean) -> Unit = {},
+    onBuildSupportReport: (() -> String)? = null,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val feedbackController = LocalFeedbackController.current
     val scope = rememberCoroutineScope()
 
     var showUnlinkDialog by remember { mutableStateOf(false) }
     var showSignOutDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showLicensesDialog by remember { mutableStateOf(false) }
+    var showReportDialog by remember { mutableStateOf(false) }
+    var reportSnapshot by remember { mutableStateOf("") }
+
+    var flagSecureEnabled by UiPreferencesStore.rememberFlagSecureEnabled(context)
+    var crashlyticsEnabled by UiPreferencesStore.rememberCrashlyticsEnabled(context)
+    val isBatteryUnrestricted = remember(context) {
+        DeviceLocationHelpers.isIgnoringBatteryOptimizations(context)
+    }
 
     val canUseDeviceAuth = remember(context) {
         val status = BiometricManager.from(context).canAuthenticate(
@@ -333,6 +360,42 @@ fun SettingsScreen(
                                 onCheckedChange = { enabled -> onSetAppLock(enabled) },
                                 enabled = canUseDeviceAuth,
                                 modifier = Modifier.appTestTag("app_lock_switch")
+                            )
+                        }
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                    ListItemRow(
+                        title = strings.str(R.string.flag_secure_label),
+                        subtitle = strings.str(R.string.flag_secure_subtitle),
+                        leadingIcon = Icons.Rounded.ScreenshotMonitor,
+                        trailing = {
+                            Switch(
+                                checked = flagSecureEnabled,
+                                onCheckedChange = { enabled ->
+                                    flagSecureEnabled = enabled
+                                    UiPreferencesStore.setFlagSecureEnabled(context, enabled)
+                                },
+                                modifier = Modifier.appTestTag("flag_secure_switch")
+                            )
+                        }
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                    ListItemRow(
+                        title = strings.str(R.string.crashlytics_toggle_label),
+                        subtitle = strings.str(R.string.crashlytics_toggle_subtitle),
+                        leadingIcon = Icons.Rounded.Security,
+                        trailing = {
+                            Switch(
+                                checked = crashlyticsEnabled,
+                                onCheckedChange = { enabled ->
+                                    crashlyticsEnabled = enabled
+                                    CrashReporter.applyCollectionPreference(context, enabled)
+                                },
+                                modifier = Modifier.appTestTag("crashlytics_switch")
                             )
                         }
                     )
@@ -571,6 +634,52 @@ fun SettingsScreen(
                         modifier = Modifier.appTestTag("open_link_check_button")
                     )
 
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                    ListItemRow(
+                        title = strings.str(R.string.report_problem_title),
+                        subtitle = strings.str(R.string.report_problem_subtitle),
+                        leadingIcon = Icons.Rounded.Feedback,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = {
+                            reportSnapshot = onBuildSupportReport?.invoke() ?: buildFallbackSupportReport(
+                                context = context,
+                                session = session,
+                                config = config,
+                                selectedBus = selectedBus,
+                                isHindi = strings.isHindi,
+                                isBatteryUnrestricted = isBatteryUnrestricted
+                            )
+                            showReportDialog = true
+                        },
+                        modifier = Modifier.appTestTag("report_problem_button")
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                    ListItemRow(
+                        title = strings.str(R.string.battery_opt_settings_title),
+                        subtitle = if (isBatteryUnrestricted) {
+                            strings.str(R.string.battery_opt_status_unrestricted)
+                        } else {
+                            strings.str(R.string.battery_opt_status_optimized)
+                        },
+                        leadingIcon = Icons.Rounded.BatteryStd,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = { openBatteryOptimizationSettings(context) },
+                        modifier = Modifier.appTestTag("battery_optimization_settings_row")
+                    )
+
                     if (!config.useFirestoreDataSource) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                         ListItemRow(
@@ -705,6 +814,20 @@ fun SettingsScreen(
         }
     }
 
+    if (showReportDialog) {
+        ReportProblemDialog(
+            reportText = reportSnapshot,
+            supportEmail = config.supportEmail,
+            onDismiss = { showReportDialog = false },
+            onCopied = {
+                feedbackController?.showSuccess(
+                    strings.str(R.string.report_problem_copied),
+                    isCritical = false
+                )
+            }
+        )
+    }
+
     // Account Deletion Progress / Re-auth / Error Dialog
     when (deletionState) {
         is AccountDeletionState.CheckingConnectivity,
@@ -714,14 +837,22 @@ fun SettingsScreen(
         is AccountDeletionState.DeletingAuthUser,
         is AccountDeletionState.WipingLocalData -> {
             val statusText = when (deletionState) {
-                is AccountDeletionState.CheckingConnectivity -> "Checking connection…"
-                is AccountDeletionState.EndingActiveTrip -> "Ending active trip…"
+                is AccountDeletionState.CheckingConnectivity ->
+                    strings.str(R.string.delete_checking_connectivity)
+                is AccountDeletionState.EndingActiveTrip ->
+                    strings.str(R.string.delete_ending_active_trip)
                 is AccountDeletionState.UnlinkingBuses ->
-                    "Unlinking buses (${deletionState.completed}/${deletionState.total})…"
+                    strings.str(
+                        R.string.delete_unlinking_buses_fmt,
+                        deletionState.completed,
+                        deletionState.total
+                    )
                 is AccountDeletionState.CleaningJoinRequests ->
                     strings.str(R.string.delete_cleaning_join_requests)
-                is AccountDeletionState.DeletingAuthUser -> "Deleting account…"
-                is AccountDeletionState.WipingLocalData -> "Cleaning local data…"
+                is AccountDeletionState.DeletingAuthUser ->
+                    strings.str(R.string.delete_deleting_account)
+                is AccountDeletionState.WipingLocalData ->
+                    strings.str(R.string.delete_cleaning_local_data)
                 else -> ""
             }
             AppDialog(
@@ -866,4 +997,58 @@ private fun openExternalUrl(context: android.content.Context, url: String) {
     } catch (_: Exception) {
         // Ignore if no browser installed
     }
+}
+
+private fun buildFallbackSupportReport(
+    context: android.content.Context,
+    session: DriverSessionInfo,
+    config: AppConfigState,
+    selectedBus: BusSummary?,
+    isHindi: Boolean,
+    isBatteryUnrestricted: Boolean
+): String {
+    val hasFine = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.ACCESS_FINE_LOCATION
+    ) == PackageManager.PERMISSION_GRANTED
+    val hasNotif = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+    } else {
+        true
+    }
+    return SupportReportBuilder.build(
+        SupportReportInput(
+            versionName = BuildConfig.VERSION_NAME,
+            versionCode = BuildConfig.VERSION_CODE,
+            sdkInt = Build.VERSION.SDK_INT,
+            manufacturer = Build.MANUFACTURER,
+            model = Build.MODEL,
+            languageCode = if (isHindi) "hi" else "en",
+            isDemoMode = !config.useFirestoreDataSource,
+            uidTail = session.uidTail,
+            busCount = if (selectedBus != null) 1 else 0,
+            hasSelectedBus = selectedBus != null,
+            selectedBusStatus = selectedBus?.status?.name ?: "NONE",
+            tripPhase = "UNKNOWN",
+            tripMode = "UNKNOWN",
+            tripPingsSent = 0,
+            dailyPingsSent = 0,
+            pendingBoardingCount = 0,
+            failedBoardingCount = 0,
+            pendingTripCount = 0,
+            appCheckState = config.appCheckState.name,
+            remoteConfigStatus = config.remoteConfigStatus.name,
+            hasFineLocation = hasFine,
+            hasNotificationPermission = hasNotif,
+            isIgnoringBatteryOptimizations = isBatteryUnrestricted,
+            isAccessPaused = false,
+            lastAccessErrorCode = null,
+            isNetworkOnline = true,
+            maskedErrors = MaskedErrorDiagnosticsStore.snapshot(context),
+            nowMs = System.currentTimeMillis()
+        )
+    )
 }

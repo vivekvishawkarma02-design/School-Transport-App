@@ -157,7 +157,7 @@ class TransportViewModel(
             firestoreBoardingRepository.clearAllLocal(); demoBoardingRepository.clearAllLocal()
             firestoreTripRepository.clearAllLocal(); demoTripRepository.clearAllLocal()
             demoDataSource.resetDemo(); DemoAccessSimulation.setMembershipRemoved(false)
-            accessMonitor.resetOnSignOut(); preferences.clearSessionAndData()
+            accessMonitor.resetOnSignOut(); preferences.clearSessionAndData(); tripStateMachine.clearPersistedTripData()
             planCoordinator.wipeAllOnSignOutOrDelete()
             GoogleAuthHelper.signOutSafely(appContext)
         },
@@ -502,35 +502,31 @@ class TransportViewModel(
         )
     }
 
-    fun startConfirmedTrip(bus: BusSummary, shift: RouteShift, onStarted: () -> Unit) {
-        val uid = _session.value.uid
-        if (uid.isBlank() || uid !in bus.driverUids) return
+    private fun launchTrip(bus: BusSummary, shift: RouteShift, resume: Boolean, onDone: () -> Unit, onExpired: () -> Unit = {}) {
+        val uid = _session.value.uid.takeIf { it.isNotBlank() && it in bus.driverUids } ?: return
         val isDemo = !configState.value.useFirestoreDataSource
-        val stops = resolveStopsForShift(bus, shift)
-        if (stops.isEmpty()) return
-
+        val stops = resolveStopsForShift(bus, shift).ifEmpty { return }
         val cfg = planCoordinator.effectiveConfig()
         val resolved = planCoordinator.resolveForBus(bus)
         val policyCfg = PingPolicyConfig.forResolvedPlan(cfg, resolved.effectiveTier, cfg.planGatingEnabled)
-        val locationSource = if (resolved.tripMode == TripMode.MANUAL || isDemo) {
-            DemoLocationWalkerSource(stops = stops, timeProvider = timeProvider)
-        } else {
-            PlayServicesLocationSource(appContext, timeProvider)
-        }
-
+        val effectiveMode = if (resume) tripState.value.unclosedTripRecovery?.tripMode ?: resolved.tripMode else resolved.tripMode
+        val src = if (effectiveMode == TripMode.MANUAL || isDemo) DemoLocationWalkerSource(stops, timeProvider) else PlayServicesLocationSource(appContext, timeProvider)
         viewModelScope.launch {
-            val res = tripStateMachine.startTrip(
-                bus = bus, driverUid = uid, shift = shift, stops = stops,
-                repository = activeLiveRepository(), locationSource = locationSource,
-                config = policyCfg, isDemoMode = isDemo,
-                tripMode = resolved.tripMode, vehicleTier = resolved.effectiveTier
-            )
-            if (res.isSuccess) {
-                planCoordinator.onTripStartedConsumeGateCreditsIfNeeded()
-                onStarted()
+            if (resume) {
+                val r = tripStateMachine.resumeInterruptedTrip(bus, uid, stops, activeLiveRepository(), src, policyCfg, isDemo, resolved.effectiveTier)
+                if (r.getOrNull() == true) onDone() else if (r.getOrNull() == false) onExpired()
+            } else {
+                val r = tripStateMachine.startTrip(bus, uid, shift, stops, activeLiveRepository(), src, policyCfg, isDemo, resolved.tripMode, resolved.effectiveTier)
+                if (r.isSuccess) { planCoordinator.onTripStartedConsumeGateCreditsIfNeeded(); onDone() }
             }
         }
     }
+
+    fun startConfirmedTrip(bus: BusSummary, shift: RouteShift, onStarted: () -> Unit) =
+        launchTrip(bus, shift, resume = false, onDone = onStarted)
+
+    fun resumeInterruptedTrip(bus: BusSummary, shift: RouteShift, onResumed: () -> Unit, onExpiredEnded: () -> Unit = {}) =
+        launchTrip(bus, shift, resume = true, onDone = onResumed, onExpired = onExpiredEnded)
 
     fun markManualStopReached(stopOrder: Int) = tripStateMachine.markManualStopReached(stopOrder)
     fun undoLastManualStop() = tripStateMachine.undoLastManualStop()
@@ -1108,7 +1104,7 @@ class TransportViewModel(
             firestoreBoardingRepository.clearAllLocal(); demoBoardingRepository.clearAllLocal()
             firestoreTripRepository.clearAllLocal(); demoTripRepository.clearAllLocal()
             demoDataSource.resetDemo(); DemoAccessSimulation.setMembershipRemoved(false)
-            accessMonitor.resetOnSignOut(); preferences.clearSessionAndData()
+            accessMonitor.resetOnSignOut(); preferences.clearSessionAndData(); tripStateMachine.clearPersistedTripData()
             planCoordinator.wipeAllOnSignOutOrDelete()
             _boardingRecords.value = emptyMap(); _activeUndo.value = null; _conflictNotice.value = null
             _historyState.value = TripHistoryUiState(); _selectedHistoryTrip.value = null; _endSummaryToDisplay.value = null

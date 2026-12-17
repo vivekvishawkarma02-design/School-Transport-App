@@ -1,8 +1,8 @@
 package com.example.data
 
 import android.content.Context
-import android.util.Log
 import com.example.BuildConfig
+import com.example.ui.design.UiPreferencesStore
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
@@ -212,6 +212,9 @@ class AppConfigManager(context: Context) {
     private var appCheckInstalled = false
 
     fun initializeAsync() {
+        MaskedErrorDiagnosticsStore.initialize(appContext)
+        CrashReporter.initialize(appContext)
+
         val rc = FirebaseRuntime.remoteConfigOrNull(appContext)
         if (rc == null) {
             _configState.value = _configState.value.copy(
@@ -221,9 +224,10 @@ class AppConfigManager(context: Context) {
             return
         }
 
-        // Configure Crashlytics non-PII collection
+        val userCrashEnabled = UiPreferencesStore.isCrashlyticsEnabled(appContext)
+        // Configure Crashlytics non-PII collection respecting user opt-out
         FirebaseRuntime.crashlyticsOrNull(appContext)?.let { crashlytics ->
-            crashlytics.setCrashlyticsCollectionEnabled(!BuildConfig.DEBUG)
+            crashlytics.setCrashlyticsCollectionEnabled(userCrashEnabled && !BuildConfig.DEBUG)
             crashlytics.setCustomKey("use_firestore_default", BuildConfig.USE_FIRESTORE_DATA_SOURCE)
         }
 
@@ -271,7 +275,14 @@ class AppConfigManager(context: Context) {
                 }
                 applyRemoteConfigValues(rc, status)
             } catch (e: Exception) {
-                Log.w(TAG, "Remote Config fetch failed, keeping safe defaults: ${e.message}")
+                CrashReporter.recordNonFatal(
+                    context = appContext,
+                    tag = TAG,
+                    errorCode = "REMOTE_CONFIG_FETCH_FAILED",
+                    operation = "remote_config",
+                    rawPathOrHint = "remote_config",
+                    throwable = e
+                )
                 _configState.value = _configState.value.copy(
                     remoteConfigStatus = RemoteConfigFetchStatus.FETCH_FAILED
                 )
@@ -408,7 +419,14 @@ class AppConfigManager(context: Context) {
             }
             if (BuildConfig.DEBUG) AppCheckState.ENABLED_DEBUG else AppCheckState.ENABLED_PLAY_INTEGRITY
         } catch (e: Exception) {
-            Log.w(TAG, "App Check installation failed: ${e.message}")
+            CrashReporter.recordNonFatal(
+                context = appContext,
+                tag = TAG,
+                errorCode = "APP_CHECK_INIT_FAILED",
+                operation = "app_check",
+                rawPathOrHint = "app_check",
+                throwable = e
+            )
             AppCheckState.INIT_ERROR
         }
     }

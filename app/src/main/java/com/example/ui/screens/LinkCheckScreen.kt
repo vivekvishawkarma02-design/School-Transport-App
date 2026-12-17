@@ -17,19 +17,28 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.BuildConfig
 import com.example.R
 import com.example.data.AppConfigState
 import com.example.data.BoardingSyncDiagnostics
 import com.example.data.DriverAccessMonitor
 import com.example.data.DriverAccessState
 import com.example.data.DriverUiDataState
+import com.example.data.LogScrubber
+import com.example.data.MaskedErrorDiagnosticsStore
 import com.example.data.SharedWriteBudget
+import com.example.data.SupportReportBuilder
+import com.example.data.SupportReportInput
 import com.example.data.TripHistoryDiagnostics
 import com.example.data.TripSessionState
 import com.example.domain.IstDateClassifier
@@ -40,11 +49,13 @@ import com.example.ui.DriverSessionInfo
 import com.example.ui.LocalAppStrings
 import com.example.ui.OrgJoinUiState
 import com.example.ui.PlanAndAdsUiState
+import com.example.ui.components.ReportProblemDialog
 import com.example.ui.components.appTestTag
 import com.example.ui.design.AppTopBar
 import com.example.ui.design.DesignSpacing
 import com.example.ui.design.InfoCard
 import com.example.ui.design.ScreenScaffold
+import com.example.ui.design.SecondaryButton
 
 @Composable
 fun LinkCheckScreen(
@@ -75,15 +86,23 @@ fun LinkCheckScreen(
         context,
         Manifest.permission.ACCESS_FINE_LOCATION
     ) == PackageManager.PERMISSION_GRANTED
-    val notifStatus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        if (ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-        ) "Granted" else "Not granted"
+    val hasNotifPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
     } else {
-        "Granted (API < 33)"
+        true
     }
+    val notifStatus = when {
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> "Granted (API < 33)"
+        hasNotifPerm -> "Granted"
+        else -> "Not granted"
+    }
+    val maskedErrors = remember(context, nowMs, diag.errorCode, tripState.lastErrorCode) {
+        MaskedErrorDiagnosticsStore.snapshot(context)
+    }
+    var showReportDialog by remember { mutableStateOf(false) }
 
     ScreenScaffold(
         modifier = modifier,
@@ -256,7 +275,7 @@ fun LinkCheckScreen(
                     DiagRow("Last trip error", tripState.lastErrorCode ?: "None")
                     if (!tripState.lastErrorMessage.isNullOrBlank()) {
                         Text(
-                            text = tripState.lastErrorMessage,
+                            text = LogScrubber.scrub(tripState.lastErrorMessage),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -345,7 +364,7 @@ fun LinkCheckScreen(
                         )
                         DiagRow("Error code", diag.errorCode ?: "NONE")
                         Text(
-                            text = diag.errorMessage.orEmpty(),
+                            text = LogScrubber.scrub(diag.errorMessage.orEmpty()),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -374,7 +393,7 @@ fun LinkCheckScreen(
                                 )
                             }
                             Text(
-                                text = warning,
+                                text = LogScrubber.scrub(warning),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -382,7 +401,94 @@ fun LinkCheckScreen(
                     }
                 }
             }
+
+            item {
+                InfoCard(modifier = Modifier.appTestTag("link_check_masked_errors_card")) {
+                    Text(
+                        text = strings.str(R.string.link_check_masked_errors_title, maskedErrors.size),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (maskedErrors.isEmpty()) {
+                        Text(
+                            text = strings.str(R.string.link_check_masked_errors_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        maskedErrors.reversed().forEachIndexed { idx, entry ->
+                            if (idx > 0) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                )
+                            }
+                            val ts = if (entry.timestampMs > 0L) {
+                                IstDateClassifier.formatIstTime(entry.timestampMs)
+                            } else {
+                                "—"
+                            }
+                            Text(
+                                text = "[$ts] ${entry.operation} · ${entry.pathPattern} · ${entry.errorCode}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    SecondaryButton(
+                        text = strings.str(R.string.report_problem_title),
+                        onClick = { showReportDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("link_check_report_problem_button")
+                    )
+                }
+            }
         }
+    }
+
+    if (showReportDialog) {
+        val reportText = remember(
+            nowMs, session.uidTail, dataState.buses.size, selectedBus?.status,
+            tripState.phase, boardingDiagnostics.pendingCount, maskedErrors
+        ) {
+            SupportReportBuilder.build(
+                SupportReportInput(
+                    versionName = BuildConfig.VERSION_NAME,
+                    versionCode = BuildConfig.VERSION_CODE,
+                    sdkInt = Build.VERSION.SDK_INT,
+                    manufacturer = Build.MANUFACTURER,
+                    model = Build.MODEL,
+                    languageCode = if (strings.isHindi) "hi" else "en",
+                    isDemoMode = !config.useFirestoreDataSource,
+                    uidTail = session.uidTail,
+                    busCount = dataState.buses.size,
+                    hasSelectedBus = selectedBus != null,
+                    selectedBusStatus = selectedBus?.status?.name ?: "NONE",
+                    tripPhase = tripState.phase.name,
+                    tripMode = tripState.tripMode.name,
+                    tripPingsSent = tripState.counters.pingsSent,
+                    dailyPingsSent = tripState.budgetSnapshot.busDailyPingsSent,
+                    pendingBoardingCount = boardingDiagnostics.pendingCount,
+                    failedBoardingCount = boardingDiagnostics.failedCount,
+                    pendingTripCount = tripHistoryDiagnostics.pendingTripsCount,
+                    appCheckState = config.appCheckState.name,
+                    remoteConfigStatus = config.remoteConfigStatus.name,
+                    hasFineLocation = hasFineLoc,
+                    hasNotificationPermission = hasNotifPerm,
+                    isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
+                    isAccessPaused = accessState.isPausedForAccess,
+                    lastAccessErrorCode = accessState.lastErrorCode,
+                    isNetworkOnline = !diag.isFromCache,
+                    maskedErrors = maskedErrors,
+                    nowMs = nowMs
+                )
+            )
+        }
+        ReportProblemDialog(
+            reportText = reportText,
+            supportEmail = config.supportEmail,
+            onDismiss = { showReportDialog = false }
+        )
     }
 }
 

@@ -426,4 +426,37 @@
     <string name="settings_section_legal">Legal &amp; About</string>
     <string name="vibration_feedback_label">Vibration feedback</string>
     <string name="vibration_feedback_subtitle">Gentle vibration when marking boarding, stops, or errors</string>
+
+    <!-- T8: Reliability, Diagnostics & Privacy -->
+    <string name="trip_recovery_resume">Resume trip</string>
+    <string name="trip_recovery_details">%1$s · Started %2$s · %3$s</string>
+    <string name="trip_recovery_mode_gps">GPS</string>
+    <string name="trip_recovery_mode_manual">Manual</string>
+    <string name="feedback_trip_resumed">Trip resumed</string>
+    <string name="feedback_back_online_syncing">Back online — syncing saved updates…</string>
+    <string name="battery_opt_guide_title">Keep live GPS active during trips</string>
+    <string name="battery_opt_guide_body">Some phones pause location when battery saver runs. You can optionally set this app to Unrestricted in Android battery settings.</string>
+    <string name="battery_opt_guide_open_settings">Open battery settings</string>
+    <string name="battery_opt_guide_not_now">Not now</string>
+    <string name="battery_opt_settings_title">Battery optimization</string>
+    <string name="battery_opt_status_unrestricted">Unrestricted</string>
+    <string name="battery_opt_status_optimized">Optimized (tap to open settings)</string>
+    <string name="flag_secure_label">Screen protection</string>
+    <string name="flag_secure_subtitle">Block screenshots and hide app preview in recent apps</string>
+    <string name="crashlytics_toggle_label">Crash reports</string>
+    <string name="crashlytics_toggle_subtitle">Send anonymized error codes to help fix crashes</string>
+    <string name="report_problem_title">Report a problem</string>
+    <string name="report_problem_subtitle">Copy or share a safe diagnostic summary</string>
+    <string name="report_problem_privacy_note">Contains app version, sync counters, and masked error codes only. No names, phone numbers, emails, or GPS coordinates are included.</string>
+    <string name="report_problem_copy">Copy report</string>
+    <string name="report_problem_copied">Diagnostic report copied</string>
+    <string name="report_problem_share">Send / Share</string>
+    <string name="report_problem_subject">School Transport — Diagnostic Report</string>
+    <string name="link_check_masked_errors_title">Recent Masked Errors (%1$d)</string>
+    <string name="link_check_masked_errors_empty">No recent errors recorded on this device.</string>
+    <string name="delete_checking_connectivity">Checking connection…</string>
+    <string name="delete_ending_active_trip">Ending active trip…</string>
+    <string name="delete_unlinking_buses_fmt">Unlinking buses (%1$d/%2$d)…</string>
+    <string name="delete_deleting_account">Deleting account…</string>
+    <string name="delete_cleaning_local_data">Cleaning local data…</string>
 </resources>

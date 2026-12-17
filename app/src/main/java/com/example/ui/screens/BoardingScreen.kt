@@ -279,7 +279,8 @@ fun BoardingScreen(
                 item {
                     OfflineBanner(
                         isVisible = true,
-                        pendingCount = state.syncDiagnostics.pendingCount
+                        pendingCount = state.syncDiagnostics.pendingCount,
+                        onRetry = onRetrySync
                     )
                 }
             }

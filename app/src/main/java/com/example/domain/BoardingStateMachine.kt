@@ -77,8 +77,27 @@ object BoardingStateMachine {
     fun normalizeShift(shift: RouteShift): RouteShift =
         if (shift == RouteShift.EVENING) RouteShift.EVENING else RouteShift.MORNING
 
+    /**
+     * Single canonical builder for `childBusStatus` Firestore document IDs.
+     * Kept as `{childKey}_{yyyyMMdd}` (IST) to match the active contract; changing
+     * this single expression updates every write and local cancellation path at once
+     * when a future contract introduces shift-aware IDs.
+     */
     fun docId(childKey: String, dateIst: IstDate): String =
         "${childKey}_${dateIst.toCompactString()}"
+
+    /**
+     * Builds a `childBusStatus` document ID from an ISO date string (`yyyy-MM-dd`) by
+     * delegating to [docId] so no duplicate ID format exists elsewhere in the codebase.
+     */
+    fun docIdFromIsoDate(childKey: String, dateIso: String): String {
+        val parsed = IstDateClassifier.parseIsoDateOrNull(dateIso)
+        return if (parsed != null) {
+            docId(childKey, parsed)
+        } else {
+            "${childKey}_${dateIso.replace("-", "")}"
+        }
+    }
 
     fun resolveStopsForShift(bus: BusSummary, shift: RouteShift): List<BoardingStopSection> {
         val allowedKeys = bus.allowedChildKeys()

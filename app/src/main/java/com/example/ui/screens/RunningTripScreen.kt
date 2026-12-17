@@ -86,6 +86,7 @@ import com.example.ui.design.DestructiveButton
 import com.example.ui.design.FloatingActionBar
 import com.example.ui.design.InfoCard
 import com.example.ui.design.LocalVibrationEnabled
+import com.example.ui.design.OfflineBanner
 import com.example.ui.design.PrimaryButton
 import com.example.ui.design.ScreenScaffold
 import com.example.ui.design.SecondaryButton
@@ -114,6 +115,7 @@ fun RunningTripScreen(
     boardingCounters: BoardingCounters = BoardingCounters(),
     timeProvider: TimeProvider = SystemTimeProvider,
     keepScreenOnEnabled: Boolean = true,
+    isNetworkOnline: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -283,6 +285,14 @@ fun RunningTripScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
             ) {
+                if (!isNetworkOnline && !tripState.isDemoMode && isManualMode) {
+                    item {
+                        OfflineBanner(
+                            isVisible = true,
+                            modifier = Modifier.appTestTag("running_trip_offline_banner")
+                        )
+                    }
+                }
                 // Status + Elapsed + Sync Chip Card (kept high-contrast, static, no shimmer, always above fold)
                 item {
                     InfoCard(modifier = Modifier.appTestTag("running_status_card")) {

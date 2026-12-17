@@ -142,6 +142,20 @@ class TripStateMachine(
         _completedTripSummary.value = null
     }
 
+    suspend fun clearPersistedTripData() = lifecycleMutex.withLock {
+        locationJob?.cancel()
+        locationJob = null
+        autoEndWatchdogJob?.cancel()
+        autoEndWatchdogJob = null
+        onStopPlatformService()
+        budget.clearAll()
+        activeBus = null
+        activeRepository = null
+        manualUndoToken = null
+        _completedTripSummary.value = null
+        _state.value = TripSessionState()
+    }
+
     fun buildEndSummaryPreview(
         boardedCount: Int,
         droppedCount: Int,
@@ -368,6 +382,182 @@ class TripStateMachine(
         return Result.success(Unit)
     }
 
+    /**
+     * Resumes a persisted unclosed trip after process death or device restart.
+     * Returns `Result.success(true)` when resumed, or `Result.success(false)` if the trip
+     * already exceeded [PingPolicyConfig.clampedTripMaxMinutes] and was cleanly auto-ended.
+     */
+    suspend fun resumeInterruptedTrip(
+        bus: BusSummary,
+        driverUid: String,
+        stops: List<BusStop>,
+        repository: BusLiveRepository,
+        locationSource: LocationSource,
+        config: PingPolicyConfig,
+        isDemoMode: Boolean,
+        vehicleTier: VehicleTier = VehicleTier.PAID
+    ): Result<Boolean> = lifecycleMutex.withLock {
+        if (_state.value.isTripActiveOrStarting) return Result.success(true)
+        val persisted = _state.value.unclosedTripRecovery
+            ?: budget.getPersistedActiveTrip()
+            ?: return Result.failure(IllegalStateException("NO_UNCLOSED_TRIP"))
+
+        if (driverUid.isBlank() ||
+            persisted.driverUid != driverUid ||
+            persisted.busKey != bus.busKey ||
+            driverUid !in bus.driverUids
+        ) {
+            return Result.failure(
+                DriverLinkRepository.LinkFailureException(
+                    LinkErrorMapper.fromLinkStatus(LinkErrorCode.PERMISSION_DENIED, "DRIVER_NOT_LINKED")
+                )
+            )
+        }
+        if (bus.status != BusStatus.ACTIVE || stops.isEmpty()) {
+            return Result.failure(
+                DriverLinkRepository.LinkFailureException(
+                    LinkErrorMapper.fromLinkStatus(LinkErrorCode.UNKNOWN, "BUS_NOT_READY_FOR_TRIP")
+                )
+            )
+        }
+
+        val nowMs = timeProvider.nowMs()
+        val maxDurationMs = config.clampedTripMaxMinutes * 60_000L
+        val elapsedMs = (nowMs - persisted.startedAtMs).coerceAtLeast(0L)
+        if (elapsedMs >= maxDurationMs) {
+            val endRes = recoverEndLocked(persisted, listOf(bus), repository)
+            return if (endRes.isSuccess) {
+                onTripAutoEndedNotice(true)
+                Result.success(false)
+            } else {
+                Result.failure(endRes.exceptionOrNull() ?: IllegalStateException("RECOVERY_END_FAILED"))
+            }
+        }
+
+        val orderedStops = stops.sortedBy { it.order }
+        val busLabel = bus.busName.ifBlank { bus.busNumber.ifBlank { bus.busKey } }
+        val hasCoords = orderedStops.any { it.hasCoordinates }
+        manualUndoToken = null
+        _completedTripSummary.value = null
+
+        if (persisted.tripMode == TripMode.MANUAL) {
+            activeBus = bus
+            activeRepository = null
+            pingPolicy.reset(tripStartedAtMs = persisted.startedAtMs)
+            summaryBuilder.reset(
+                orgId = bus.orgId,
+                busKey = bus.busKey,
+                tripId = persisted.tripId,
+                driverUid = driverUid,
+                shift = persisted.shift,
+                startedAtMs = persisted.startedAtMs,
+                stops = orderedStops,
+                isManualMode = true
+            )
+            _state.value = TripSessionState(
+                phase = TripLifecyclePhase.RUNNING,
+                busKey = bus.busKey,
+                orgId = bus.orgId,
+                busName = busLabel,
+                driverUid = driverUid,
+                tripId = persisted.tripId,
+                shift = persisted.shift,
+                stops = orderedStops,
+                startedAtMs = persisted.startedAtMs,
+                lastPingAtMs = persisted.lastPingAtMs,
+                nextStopOrder = orderedStops.firstOrNull()?.order,
+                hasStopCoordinates = hasCoords,
+                syncChip = TripSyncChip.SENDING_OK,
+                counters = PingPolicyCounters(),
+                budgetSnapshot = budget.snapshotFor(bus.busKey, 0),
+                budgetLimitNotice = false,
+                unclosedTripRecovery = null,
+                pendingOfflineEnd = _state.value.pendingOfflineEnd,
+                isDemoMode = isDemoMode,
+                tripMode = TripMode.MANUAL,
+                vehicleTier = vehicleTier
+            )
+            startAutoEndWatchdog(config.clampedTripMaxMinutes)
+            return Result.success(true)
+        }
+
+        val snap = budget.snapshotFor(bus.busKey, persisted.pingsSent)
+        if (persisted.pingsSent == 0 && !snap.canWritePing) {
+            _state.value = _state.value.copy(
+                budgetSnapshot = snap,
+                budgetLimitNotice = true,
+                lastErrorCode = "BUDGET_REACHED",
+                lastErrorMessage = "Daily ping budget reached for this bus"
+            )
+            return Result.failure(IllegalStateException("BUDGET_REACHED"))
+        }
+
+        activeBus = bus
+        activeRepository = repository
+        pingPolicy.updateConfig(config)
+        pingPolicy.reset(tripStartedAtMs = persisted.startedAtMs)
+        pingPolicy.restoreResumedState(
+            pingsSent = persisted.pingsSent,
+            lastSentAtMs = persisted.lastPingAtMs
+        )
+        desiredAccuracy.value = DesiredLocationAccuracy.BALANCED
+        repository.markExternalTripSession(persisted.tripId)
+        summaryBuilder.reset(
+            orgId = bus.orgId,
+            busKey = bus.busKey,
+            tripId = persisted.tripId,
+            driverUid = driverUid,
+            shift = persisted.shift,
+            startedAtMs = persisted.startedAtMs,
+            stops = orderedStops,
+            isManualMode = false
+        )
+
+        val hasStartedOnServer = persisted.pingsSent > 0 || persisted.lastPingAtMs != null
+        val restoredPhase = if (hasStartedOnServer) {
+            TripLifecyclePhase.RUNNING
+        } else {
+            TripLifecyclePhase.ACQUIRING_FIRST_FIX
+        }
+        val restoredChip = when {
+            !snap.canWritePing -> TripSyncChip.BUDGET_REACHED
+            !isDemoMode && !isOnlineProvider() -> TripSyncChip.WAITING_NETWORK
+            !hasStartedOnServer -> TripSyncChip.GPS_WEAK
+            else -> TripSyncChip.SENDING_OK
+        }
+        _state.value = TripSessionState(
+            phase = restoredPhase,
+            busKey = bus.busKey,
+            orgId = bus.orgId,
+            busName = busLabel,
+            driverUid = driverUid,
+            tripId = persisted.tripId,
+            shift = persisted.shift,
+            stops = orderedStops,
+            startedAtMs = persisted.startedAtMs,
+            lastPingAtMs = persisted.lastPingAtMs,
+            nextStopOrder = orderedStops.firstOrNull()?.order,
+            hasStopCoordinates = hasCoords,
+            syncChip = restoredChip,
+            counters = pingPolicy.currentCounters(),
+            budgetSnapshot = snap,
+            budgetLimitNotice = !snap.canWritePing,
+            unclosedTripRecovery = null,
+            pendingOfflineEnd = _state.value.pendingOfflineEnd,
+            isDemoMode = isDemoMode,
+            tripMode = TripMode.GPS,
+            vehicleTier = vehicleTier
+        )
+
+        onStartPlatformService(busLabel)
+        startAutoEndWatchdog(config.clampedTripMaxMinutes)
+        startLocationCollector(
+            bus, driverUid, persisted.shift, persisted.tripId,
+            orderedStops, repository, locationSource, isDemoMode
+        )
+        return Result.success(true)
+    }
+
     fun markManualStopReached(stopOrder: Int): Boolean {
         val current = _state.value
         if (current.phase != TripLifecyclePhase.RUNNING || current.tripMode != TripMode.MANUAL) {
@@ -426,7 +616,7 @@ class TripStateMachine(
             val maxDurationMs = tripMaxMinutes * 60_000L
             while (true) {
                 val started = _state.value.startedAtMs ?: break
-                val elapsed = timeProvider.nowMs() - started
+                val elapsed = (timeProvider.nowMs() - started).coerceAtLeast(0L)
                 if (elapsed >= maxDurationMs) {
                     autoEndWatchdogJob = null
                     scope.launch {
@@ -455,26 +645,75 @@ class TripStateMachine(
     ) {
         locationJob?.cancel()
         locationJob = scope.launch {
-            try {
-                locationSource.observeLocations(desiredAccuracy).collect { sample ->
-                    handleIncomingSample(
-                        sample = sample,
-                        bus = bus,
-                        driverUid = driverUid,
-                        shift = shift,
-                        tripId = tripId,
-                        orderedStops = orderedStops,
-                        repository = repository,
-                        isDemoMode = isDemoMode
-                    )
+            var backoffMs = 5_000L
+            var consecutiveErrors = 0
+            var consecutiveCompletions = 0
+            while (true) {
+                val active = _state.value
+                if (active.tripId != tripId || !active.isTripActiveOrStarting || active.phase == TripLifecyclePhase.ENDING) {
+                    break
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    lastErrorCode = "LOCATION_STREAM_ERROR",
-                    lastErrorMessage = e.message ?: "Location error"
-                )
+                try {
+                    locationSource.observeLocations(desiredAccuracy).collect { sample ->
+                        backoffMs = 5_000L
+                        consecutiveErrors = 0
+                        consecutiveCompletions = 0
+                        handleIncomingSample(
+                            sample = sample,
+                            bus = bus,
+                            driverUid = driverUid,
+                            shift = shift,
+                            tripId = tripId,
+                            orderedStops = orderedStops,
+                            repository = repository,
+                            isDemoMode = isDemoMode
+                        )
+                    }
+                    val after = _state.value
+                    if (after.tripId != tripId || !after.isTripActiveOrStarting || after.phase == TripLifecyclePhase.ENDING) {
+                        break
+                    }
+                    consecutiveCompletions++
+                    if (consecutiveCompletions > 3) break
+                    _state.value = after.copy(
+                        syncChip = TripSyncChip.GPS_WEAK,
+                        lastErrorCode = "LOCATION_STREAM_CLOSED"
+                    )
+                    delay(15_000L)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: SecurityException) {
+                    CrashReporter.recordNonFatal(
+                        tag = "TripStateMachine",
+                        errorCode = "LOCATION_PERMISSION_REVOKED",
+                        operation = "location",
+                        rawPathOrHint = "location",
+                        throwable = e
+                    )
+                    _state.value = _state.value.copy(
+                        syncChip = TripSyncChip.GPS_WEAK,
+                        lastErrorCode = "LOCATION_PERMISSION_REVOKED",
+                        lastErrorMessage = "Location permission revoked"
+                    )
+                    break
+                } catch (e: Exception) {
+                    CrashReporter.recordNonFatal(
+                        tag = "TripStateMachine",
+                        errorCode = "LOCATION_STREAM_ERROR",
+                        operation = "location",
+                        rawPathOrHint = "location",
+                        throwable = e
+                    )
+                    _state.value = _state.value.copy(
+                        syncChip = TripSyncChip.GPS_WEAK,
+                        lastErrorCode = "LOCATION_STREAM_ERROR",
+                        lastErrorMessage = LogScrubber.scrub(e.message ?: "Location error")
+                    )
+                    consecutiveErrors++
+                    if (consecutiveErrors > 8) break
+                    delay(backoffMs)
+                    backoffMs = (backoffMs * 2L).coerceAtMost(30_000L)
+                }
             }
         }
     }
@@ -836,6 +1075,14 @@ class TripStateMachine(
         val unclosed = _state.value.unclosedTripRecovery
             ?: budget.getPersistedActiveTrip()
             ?: return Result.success(BusLiveWriteResult.Success)
+        recoverEndLocked(unclosed, buses, repository)
+    }
+
+    private suspend fun recoverEndLocked(
+        unclosed: PersistedActiveTrip,
+        buses: List<BusSummary>,
+        repository: BusLiveRepository
+    ): Result<BusLiveWriteResult> {
         val bus = buses.firstOrNull { it.busKey == unclosed.busKey }
         val driverUids = bus?.driverUids ?: listOf(unclosed.driverUid)
 

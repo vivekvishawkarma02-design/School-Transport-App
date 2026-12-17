@@ -3,7 +3,6 @@ package com.example.data
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -121,13 +120,27 @@ object GoogleAuthHelper {
                 GoogleSignInOutcome.Error("Unexpected credential type received.")
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w(TAG, "Google Sign-In cancelled or dismissed: ${e.message}", e)
+            CrashReporter.recordNonFatal(
+                context = context,
+                tag = TAG,
+                errorCode = "AUTH_SIGN_IN_CANCELLED",
+                operation = "auth",
+                rawPathOrHint = "auth",
+                throwable = e
+            )
             GoogleSignInOutcome.Cancelled
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Google Sign-In failed", e)
-            GoogleSignInOutcome.Error(e.localizedMessage ?: "Google Sign-In failed")
+            CrashReporter.recordNonFatal(
+                context = context,
+                tag = TAG,
+                errorCode = "AUTH_SIGN_IN_FAILED",
+                operation = "auth",
+                rawPathOrHint = "auth",
+                throwable = e
+            )
+            GoogleSignInOutcome.Error(LogScrubber.scrub(e.localizedMessage).ifBlank { "Google Sign-In failed" })
         }
     }
 
@@ -140,7 +153,14 @@ object GoogleAuthHelper {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Firebase signInWithCredential failed", e)
+            CrashReporter.recordNonFatal(
+                context = context,
+                tag = TAG,
+                errorCode = "AUTH_CREDENTIAL_FAILED",
+                operation = "auth",
+                rawPathOrHint = "auth",
+                throwable = e
+            )
             Result.failure(e)
         }
     }
@@ -150,7 +170,14 @@ object GoogleAuthHelper {
             try {
                 CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to clear credential state: ${e.message}")
+                CrashReporter.recordNonFatal(
+                    context = context,
+                    tag = TAG,
+                    errorCode = "AUTH_CLEAR_STATE_FAILED",
+                    operation = "auth",
+                    rawPathOrHint = "auth",
+                    throwable = e
+                )
             } finally {
                 FirebaseRuntime.authOrNull(context)?.signOut()
             }

@@ -15,6 +15,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.data.CrashReporter
 import com.example.data.DataStoreTripBudgetStore
 import com.example.data.FirebaseRuntime
 import com.example.data.SharedWriteBudget
@@ -113,8 +114,15 @@ class BusTripForegroundService : Service() {
                     } else {
                         startForeground(NOTIFICATION_ID, notification)
                     }
-                } catch (_: Exception) {
-                    // Fallback gracefully in constrained/test environments
+                } catch (e: Exception) {
+                    CrashReporter.recordNonFatal(
+                        context = applicationContext,
+                        tag = "BusTripFgs",
+                        errorCode = "FGS_START_FAILED",
+                        operation = "service",
+                        rawPathOrHint = "location_service",
+                        throwable = e
+                    )
                 }
                 return START_NOT_STICKY
             }
@@ -205,8 +213,15 @@ class BusTripForegroundService : Service() {
             }
             try {
                 ContextCompat.startForegroundService(context.applicationContext, intent)
-            } catch (_: Exception) {
-                // Ignore if system/test blocks service launch
+            } catch (e: Exception) {
+                CrashReporter.recordNonFatal(
+                    context = context.applicationContext,
+                    tag = "BusTripFgs",
+                    errorCode = "FGS_START_FAILED",
+                    operation = "service",
+                    rawPathOrHint = "location_service",
+                    throwable = e
+                )
             }
         }
 

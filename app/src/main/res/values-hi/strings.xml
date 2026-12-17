@@ -425,4 +425,37 @@
     <string name="settings_section_legal">ऐप जानकारी और कानूनी</string>
     <string name="vibration_feedback_label">कंपन फीडबैक</string>
     <string name="vibration_feedback_subtitle">बोर्डिंग, स्टॉप या त्रुटि पर हल्का कंपन</string>
+
+    <!-- T8: विश्वसनीयता, जांच और गोपनीयता -->
+    <string name="trip_recovery_resume">ट्रिप फिर से शुरू करें</string>
+    <string name="trip_recovery_details">%1$s · शुरू %2$s · %3$s</string>
+    <string name="trip_recovery_mode_gps">GPS</string>
+    <string name="trip_recovery_mode_manual">मैनुअल</string>
+    <string name="feedback_trip_resumed">ट्रिप फिर से शुरू हो गई</string>
+    <string name="feedback_back_online_syncing">इंटरनेट वापस आ गया — सहेजे गए अपडेट सिंक हो रहे हैं…</string>
+    <string name="battery_opt_guide_title">ट्रिप के दौरान लाइव GPS चालू रखें</string>
+    <string name="battery_opt_guide_body">कुछ फ़ोन बैटरी सेवर के समय लोकेशन रोक देते हैं। आप चाहें तो Android बैटरी सेटिंग्स में इस ऐप को Unrestricted चुन सकते हैं।</string>
+    <string name="battery_opt_guide_open_settings">बैटरी सेटिंग्स खोलें</string>
+    <string name="battery_opt_guide_not_now">अभी नहीं</string>
+    <string name="battery_opt_settings_title">बैटरी ऑप्टिमाइज़ेशन</string>
+    <string name="battery_opt_status_unrestricted">बिना रोक-टोक (Unrestricted)</string>
+    <string name="battery_opt_status_optimized">ऑप्टिमाइज़्ड (सेटिंग्स खोलने के लिए टैप करें)</string>
+    <string name="flag_secure_label">स्क्रीन सुरक्षा</string>
+    <string name="flag_secure_subtitle">स्क्रीनशॉट रोकें और रीसेंट ऐप्स में प्रीव्यू छिपाएं</string>
+    <string name="crashlytics_toggle_label">क्रैश रिपोर्ट</string>
+    <string name="crashlytics_toggle_subtitle">क्रैश ठीक करने में मदद के लिए बिना निजी जानकारी वाले त्रुटि कोड भेजें</string>
+    <string name="report_problem_title">समस्या की रिपोर्ट करें</string>
+    <string name="report_problem_subtitle">सुरक्षित जांच सारांश कॉपी या शेयर करें</string>
+    <string name="report_problem_privacy_note">इसमें केवल ऐप वर्ज़न, सिंक संख्या और मास्क किए गए त्रुटि कोड होते हैं। कोई नाम, फ़ोन नंबर, ईमेल या GPS लोकेशन शामिल नहीं है।</string>
+    <string name="report_problem_copy">रिपोर्ट कॉपी करें</string>
+    <string name="report_problem_copied">जांच रिपोर्ट कॉपी हो गई</string>
+    <string name="report_problem_share">भेजें / शेयर करें</string>
+    <string name="report_problem_subject">School Transport — जांच रिपोर्ट</string>
+    <string name="link_check_masked_errors_title">हाल की मास्क की गई त्रुटियाँ (%1$d)</string>
+    <string name="link_check_masked_errors_empty">इस फ़ोन पर हाल ही में कोई त्रुटि दर्ज नहीं हुई है।</string>
+    <string name="delete_checking_connectivity">इंटरनेट कनेक्शन जाँचा जा रहा है…</string>
+    <string name="delete_ending_active_trip">चालू ट्रिप समाप्त की जा रही है…</string>
+    <string name="delete_unlinking_buses_fmt">बसें अनलिंक हो रही हैं (%1$d/%2$d)…</string>
+    <string name="delete_deleting_account">खाता हटाया जा रहा है…</string>
+    <string name="delete_cleaning_local_data">फ़ोन का स्थानीय डेटा साफ़ हो रहा है…</string>
 </resources>

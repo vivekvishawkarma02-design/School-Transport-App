@@ -66,9 +66,32 @@ import com.example.ui.design.StatusTone
 fun TripRecoveryCard(
     recovery: PersistedActiveTrip,
     onRecoverInterruptedTrip: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onResumeInterruptedTrip: (() -> Unit)? = null,
+    busName: String? = null
 ) {
     val strings = LocalAppStrings.current
+    val shiftLabel = when (recovery.shift) {
+        RouteShift.MORNING -> strings.str(R.string.shift_morning)
+        RouteShift.EVENING -> strings.str(R.string.shift_evening)
+        RouteShift.BOTH -> strings.str(R.string.shift_morning)
+    }
+    val startedTime = remember(recovery.startedAtMs) {
+        IstDateClassifier.formatIstTime(recovery.startedAtMs)
+    }
+    val modeLabel = if (recovery.tripMode == TripMode.MANUAL) {
+        strings.str(R.string.trip_recovery_mode_manual)
+    } else {
+        strings.str(R.string.trip_recovery_mode_gps)
+    }
+    val detailLine = buildString {
+        if (!busName.isNullOrBlank()) {
+            append(busName)
+            append(" · ")
+        }
+        append(strings.str(R.string.trip_recovery_details, shiftLabel, startedTime, modeLabel))
+    }
+
     InfoCard(
         modifier = modifier.appTestTag("trip_recovery_card"),
         containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
@@ -98,7 +121,22 @@ fun TripRecoveryCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Text(
+                    text = detailLine,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
+        }
+        if (onResumeInterruptedTrip != null) {
+            PrimaryButton(
+                text = strings.str(R.string.trip_recovery_resume),
+                onClick = onResumeInterruptedTrip,
+                leadingIcon = Icons.Rounded.PlayArrow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .appTestTag("resume_trip_button")
+            )
         }
         DestructiveButton(
             text = strings.str(R.string.trip_recovery_end_now),

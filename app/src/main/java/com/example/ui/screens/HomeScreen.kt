@@ -38,6 +38,7 @@ import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
 import com.example.ui.RewardedGateDialogState
 import com.example.ui.components.AccessInactiveTopBanner
+import com.example.ui.components.BatteryOptimizationGuideCard
 import com.example.ui.components.BusSummaryHeaderCard
 import com.example.ui.components.DriverChecksCard
 import com.example.ui.components.HomeBoardingAndHistoryCard
@@ -78,6 +79,10 @@ fun HomeScreen(
     onStartTripClick: (BusSummary, RouteShift) -> Unit = { _, _ -> },
     onViewRunningTrip: () -> Unit = {},
     onRecoverInterruptedTrip: () -> Unit = {},
+    onResumeInterruptedTrip: (() -> Unit)? = null,
+    showBatteryOptGuide: Boolean = false,
+    onOpenBatterySettings: () -> Unit = {},
+    onDismissBatteryOptGuide: () -> Unit = {},
     boardingDiagnostics: BoardingSyncDiagnostics = BoardingSyncDiagnostics(),
     tripHistoryDiagnostics: TripHistoryDiagnostics = TripHistoryDiagnostics(),
     onOpenBoarding: () -> Unit = {},
@@ -153,16 +158,31 @@ fun HomeScreen(
                     item {
                         OfflineBanner(
                             isVisible = true,
-                            pendingCount = boardingDiagnostics.pendingCount + tripHistoryDiagnostics.pendingTripsCount
+                            pendingCount = boardingDiagnostics.pendingCount + tripHistoryDiagnostics.pendingTripsCount,
+                            onRetry = onRetry
                         )
                     }
                 }
 
                 tripState.unclosedTripRecovery?.let { recovery ->
                     item {
+                        val recoveryBusName = dataState.buses
+                            .firstOrNull { it.busKey == recovery.busKey }
+                            ?.let { it.busName.ifBlank { it.busNumber.ifBlank { it.busKey } } }
                         TripRecoveryCard(
                             recovery = recovery,
-                            onRecoverInterruptedTrip = onRecoverInterruptedTrip
+                            onRecoverInterruptedTrip = onRecoverInterruptedTrip,
+                            onResumeInterruptedTrip = onResumeInterruptedTrip,
+                            busName = recoveryBusName
+                        )
+                    }
+                }
+
+                if (showBatteryOptGuide) {
+                    item {
+                        BatteryOptimizationGuideCard(
+                            onOpenSettings = onOpenBatterySettings,
+                            onDismiss = onDismissBatteryOptGuide
                         )
                     }
                 }

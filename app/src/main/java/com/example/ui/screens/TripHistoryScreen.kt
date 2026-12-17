@@ -127,6 +127,7 @@ fun TripHistoryScreen(
                         OfflineBanner(
                             isVisible = true,
                             message = strings.str(R.string.trip_history_offline_note),
+                            onRetry = onRefresh,
                             modifier = Modifier.appTestTag("trip_history_offline_card")
                         )
                     }

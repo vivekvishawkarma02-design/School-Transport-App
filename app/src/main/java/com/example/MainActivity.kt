@@ -5,23 +5,13 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -36,7 +26,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -57,23 +46,30 @@ import com.example.ads.TransportBannerSlot
 import com.example.data.AccountDeletionState
 import com.example.data.AppLanguage
 import com.example.data.DataSourceKind
+import com.example.data.DriverPreferences
 import com.example.data.FirebaseRuntime
 import com.example.data.GoogleAuthHelper
 import com.example.data.TripLifecyclePhase
 import com.example.domain.BoardingStateMachine
-import com.example.model.BoardingStatus
 import com.example.model.RouteShift
+import com.example.model.TripMode
 import com.example.ui.LocalAppStrings
 import com.example.ui.OrgJoinViewModel
 import com.example.ui.ProvideAppLanguage
 import com.example.ui.TransportViewModel
+import com.example.ui.components.AppLockGateScreen
+import com.example.ui.components.NetworkConnectivityEffect
 import com.example.ui.components.TransportBackdrop
-import com.example.ui.components.TransportCard
+import com.example.ui.components.WindowSecurityEffect
+import com.example.ui.components.buildSupportReportFromApp
+import com.example.ui.components.canResumeTripImmediately
+import com.example.ui.components.classifyBannerFeedback
+import com.example.ui.components.openBatteryOptimizationSettings
 import com.example.ui.design.FeedbackHost
+import com.example.ui.design.FeedbackKind
 import com.example.ui.design.LocalFeedbackController
 import com.example.ui.design.LocalVibrationEnabled
 import com.example.ui.design.MainNavTab
-import com.example.ui.design.PrimaryButton
 import com.example.ui.design.TripHubScreen
 import com.example.ui.design.TransportFiveTabBottomBar
 import com.example.ui.design.UiPreferencesStore
@@ -114,7 +110,7 @@ object AppRoutes {
     const val ADD_BUS = "add_bus"
     const val LINK_CHECK = "link_check"
     const val STOP_DETAIL = "stop_detail/{routeIndex}/{stopOrder}"
-    const val TRIP_CONSENT = "trip_consent/{busKey}/{shift}"
+    const val TRIP_CONSENT = "trip_consent/{busKey}/{shift}?resume={resume}"
     const val TRIP_RUNNING = "trip_running"
     const val BOARDING_BASE = "boarding"
     const val BOARDING = "boarding?stopOrder={stopOrder}"
@@ -125,8 +121,8 @@ object AppRoutes {
     fun stopDetail(routeIndex: Int, stopOrder: Int): String =
         "stop_detail/$routeIndex/$stopOrder"
 
-    fun tripConsent(busKey: String, shift: RouteShift): String =
-        "trip_consent/${Uri.encode(busKey)}/${shift.name}"
+    fun tripConsent(busKey: String, shift: RouteShift, resume: Boolean = false): String =
+        "trip_consent/${Uri.encode(busKey)}/${shift.name}?resume=$resume"
 
     fun boarding(stopOrder: Int? = null): String =
         if (stopOrder != null) "$BOARDING_BASE?stopOrder=$stopOrder" else BOARDING_BASE
@@ -286,10 +282,38 @@ private fun SchoolTransportRoot(
                 LocalVibrationEnabled provides vibrationEnabled
             ) {
                 val strings = LocalAppStrings.current
+                WindowSecurityEffect(activity = activity)
+                NetworkConnectivityEffect(
+                    enabled = session.uid.isNotBlank() && isAppForeground && config.useFirestoreDataSource
+                ) { becameOnline ->
+                    if (becameOnline) {
+                        val pendingTotal = boardingDiagnostics.pendingCount + tripHistoryDiagnostics.pendingTripsCount
+                        viewModel.onForegroundChanged(true)
+                        if (dataState.failure != null) viewModel.retrySync()
+                        if (pendingTotal > 0) {
+                            feedbackController.showInfo(
+                                strings.str(R.string.feedback_back_online_syncing),
+                                isCritical = false
+                            )
+                        }
+                    } else {
+                        viewModel.refreshNetworkConnectivity()
+                    }
+                }
                 LaunchedEffect(bannerMessage) {
                     val msg = bannerMessage
                     if (!msg.isNullOrBlank()) {
-                        feedbackController.showSuccess(msg, isCritical = true)
+                        val kind = classifyBannerFeedback(
+                            message = msg,
+                            offlineEndMessage = strings.str(R.string.trip_ended_offline_banner),
+                            autoEndedMessage = strings.str(R.string.trip_auto_ended_banner),
+                            offlineQueuedMessage = strings.str(R.string.feedback_offline_queued)
+                        )
+                        when (kind) {
+                            FeedbackKind.ERROR -> feedbackController.showError(msg, isCritical = true)
+                            FeedbackKind.INFO -> feedbackController.showInfo(msg, isCritical = true)
+                            else -> feedbackController.showSuccess(msg, isCritical = true)
+                        }
                         viewModel.dismissBanner()
                     }
                 }
@@ -462,11 +486,22 @@ private fun SchoolTransportRoot(
                                     popExitTransition = { transportPopExitTransition(motion.reduceMotion, slidePx) }
                                 ) {
                                     composable(AppRoutes.HOME) {
+                                        val isDemoHome = !config.useFirestoreDataSource ||
+                                            dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO
+                                        val recovery = tripState.unclosedTripRecovery
+                                        val recoveryBus = recovery?.let { rec -> dataState.buses.firstOrNull { it.busKey == rec.busKey } }
+                                        var batteryGuideSeen by UiPreferencesStore.rememberBooleanPref(
+                                            DriverPreferences.KEY_BATTERY_OPT_GUIDE_SEEN, false, context
+                                        )
+                                        val showBatteryGuide = selectedBus != null && !isDemoHome &&
+                                            session.uid.isNotBlank() && session.uid in selectedBus!!.driverUids &&
+                                            !tripState.isTripActiveOrStarting &&
+                                            planAndAdsState.resolvedPlan.tripMode == TripMode.GPS &&
+                                            !batteryGuideSeen && !viewModel.isIgnoringBatteryOptimizations()
                                         HomeScreen(
                                             dataState = dataState,
                                             selectedBus = selectedBus,
-                                            isDemoSource = !config.useFirestoreDataSource ||
-                                                dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO,
+                                            isDemoSource = isDemoHome,
                                             onSelectBus = { viewModel.selectBus(it) },
                                             onNavigateAddBus = navigateAddBusGated,
                                             onOpenStop = { routeIdx, stopOrder ->
@@ -493,6 +528,32 @@ private fun SchoolTransportRoot(
                                                 onlineMessage = strings.str(R.string.trip_ended_banner),
                                                 offlineQueuedMessage = strings.str(R.string.trip_ended_offline_banner)
                                             )
+                                        },
+                                        onResumeInterruptedTrip = if (recovery != null && recoveryBus != null) {
+                                            {
+                                                if (canResumeTripImmediately(context, isDemoHome, recovery.tripMode)) {
+                                                    viewModel.resumeInterruptedTrip(
+                                                        bus = recoveryBus, shift = recovery.shift,
+                                                        onResumed = {
+                                                            feedbackController.showSuccess(strings.str(R.string.feedback_trip_resumed), isCritical = true)
+                                                            navController.navigate(AppRoutes.TRIP_RUNNING)
+                                                        },
+                                                        onExpiredEnded = {
+                                                            feedbackController.showInfo(strings.str(R.string.trip_auto_ended_banner), isCritical = true)
+                                                        }
+                                                    )
+                                                } else {
+                                                    navController.navigate(AppRoutes.tripConsent(recoveryBus.busKey, recovery.shift, resume = true))
+                                                }
+                                            }
+                                        } else null,
+                                        showBatteryOptGuide = showBatteryGuide,
+                                        onOpenBatterySettings = {
+                                            batteryGuideSeen = true; UiPreferencesStore.setBatteryOptGuideSeen(context, true)
+                                            openBatteryOptimizationSettings(context)
+                                        },
+                                        onDismissBatteryOptGuide = {
+                                            batteryGuideSeen = true; UiPreferencesStore.setBatteryOptGuideSeen(context, true)
                                         },
                                         boardingDiagnostics = boardingDiagnostics,
                                         tripHistoryDiagnostics = tripHistoryDiagnostics,
@@ -587,7 +648,9 @@ private fun SchoolTransportRoot(
                                                 launchSingleTop = true
                                             }
                                         },
-                                        hasAdBannerBelow = isBannerShown
+                                        hasAdBannerBelow = isBannerShown,
+                                        isNetworkOnline = isNetworkOnline,
+                                        onRetrySync = { viewModel.retrySync() }
                                     )
                                 }
 
@@ -648,6 +711,13 @@ private fun SchoolTransportRoot(
                                         onSetVibrationFeedback = { enabled ->
                                             vibrationEnabled = enabled
                                             UiPreferencesStore.saveVibrationEnabled(context, enabled)
+                                        },
+                                        onBuildSupportReport = {
+                                            buildSupportReportFromApp(
+                                                context, session, config, dataState.buses.size, selectedBus,
+                                                tripState, boardingDiagnostics, tripHistoryDiagnostics,
+                                                accessState, isNetworkOnline, strings.isHindi
+                                            )
                                         }
                                     )
                                 }
@@ -827,11 +897,13 @@ private fun SchoolTransportRoot(
                                     route = AppRoutes.TRIP_CONSENT,
                                     arguments = listOf(
                                         navArgument("busKey") { type = NavType.StringType },
-                                        navArgument("shift") { type = NavType.StringType }
+                                        navArgument("shift") { type = NavType.StringType },
+                                        navArgument("resume") { type = NavType.BoolType; defaultValue = false }
                                     )
                                 ) { entry ->
                                     val busKey = entry.arguments?.getString("busKey").orEmpty()
                                     val shiftName = entry.arguments?.getString("shift").orEmpty()
+                                    val isResume = entry.arguments?.getBoolean("resume") ?: false
                                     val shift = enumValues<RouteShift>().firstOrNull { it.name == shiftName }
                                         ?: RouteShift.MORNING
                                     val bus = dataState.buses.firstOrNull { it.busKey == busKey } ?: selectedBus
@@ -839,22 +911,32 @@ private fun SchoolTransportRoot(
                                         LaunchedEffect(Unit) { navController.popBackStack() }
                                     } else {
                                         val consentPlan = viewModel.planCoordinator.resolveForBus(bus)
+                                        val consentMode = if (isResume) tripState.unclosedTripRecovery?.tripMode ?: consentPlan.tripMode else consentPlan.tripMode
                                         TripConsentFlowScreen(
                                             bus = bus,
                                             shift = shift,
                                             locationNoticeUrl = config.locationNoticeUrl,
                                             isDemoMode = !config.useFirestoreDataSource ||
                                                 dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO,
-                                            tripMode = consentPlan.tripMode,
+                                            tripMode = consentMode,
                                             onAllReadyStartTrip = {
-                                                viewModel.startConfirmedTrip(bus, shift) {
-                                                    feedbackController.showSuccess(
-                                                        strings.str(R.string.feedback_trip_started),
-                                                        isCritical = true
-                                                    )
+                                                val goRunning: (Int) -> Unit = { msgRes ->
+                                                    feedbackController.showSuccess(strings.str(msgRes), isCritical = true)
                                                     navController.navigate(AppRoutes.TRIP_RUNNING) {
                                                         popUpTo(AppRoutes.TRIP_CONSENT) { inclusive = true }
                                                     }
+                                                }
+                                                if (isResume) {
+                                                    viewModel.resumeInterruptedTrip(
+                                                        bus, shift,
+                                                        onResumed = { goRunning(R.string.feedback_trip_resumed) },
+                                                        onExpiredEnded = {
+                                                            feedbackController.showInfo(strings.str(R.string.trip_auto_ended_banner), isCritical = true)
+                                                            navController.popBackStack()
+                                                        }
+                                                    )
+                                                } else {
+                                                    viewModel.startConfirmedTrip(bus, shift) { goRunning(R.string.feedback_trip_started) }
                                                 }
                                             },
                                             onBack = { navController.popBackStack() }
@@ -918,7 +1000,8 @@ private fun SchoolTransportRoot(
                                             )
                                         },
                                         onBack = { navController.popBackStack() },
-                                        boardingCounters = boardingScreenState.counters
+                                        boardingCounters = boardingScreenState.counters,
+                                        isNetworkOnline = isNetworkOnline
                                     )
                                 }
 
@@ -940,36 +1023,21 @@ private fun SchoolTransportRoot(
                                         onRetrySync = { viewModel.retryBoardingSync() },
                                         onMarkStudent = { student, stopOrder, targetStatus ->
                                             viewModel.markStudentStatus(student, stopOrder, targetStatus)
-                                            val statusWord = when (targetStatus) {
-                                                BoardingStatus.BOARDED -> strings.str(R.string.boarding_status_boarded)
-                                                BoardingStatus.DROPPED -> strings.str(R.string.boarding_status_dropped)
-                                                BoardingStatus.ABSENT -> strings.str(R.string.boarding_status_absent)
-                                                else -> strings.str(R.string.boarding_status_not_boarded)
+                                            if (!boardingScreenState.isNetworkOnline && !boardingScreenState.isDemoMode) {
+                                                feedbackController.showInfo(strings.str(R.string.feedback_offline_queued), isCritical = true)
                                             }
-                                            feedbackController.showUndo(
-                                                message = "${student.childName}: $statusWord",
-                                                undoLabel = strings.str(R.string.boarding_undo_button),
-                                                onUndo = { viewModel.undoLastBoardingMark() },
-                                                isCritical = true
-                                            )
                                         },
                                         onMarkStopAllBoarded = { stop ->
                                             viewModel.markStopAllBoarded(stop)
-                                            feedbackController.showUndo(
-                                                message = stop.stopName,
-                                                undoLabel = strings.str(R.string.boarding_undo_button),
-                                                onUndo = { viewModel.undoLastBoardingMark() },
-                                                isCritical = true
-                                            )
+                                            if (!boardingScreenState.isNetworkOnline && !boardingScreenState.isDemoMode) {
+                                                feedbackController.showInfo(strings.str(R.string.feedback_offline_queued), isCritical = true)
+                                            }
                                         },
                                         onMarkSchoolDropAll = { schoolStopOrder ->
                                             viewModel.markSchoolDropAll(schoolStopOrder)
-                                            feedbackController.showUndo(
-                                                message = strings.str(R.string.boarding_status_dropped),
-                                                undoLabel = strings.str(R.string.boarding_undo_button),
-                                                onUndo = { viewModel.undoLastBoardingMark() },
-                                                isCritical = true
-                                            )
+                                            if (!boardingScreenState.isNetworkOnline && !boardingScreenState.isDemoMode) {
+                                                feedbackController.showInfo(strings.str(R.string.feedback_offline_queued), isCritical = true)
+                                            }
                                         },
                                         onUndoLast = { viewModel.undoLastBoardingMark() },
                                         onDismissConflict = { viewModel.dismissConflictNotice() },
@@ -987,12 +1055,11 @@ private fun SchoolTransportRoot(
                                             BoardingStateMachine.resolveStopsForShift(bus, summary.shift).map { it.stop }
                                         }.orEmpty()
                                         LaunchedEffect(summary.tripId) {
-                                            val msg = if (summary.isPendingUpload) {
-                                                strings.str(R.string.feedback_offline_queued)
+                                            if (summary.isPendingUpload) {
+                                                feedbackController.showInfo(strings.str(R.string.feedback_offline_queued), isCritical = true)
                                             } else {
-                                                strings.str(R.string.feedback_trip_saved)
+                                                feedbackController.showSuccess(strings.str(R.string.feedback_trip_saved), isCritical = true)
                                             }
-                                            feedbackController.showSuccess(msg, isCritical = true)
                                         }
                                         EndOfTripSummaryScreen(
                                             summary = summary,
@@ -1063,78 +1130,6 @@ private fun SchoolTransportRoot(
         }
     }
 }
-}
-
-@Composable
-private fun AppLockGateScreen(
-    activity: FragmentActivity,
-    onUnlocked: () -> Unit
-) {
-    val strings = LocalAppStrings.current
-
-    fun launchBiometricPrompt() {
-        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
-            BiometricManager.Authenticators.BIOMETRIC_WEAK or
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        val manager = BiometricManager.from(activity)
-        if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
-            onUnlocked()
-            return
-        }
-        val executor = ContextCompat.getMainExecutor(activity)
-        val prompt = BiometricPrompt(
-            activity,
-            executor,
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    onUnlocked()
-                }
-            }
-        )
-        val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(strings.str(R.string.app_lock_prompt_title))
-            .setSubtitle(strings.str(R.string.app_lock_prompt_subtitle))
-            .setAllowedAuthenticators(authenticators)
-            .build()
-        prompt.authenticate(promptInfo)
-    }
-
-    LaunchedEffect(Unit) {
-        launchBiometricPrompt()
-    }
-
-    TransportBackdrop(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(24.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            TransportCard {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(40.dp)
-                    )
-                    Text(
-                        text = strings.str(R.string.app_lock_locked_title),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                    PrimaryButton(
-                        text = strings.str(R.string.app_lock_unlock_button),
-                        onClick = { launchBiometricPrompt() },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        }
-    }
 }
 
 private fun mapRouteToAdSurface(route: String): AdScreenSurface = when {

@@ -148,6 +148,15 @@ class PingPolicy(
         counters = PingPolicyCounters()
     }
 
+    fun restoreResumedState(pingsSent: Int, lastSentAtMs: Long?) {
+        counters = counters.copy(pingsSent = pingsSent.coerceAtLeast(0))
+        val safeLastSent = lastSentAtMs?.takeIf { it > 0L } ?: 0L
+        this.lastSentAtMs = safeLastSent
+        if (safeLastSent > 0L) {
+            lastGoodFixOrStartMs = safeLastSent
+        }
+    }
+
     fun currentCounters(): PingPolicyCounters = counters
 
     fun evaluate(

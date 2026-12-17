@@ -574,7 +574,8 @@ fun OfflineBanner(
     isVisible: Boolean,
     modifier: Modifier = Modifier,
     pendingCount: Int = 0,
-    message: String? = null
+    message: String? = null,
+    onRetry: (() -> Unit)? = null
 ) {
     if (!isVisible) return
     val strings = LocalAppStrings.current
@@ -612,6 +613,13 @@ fun OfflineBanner(
                 color = transportColors.onWarningContainer,
                 modifier = Modifier.weight(1f)
             )
+            if (onRetry != null) {
+                TextActionButton(
+                    text = strings.str(R.string.action_retry),
+                    onClick = onRetry,
+                    modifier = Modifier.appTestTag("offline_banner_retry_button")
+                )
+            }
         }
     }
 }

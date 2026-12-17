@@ -37,18 +37,76 @@ object UiPreferencesStore {
 
     fun saveVibrationEnabled(context: Context, enabled: Boolean) = setVibrationEnabled(context, enabled)
 
+    fun isCrashlyticsEnabled(context: Context): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        return prefs.getBoolean(DriverPreferences.KEY_CRASHLYTICS_ENABLED, true)
+    }
+
+    fun setCrashlyticsEnabled(context: Context, enabled: Boolean) {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        prefs.edit().putBoolean(DriverPreferences.KEY_CRASHLYTICS_ENABLED, enabled).apply()
+    }
+
+    fun isFlagSecureEnabled(context: Context): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        return prefs.getBoolean(DriverPreferences.KEY_FLAG_SECURE_ENABLED, false)
+    }
+
+    fun setFlagSecureEnabled(context: Context, enabled: Boolean) {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        prefs.edit().putBoolean(DriverPreferences.KEY_FLAG_SECURE_ENABLED, enabled).apply()
+    }
+
+    fun hasSeenBatteryOptGuide(context: Context): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        return prefs.getBoolean(DriverPreferences.KEY_BATTERY_OPT_GUIDE_SEEN, false)
+    }
+
+    fun setBatteryOptGuideSeen(context: Context, seen: Boolean) {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        prefs.edit().putBoolean(DriverPreferences.KEY_BATTERY_OPT_GUIDE_SEEN, seen).apply()
+    }
+
     @Composable
-    fun rememberVibrationEnabled(context: Context = LocalContext.current.applicationContext): MutableState<Boolean> {
+    fun rememberBooleanPref(
+        key: String,
+        defaultValue: Boolean,
+        context: Context = LocalContext.current.applicationContext
+    ): MutableState<Boolean> {
         val appContext = context.applicationContext
-        val state = remember(appContext) { mutableStateOf(isVibrationEnabled(appContext)) }
-        DisposableEffect(appContext) {
+        val state = remember(appContext, key) {
             val prefs = appContext.getSharedPreferences(
                 DriverPreferences.PREFS_NAME,
                 Context.MODE_PRIVATE
             )
-            val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
-                if (key == null || key == DriverPreferences.KEY_VIBRATION_FEEDBACK) {
-                    state.value = sp.getBoolean(DriverPreferences.KEY_VIBRATION_FEEDBACK, true)
+            mutableStateOf(prefs.getBoolean(key, defaultValue))
+        }
+        DisposableEffect(appContext, key) {
+            val prefs = appContext.getSharedPreferences(
+                DriverPreferences.PREFS_NAME,
+                Context.MODE_PRIVATE
+            )
+            val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, changedKey ->
+                if (changedKey == null || changedKey == key) {
+                    state.value = sp.getBoolean(key, defaultValue)
                 }
             }
             prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -56,6 +114,18 @@ object UiPreferencesStore {
         }
         return state
     }
+
+    @Composable
+    fun rememberVibrationEnabled(context: Context = LocalContext.current.applicationContext): MutableState<Boolean> =
+        rememberBooleanPref(DriverPreferences.KEY_VIBRATION_FEEDBACK, true, context)
+
+    @Composable
+    fun rememberFlagSecureEnabled(context: Context = LocalContext.current.applicationContext): MutableState<Boolean> =
+        rememberBooleanPref(DriverPreferences.KEY_FLAG_SECURE_ENABLED, false, context)
+
+    @Composable
+    fun rememberCrashlyticsEnabled(context: Context = LocalContext.current.applicationContext): MutableState<Boolean> =
+        rememberBooleanPref(DriverPreferences.KEY_CRASHLYTICS_ENABLED, true, context)
 }
 
 @Composable

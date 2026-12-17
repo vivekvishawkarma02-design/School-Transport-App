@@ -14,8 +14,10 @@ Release builds (`bundleRelease`) enable `isMinifyEnabled = true` and `isShrinkRe
 | Play Services Location & Service | `-keep class com.google.android.gms.location.** { *; }`, `-dontwarn com.google.android.gms.location.**`, `-keep class com.example.location.BusTripForegroundService { *; }` | Keeps `FusedLocationProviderClient` callbacks and manifest-registered foreground `Service` intact under R8. |
 | Google Mobile Ads (AdMob) & UMP | `-keep class com.google.android.gms.ads.** { *; }`, `-keep class com.google.android.ump.** { *; }`, `-dontwarn com.google.android.gms.ads.**`, `-dontwarn com.google.android.ump.**` | Protects AdMob SDK/reflection mediation hooks and UMP consent forms under R8 release shrinking. |
 | Kotlin Coroutines | `MainDispatcherFactory`, `CoroutineExceptionHandler` | Preserves `ServiceLoader` discovery in `META-INF/services`. |
+| Release Log Stripping | `-assumenosideeffects class android.util.Log { v; d; i; }` | Defense in depth alongside `BuildConfig.DEBUG` guards and `LogScrubber` so verbose/debug/info logs are removed from release DEX bytecode. |
 
 ## Release Verification Checklist
 - Confirm `BuildConfig.ALLOW_TEST_TAGS == false` in `release` buildType (zero test tags compiled into release UI).
+- Confirm `LogScrubber` + `BuildConfig.DEBUG` guard every `Log.*` call (only `FirestoreErrorLogger` and `CrashReporter`) and `Log.v/d/i` are stripped by R8 in release builds.
 - Confirm `app/build/outputs/mapping/release/mapping.txt` is uploaded alongside `app-release.aab` in `.github/workflows/release-aab.yml`.
 - Upload `mapping.txt` to Google Play Console (App bundle explorer -> Deobfuscation file) for crash symbolication.

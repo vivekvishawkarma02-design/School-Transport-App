@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.domain.BoardingStateMachine
 import com.example.domain.IstDateClassifier
 import com.example.domain.LinkErrorCode
 import com.example.domain.TimeProvider
@@ -712,7 +713,7 @@ class ChildBusStatusRepository(
         val result = LinkedHashMap(base)
         for (cancelId in cancelDocIds) {
             val childKey = result.entries.firstOrNull {
-                "${it.key}_${dateIso.replace("-", "")}" == cancelId
+                BoardingStateMachine.docIdFromIsoDate(it.key, dateIso) == cancelId
             }?.key
             if (childKey != null) {
                 result.remove(childKey)
