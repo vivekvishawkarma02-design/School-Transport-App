@@ -47,12 +47,44 @@ jobs:
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         run: ./gradlew :app:testDebugUnitTest
 
+      - name: Prepare debug signing
+        id: debug_signing
+        run: |
+          if [ -f debug.keystore ]; then
+            echo "mode=existing" >> "$GITHUB_OUTPUT"
+          elif [ -s debug.keystore.base64 ]; then
+            tr -d ' \t\r\n' < debug.keystore.base64 | base64 -d > "$RUNNER_TEMP/debug.keystore"
+            mv "$RUNNER_TEMP/debug.keystore" debug.keystore
+            echo "mode=decoded" >> "$GITHUB_OUTPUT"
+            echo "Notice: Restored temporary debug.keystore from debug.keystore.base64."
+          else
+            cat <<'EOF' > "$RUNNER_TEMP/ci-debug-signing.init.gradle"
+          allprojects {
+            plugins.withId("com.android.application") {
+              androidComponents {
+                finalizeDsl { extension ->
+                  extension.buildTypes.getByName("debug").signingConfig =
+                    extension.signingConfigs.getByName("debug")
+                }
+              }
+            }
+          }
+          EOF
+            echo "mode=default" >> "$GITHUB_OUTPUT"
+            echo "Notice: debug.keystore not found; using Android's default debug signing config."
+          fi
+
       - name: Build Debug APK
         env:
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          DEBUG_SIGNING_MODE: ${{ steps.debug_signing.outputs.mode }}
         run: |
           VC="${{ github.event.inputs.version_code || github.run_number || '1' }}"
-          ./gradlew :app:assembleDebug -PversionCode="$VC"
+          if [ "$DEBUG_SIGNING_MODE" = "default" ]; then
+            ./gradlew --init-script "$RUNNER_TEMP/ci-debug-signing.init.gradle" :app:assembleDebug -PversionCode="$VC"
+          else
+            ./gradlew :app:assembleDebug -PversionCode="$VC"
+          fi
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
@@ -61,6 +93,12 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-      - name: Clean temporary google-services.json
+      - name: Clean temporary build files
         if: always()
-        run: rm -f app/google-services.json
+        env:
+          DEBUG_SIGNING_MODE: ${{ steps.debug_signing.outputs.mode }}
+        run: |
+          rm -f app/google-services.json "$RUNNER_TEMP/debug.keystore" "$RUNNER_TEMP/ci-debug-signing.init.gradle"
+          if [ "$DEBUG_SIGNING_MODE" = "decoded" ]; then
+            rm -f debug.keystore
+          fi
