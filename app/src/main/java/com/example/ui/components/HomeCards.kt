@@ -61,9 +61,11 @@ import com.example.ui.LocalAppStrings
 import com.example.ui.design.DesignSpacing
 import com.example.ui.design.DesignTouch
 import com.example.ui.design.DestructiveButton
+import com.example.ui.design.EmptyReason
 import com.example.ui.design.EmptyState
 import com.example.ui.design.InfoCard
 import com.example.ui.design.PrimaryButton
+import com.example.ui.design.ScreenState
 import com.example.ui.design.SecondaryButton
 import com.example.ui.design.StatCard
 import com.example.ui.design.StatusChip
@@ -109,16 +111,16 @@ fun RemovedBusNoticeCard(
 
 @Composable
 fun HomeUnjoinedOrEmptyCard(
-    hasActiveOrgMembership: Boolean,
-    pendingOrgName: String?,
+    state: ScreenState,
     onNavigateJoinOrg: () -> Unit,
     onOpenWaitingStatus: () -> Unit,
     onNavigateAddBus: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
-    if (!hasActiveOrgMembership) {
-        if (!pendingOrgName.isNullOrBlank()) {
+    when (state) {
+        is ScreenState.WaitingApproval -> {
+            val orgLabel = state.orgName.orEmpty()
             Column(
                 modifier = modifier
                     .fillMaxWidth()
@@ -128,7 +130,11 @@ fun HomeUnjoinedOrEmptyCard(
             ) {
                 EmptyState(
                     icon = Icons.Rounded.Schedule,
-                    title = strings.str(R.string.home_pending_school_title, pendingOrgName),
+                    title = if (orgLabel.isNotBlank()) {
+                        strings.str(R.string.home_pending_school_title, orgLabel)
+                    } else {
+                        strings.str(R.string.boarding_waiting_approval_title)
+                    },
                     message = strings.str(R.string.home_pending_school_subtitle),
                     actionLabel = strings.str(R.string.home_view_approval_button),
                     onAction = onOpenWaitingStatus,
@@ -142,7 +148,8 @@ fun HomeUnjoinedOrEmptyCard(
                         .appTestTag("home_join_school_button")
                 )
             }
-        } else {
+        }
+        ScreenState.Empty(EmptyReason.NO_SCHOOL_JOINED) -> {
             EmptyState(
                 icon = Icons.Rounded.DirectionsBus,
                 title = strings.str(R.string.home_join_school_title),
@@ -153,16 +160,17 @@ fun HomeUnjoinedOrEmptyCard(
                 modifier = modifier.appTestTag("home_join_school_card")
             )
         }
-    } else {
-        EmptyState(
-            icon = Icons.Rounded.DirectionsBus,
-            title = strings.str(R.string.no_bus_title),
-            message = strings.str(R.string.no_bus_subtitle),
-            actionLabel = strings.str(R.string.add_bus_button),
-            onAction = onNavigateAddBus,
-            actionTestTag = "empty_add_bus_button",
-            modifier = modifier.appTestTag("empty_bus_card")
-        )
+        else -> {
+            EmptyState(
+                icon = Icons.Rounded.DirectionsBus,
+                title = strings.str(R.string.no_bus_title),
+                message = strings.str(R.string.no_bus_subtitle),
+                actionLabel = strings.str(R.string.add_bus_button),
+                onAction = onNavigateAddBus,
+                actionTestTag = "empty_add_bus_button",
+                modifier = modifier.appTestTag("empty_bus_card")
+            )
+        }
     }
 }
 

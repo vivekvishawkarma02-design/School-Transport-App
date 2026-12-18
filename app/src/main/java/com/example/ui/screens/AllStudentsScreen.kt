@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,19 +33,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.domain.LinkErrorCode
 import com.example.model.BusStudent
 import com.example.model.BusSummary
 import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
+import com.example.ui.components.LocalReportProblemOpener
 import com.example.ui.components.RosterTruncatedInfoRow
 import com.example.ui.components.appTestTag
 import com.example.ui.design.AppTopBar
 import com.example.ui.design.DesignSpacing
+import com.example.ui.design.EmptyReason
 import com.example.ui.design.EmptyState
+import com.example.ui.design.ErrorState
 import com.example.ui.design.FormField
 import com.example.ui.design.InfoCard
+import com.example.ui.design.LoadingSkeletonGroup
 import com.example.ui.design.OfflineBanner
 import com.example.ui.design.ScreenScaffold
+import com.example.ui.design.ScreenState
+import com.example.ui.mapAllStudentsState
 
 private data class StudentWithStopInfo(
     val student: BusStudent,
@@ -62,9 +70,16 @@ fun AllStudentsScreen(
     isNetworkOnline: Boolean = true,
     onRetrySync: (() -> Unit)? = null,
     showTruncatedNotice: Boolean = false,
+    isLoading: Boolean = false,
+    errorCode: String? = null,
+    isPausedForAccess: Boolean = false,
+    failureCode: LinkErrorCode? = null,
+    pendingOrgName: String? = null,
+    onOpenWaitingStatus: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val reportOpener = LocalReportProblemOpener.current
     var query by rememberSaveable { mutableStateOf("") }
 
     val allEntries = remember(selectedBus, strings.isHindi) {
@@ -113,6 +128,21 @@ fun AllStudentsScreen(
         }
     }
 
+    val screenState = mapAllStudentsState(
+        selectedBus = selectedBus,
+        totalStudentCount = allEntries.size,
+        filteredStudentCount = filtered.size,
+        query = query,
+        isLoading = isLoading,
+        hasActiveOrgMembership = hasActiveOrgMembership,
+        pendingOrgName = pendingOrgName,
+        isNetworkOnline = isNetworkOnline,
+        isDemoSource = isDemoSource,
+        errorCode = errorCode,
+        isPausedForAccess = isPausedForAccess,
+        failureCode = failureCode
+    )
+
     ScreenScaffold(
         modifier = modifier,
         useBackdrop = false,
@@ -147,9 +177,67 @@ fun AllStudentsScreen(
                 }
             }
 
-            if (selectedBus == null) {
-                item {
-                    if (!hasActiveOrgMembership) {
+            when (screenState) {
+                ScreenState.Loading -> {
+                    item {
+                        LoadingSkeletonGroup(
+                            modifier = Modifier.appTestTag("all_students_loading_skeleton")
+                        )
+                    }
+                    return@LazyColumn
+                }
+                is ScreenState.PermissionDenied -> {
+                    item {
+                        ErrorState(
+                            title = strings.str(R.string.error_permission_title),
+                            message = strings.str(R.string.all_students_permission_denied_message),
+                            technicalCode = screenState.shortCode,
+                            onRetry = onRetrySync,
+                            retryTestTag = if (onRetrySync != null) "all_students_permission_retry_button" else null,
+                            onReportProblem = reportOpener,
+                            reportProblemTestTag = "all_students_permission_report_button",
+                            modifier = Modifier.appTestTag("all_students_permission_error_card")
+                        )
+                    }
+                    return@LazyColumn
+                }
+                is ScreenState.Error,
+                ScreenState.Offline(cached = false) -> {
+                    item {
+                        ErrorState(
+                            title = strings.str(R.string.error_load_generic_title),
+                            message = strings.str(R.string.error_load_generic_message),
+                            technicalCode = (screenState as? ScreenState.Error)?.shortCode,
+                            onRetry = onRetrySync,
+                            retryTestTag = if (onRetrySync != null) "all_students_error_retry_button" else null,
+                            onReportProblem = reportOpener,
+                            reportProblemTestTag = "all_students_error_report_button",
+                            modifier = Modifier.appTestTag("all_students_error_card")
+                        )
+                    }
+                    return@LazyColumn
+                }
+                is ScreenState.WaitingApproval -> {
+                    item {
+                        val orgLabel = screenState.orgName.orEmpty()
+                        EmptyState(
+                            icon = Icons.Rounded.Schedule,
+                            title = if (orgLabel.isNotBlank()) {
+                                strings.str(R.string.home_pending_school_title, orgLabel)
+                            } else {
+                                strings.str(R.string.boarding_waiting_approval_title)
+                            },
+                            message = strings.str(R.string.home_pending_school_subtitle),
+                            actionLabel = strings.str(R.string.home_view_approval_button),
+                            onAction = onOpenWaitingStatus ?: onNavigateJoinOrg,
+                            actionTestTag = "students_waiting_approval_button",
+                            modifier = Modifier.appTestTag("all_students_waiting_card")
+                        )
+                    }
+                    return@LazyColumn
+                }
+                ScreenState.Empty(EmptyReason.NO_SCHOOL_JOINED) -> {
+                    item {
                         EmptyState(
                             icon = Icons.Rounded.Apartment,
                             title = strings.str(R.string.home_join_school_title),
@@ -158,18 +246,27 @@ fun AllStudentsScreen(
                             onAction = onNavigateJoinOrg,
                             actionTestTag = "students_join_school_button"
                         )
-                    } else {
+                    }
+                    return@LazyColumn
+                }
+                ScreenState.Empty(EmptyReason.NO_BUS_LINKED) -> {
+                    item {
                         EmptyState(
                             icon = Icons.Rounded.DirectionsBus,
                             title = strings.str(R.string.no_bus_title),
                             message = strings.str(R.string.no_bus_subtitle),
                             actionLabel = strings.str(R.string.add_bus_button),
-                            onAction = onNavigateAddBus
+                            onAction = onNavigateAddBus,
+                            actionTestTag = "students_add_bus_button",
+                            modifier = Modifier.appTestTag("all_students_no_bus_card")
                         )
                     }
+                    return@LazyColumn
                 }
-                return@LazyColumn
+                else -> Unit
             }
+
+            if (selectedBus == null) return@LazyColumn
 
             item {
                 InfoCard {
@@ -227,23 +324,27 @@ fun AllStudentsScreen(
                 }
             }
 
-            if (filtered.isEmpty()) {
+            if (screenState is ScreenState.Empty) {
                 item {
-                    if (query.isNotBlank()) {
+                    if (screenState.reason == EmptyReason.NO_SEARCH_MATCH) {
                         EmptyState(
                             icon = Icons.Rounded.Search,
                             title = strings.str(R.string.all_students_empty_search_title),
                             message = strings.str(R.string.no_matching_students),
                             actionLabel = strings.str(R.string.action_clear),
-                            onAction = { query = "" }
+                            onAction = { query = "" },
+                            actionTestTag = "all_students_clear_search_button",
+                            modifier = Modifier.appTestTag("all_students_empty_search_card")
                         )
                     } else {
                         EmptyState(
                             icon = Icons.Rounded.Groups,
-                            title = strings.str(R.string.all_students_title),
+                            title = strings.str(R.string.all_students_empty_title),
                             message = strings.str(R.string.all_students_empty_bus),
                             actionLabel = if (onRetrySync != null) strings.str(R.string.action_retry) else null,
-                            onAction = onRetrySync
+                            onAction = onRetrySync,
+                            actionTestTag = "all_students_empty_retry_button",
+                            modifier = Modifier.appTestTag("all_students_empty_card")
                         )
                     }
                 }

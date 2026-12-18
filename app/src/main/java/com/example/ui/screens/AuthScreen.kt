@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -47,6 +47,7 @@ import com.example.ui.design.ErrorState
 import com.example.ui.design.InfoCard
 import com.example.ui.design.PrimaryButton
 import com.example.ui.design.SecondaryButton
+import com.example.ui.design.rememberSampledDrawablePainter
 import kotlinx.coroutines.launch
 
 @Composable
@@ -83,16 +84,27 @@ fun AuthScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_driver_bus_hero_1797093787000),
-                    contentDescription = strings.str(R.string.sign_in_title),
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 520.dp)
                         .height(172.dp)
-                        .clip(RoundedCornerShape(DesignRadius.dialog)),
-                    contentScale = ContentScale.Crop
-                )
+                        .clip(RoundedCornerShape(DesignRadius.dialog))
+                ) {
+                    val heroPainter = rememberSampledDrawablePainter(
+                        resId = R.drawable.img_driver_bus_hero_1797093787000,
+                        targetWidth = maxWidth,
+                        targetHeight = 172.dp
+                    )
+                    Image(
+                        painter = heroPainter,
+                        contentDescription = strings.str(R.string.sign_in_title),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .appTestTag("auth_hero_image"),
+                        contentScale = ContentScale.Crop
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(DesignSpacing.xl))
 

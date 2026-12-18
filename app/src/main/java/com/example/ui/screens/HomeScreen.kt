@@ -61,7 +61,9 @@ import com.example.ui.design.ErrorState
 import com.example.ui.design.LoadingSkeletonGroup
 import com.example.ui.design.OfflineBanner
 import com.example.ui.design.ScreenScaffold
+import com.example.ui.design.ScreenState
 import com.example.ui.design.SecondaryButton
+import com.example.ui.mapHomeAndBusesState
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -112,6 +114,14 @@ fun HomeScreen(
     val reportOpener = LocalReportProblemOpener.current
     val nowMs = timeProvider.nowMs()
     val showDemo = isDemoSource || dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO
+    val screenState = mapHomeAndBusesState(
+        dataState = dataState,
+        hasActiveOrgMembership = hasActiveOrgMembership,
+        pendingOrgName = pendingOrgName,
+        isNetworkOnline = isNetworkOnline,
+        isDemoSource = showDemo,
+        accessState = accessState
+    )
 
     ScreenScaffold(
         modifier = modifier,
@@ -133,7 +143,7 @@ fun HomeScreen(
                 onCheckAgain = onCheckAgainAccess
             )
 
-            if (dataState.isLoading && dataState.buses.isEmpty()) {
+            if (screenState is ScreenState.Loading) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -163,12 +173,13 @@ fun HomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
             ) {
-                if (dataState.isFromCache || (!isNetworkOnline && !showDemo)) {
+                if (screenState is ScreenState.Offline || dataState.isFromCache || (!isNetworkOnline && !showDemo)) {
                     item {
                         OfflineBanner(
                             isVisible = true,
                             pendingCount = boardingDiagnostics.pendingCount + tripHistoryDiagnostics.pendingTripsCount,
-                            onRetry = onRetry
+                            onRetry = onRetry,
+                            modifier = Modifier.appTestTag("home_offline_banner")
                         )
                     }
                 }
@@ -205,45 +216,79 @@ fun HomeScreen(
                     }
                 }
 
-                if (dataState.failure != null && dataState.buses.isEmpty()) {
-                    item {
+                when (screenState) {
+                    is ScreenState.PermissionDenied -> {
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .widthIn(max = DesignTouch.maxContentWidth),
+                                verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                            ) {
+                                ErrorState(
+                                    title = strings.str(R.string.error_permission_title),
+                                    message = strings.str(R.string.error_permission_generic_message),
+                                    technicalCode = screenState.shortCode,
+                                    onRetry = onRetry,
+                                    retryTestTag = "retry_sync_button",
+                                    onReportProblem = reportOpener,
+                                    reportProblemTestTag = "home_error_report_button",
+                                    modifier = Modifier.appTestTag("home_error_card")
+                                )
+                                SecondaryButton(
+                                    text = strings.str(R.string.link_check_title),
+                                    onClick = onOpenLinkCheck,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                        if (dataState.buses.isEmpty()) return@LazyColumn
+                    }
+                    is ScreenState.Error,
+                    ScreenState.Offline(cached = false) -> {
                         val failure = dataState.failure
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .widthIn(max = DesignTouch.maxContentWidth),
-                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
-                        ) {
-                            ErrorState(
-                                title = if (strings.isHindi) failure.titleHi else failure.titleEn,
-                                message = if (strings.isHindi) failure.messageHi else failure.messageEn,
-                                technicalCode = dataState.diagnostics.errorCode,
-                                onRetry = onRetry,
-                                retryTestTag = "retry_sync_button",
-                                onReportProblem = reportOpener,
-                                reportProblemTestTag = "home_error_report_button",
-                                modifier = Modifier.appTestTag("home_error_card")
-                            )
-                            SecondaryButton(
-                                text = strings.str(R.string.link_check_title),
-                                onClick = onOpenLinkCheck,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                        if (failure != null && dataState.buses.isEmpty()) {
+                            item {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .widthIn(max = DesignTouch.maxContentWidth),
+                                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                                ) {
+                                    ErrorState(
+                                        title = if (strings.isHindi) failure.titleHi else failure.titleEn,
+                                        message = if (strings.isHindi) failure.messageHi else failure.messageEn,
+                                        technicalCode = (screenState as? ScreenState.Error)?.shortCode
+                                            ?: dataState.diagnostics.errorCode,
+                                        onRetry = onRetry,
+                                        retryTestTag = "retry_sync_button",
+                                        onReportProblem = reportOpener,
+                                        reportProblemTestTag = "home_error_report_button",
+                                        modifier = Modifier.appTestTag("home_error_card")
+                                    )
+                                    SecondaryButton(
+                                        text = strings.str(R.string.link_check_title),
+                                        onClick = onOpenLinkCheck,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                            return@LazyColumn
                         }
                     }
-                }
-
-                if (dataState.buses.isEmpty() && dataState.failure == null) {
-                    item {
-                        HomeUnjoinedOrEmptyCard(
-                            hasActiveOrgMembership = hasActiveOrgMembership,
-                            pendingOrgName = pendingOrgName,
-                            onNavigateJoinOrg = onNavigateJoinOrg,
-                            onOpenWaitingStatus = onOpenWaitingStatus,
-                            onNavigateAddBus = onNavigateAddBus
-                        )
+                    is ScreenState.WaitingApproval,
+                    is ScreenState.Empty -> {
+                        item {
+                            HomeUnjoinedOrEmptyCard(
+                                state = screenState,
+                                onNavigateJoinOrg = onNavigateJoinOrg,
+                                onOpenWaitingStatus = onOpenWaitingStatus,
+                                onNavigateAddBus = onNavigateAddBus
+                            )
+                        }
+                        return@LazyColumn
                     }
-                    return@LazyColumn
+                    else -> Unit
                 }
 
                 if (dataState.buses.size > 1) {

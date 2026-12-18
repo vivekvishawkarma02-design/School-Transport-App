@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -80,6 +81,7 @@ import com.example.ui.design.AppTopBar
 import com.example.ui.design.DesignMotion
 import com.example.ui.design.DesignSpacing
 import com.example.ui.design.DesignTouch
+import com.example.ui.design.EmptyState
 import com.example.ui.design.ErrorState
 import com.example.ui.design.InfoCard
 import com.example.ui.design.LoadingSkeletonGroup
@@ -87,7 +89,9 @@ import com.example.ui.design.LocalFeedbackController
 import com.example.ui.design.OfflineBanner
 import com.example.ui.design.PrimaryButton
 import com.example.ui.design.ScreenScaffold
+import com.example.ui.design.ScreenState
 import com.example.ui.design.SecondaryButton
+import com.example.ui.mapLinkCheckState
 import com.example.ui.theme.LocalMotionPolicy
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -140,6 +144,15 @@ fun LinkCheckScreen(
     val motionPolicy = LocalMotionPolicy.current
     var areErrorsExpanded by remember { mutableStateOf(false) }
     var showReportDialog by remember { mutableStateOf(false) }
+    val screenState = mapLinkCheckState(
+        dataState = dataState,
+        tripState = tripState,
+        boardingDiagnostics = boardingDiagnostics,
+        tripHistoryDiagnostics = tripHistoryDiagnostics,
+        orgJoinState = orgJoinState,
+        accessState = accessState,
+        maskedErrorCount = maskedErrors.size
+    )
 
     ScreenScaffold(
         modifier = modifier,
@@ -165,7 +178,7 @@ fun LinkCheckScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
         ) {
-            if (diag.isFromCache) {
+            if (diag.isFromCache || screenState is ScreenState.Offline) {
                 item {
                     OfflineBanner(
                         isVisible = true,
@@ -173,11 +186,24 @@ fun LinkCheckScreen(
                     )
                 }
             }
-            if (dataState.isLoading && dataState.buses.isEmpty()) {
+            if (screenState is ScreenState.Loading) {
                 item {
                     LoadingSkeletonGroup(
                         cardCount = 2,
                         modifier = Modifier.appTestTag("link_check_loading_skeleton")
+                    )
+                }
+            }
+            if (screenState is ScreenState.Empty) {
+                item {
+                    EmptyState(
+                        icon = Icons.Rounded.Info,
+                        title = strings.str(R.string.link_check_empty_title),
+                        message = strings.str(R.string.link_check_empty_message),
+                        actionLabel = strings.str(R.string.report_problem_title),
+                        onAction = { showReportDialog = true },
+                        actionTestTag = "link_check_empty_report_button",
+                        modifier = Modifier.appTestTag("link_check_empty_card")
                     )
                 }
             }
@@ -420,9 +446,14 @@ fun LinkCheckScreen(
                         diag.errorCode?.takeIf { it.isNotBlank() },
                         LogScrubber.scrub(diag.errorMessage.orEmpty()).takeIf { it.isNotBlank() }
                     ).joinToString(" · ")
+                    val isPermDenied = screenState is ScreenState.PermissionDenied
                     ErrorState(
-                        title = strings.str(R.string.error_load_generic_title),
-                        message = strings.str(R.string.error_load_generic_message),
+                        title = strings.str(
+                            if (isPermDenied) R.string.error_permission_title else R.string.error_load_generic_title
+                        ),
+                        message = strings.str(
+                            if (isPermDenied) R.string.error_permission_generic_message else R.string.error_load_generic_message
+                        ),
                         technicalCode = technicalDetail.ifBlank { null },
                         onReportProblem = { showReportDialog = true },
                         reportProblemTestTag = "link_check_error_report_button",

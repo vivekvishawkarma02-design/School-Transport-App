@@ -32,7 +32,7 @@
     <string name="status_unknown">Status unknown</string>
 
     <!-- Home Screen -->
-    <string name="no_bus_title">No bus linked yet</string>
+    <string name="no_bus_title">No bus linked — contact your school</string>
     <string name="no_bus_subtitle">Ask your school transport office for your bus link code, then paste it here.</string>
     <string name="add_bus_button">Add Bus</string>
     <string name="add_another_bus">Add Bus</string>
@@ -252,7 +252,7 @@
 
     <!-- T3: 7-Day Trip History -->
     <string name="trip_history_title">Trip History (7 Days)</string>
-    <string name="trip_history_empty_title">No trips in the last 7 days</string>
+    <string name="trip_history_empty_title">No trips completed yet</string>
     <string name="trip_history_empty_subtitle">Completed trips appear here with distance, stops reached, and student counts.</string>
     <string name="trip_history_offline_note">Offline — showing cached trip summaries saved on this phone.</string>
     <string name="trip_history_detail_title">Trip Details</string>
@@ -502,7 +502,17 @@
     <string name="error_permission_title">Access needed</string>
     <string name="error_load_generic_title">Could not load right now</string>
     <string name="error_load_generic_message">Please try again in a moment. If this keeps happening, send a report.</string>
-    <string name="all_students_empty_bus">No students are listed on this bus yet.</string>
+    <string name="all_students_empty_bus">No students are listed on this bus or stop yet.</string>
+    <string name="all_students_empty_title">No students yet</string>
     <string name="all_students_empty_search_title">No matching students</string>
     <string name="boarding_empty_title">No students to show</string>
+    <string name="error_permission_generic_message">You do not have permission to view this right now. Ask your school office or report a problem.</string>
+    <string name="all_students_permission_denied_message">You do not have permission to view this bus\'s student list. Ask your school office.</string>
+    <string name="trip_history_permission_denied_message">You do not have permission to view trip history for this bus. Ask your school office.</string>
+    <string name="boarding_waiting_approval_title">Waiting for school approval</string>
+    <string name="boarding_waiting_approval_message">Your school request is pending approval. Once approved and assigned to a bus, you can mark boarding here.</string>
+    <string name="boarding_waiting_bus_assignment_title">Bus not assigned yet</string>
+    <string name="boarding_waiting_bus_assignment_message">You are linked to the school, but this bus is not assigned to your account yet. Contact your school office.</string>
+    <string name="link_check_empty_title">No diagnostics recorded yet</string>
+    <string name="link_check_empty_message">Sync status, trip checks, and recent errors will appear here once you link a bus or run a trip.</string>
 </resources>

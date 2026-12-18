@@ -75,6 +75,7 @@ import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.R
 import com.example.ui.LocalAppStrings
+import com.example.ui.design.rememberSampledDrawablePainter
 import com.example.ui.theme.LocalMotionPolicy
 import com.example.ui.theme.LocalTransportColors
 
@@ -166,12 +167,18 @@ fun LogoLoadingCard(
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
+                val logoPainter = rememberSampledDrawablePainter(
+                    resId = R.drawable.ic_bus_foreground_art_1797093786642,
+                    targetWidth = 64.dp,
+                    targetHeight = 64.dp
+                )
                 Image(
-                    painter = painterResource(id = R.drawable.ic_bus_foreground_art_1797093786642),
+                    painter = logoPainter,
                     contentDescription = message,
                     modifier = Modifier
                         .size(64.dp)
-                        .clip(CircleShape),
+                        .clip(CircleShape)
+                        .appTestTag("logo_loading_image"),
                     contentScale = ContentScale.Crop
                 )
             }

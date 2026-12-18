@@ -490,7 +490,7 @@ fun ErrorState(
     var showMore by remember { mutableStateOf(false) }
 
     InfoCard(
-        modifier = modifier,
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
         containerColor = MaterialTheme.colorScheme.errorContainer,
         borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
     ) {

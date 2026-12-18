@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.DriverAccessState
+import com.example.data.TripHistoryDiagnostics
 import com.example.domain.IstDateClassifier
 import com.example.model.BusStop
 import com.example.model.BusTripSummary
@@ -52,10 +54,12 @@ import com.example.ui.design.InfoCard
 import com.example.ui.design.LoadingSkeletonGroup
 import com.example.ui.design.OfflineBanner
 import com.example.ui.design.ScreenScaffold
+import com.example.ui.design.ScreenState
 import com.example.ui.design.SectionHeader
 import com.example.ui.design.StatCard
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
+import com.example.ui.mapTripHistoryState
 import com.example.ui.theme.LocalTransportColors
 
 data class TripHistoryUiState(
@@ -75,6 +79,8 @@ fun TripHistoryScreen(
     onSelectTrip: (BusTripSummary) -> Unit,
     onBack: (() -> Unit)? = null,
     hasBottomChromePadding: Boolean = false,
+    diagnostics: TripHistoryDiagnostics = TripHistoryDiagnostics(),
+    accessState: DriverAccessState = DriverAccessState(),
     modifier: Modifier = Modifier
 ) {
     if (onBack != null) {
@@ -82,6 +88,11 @@ fun TripHistoryScreen(
     }
     val strings = LocalAppStrings.current
     val reportOpener = LocalReportProblemOpener.current
+    val screenState = mapTripHistoryState(
+        historyState = historyState,
+        diagnostics = diagnostics,
+        accessState = accessState
+    )
     val groupedTrips = remember(historyState.trips) {
         historyState.trips.groupBy { trip ->
             IstDateClassifier.parseIsoDateOrNull(trip.date)
@@ -129,7 +140,7 @@ fun TripHistoryScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
             ) {
-                if (historyState.isOfflineCachedFallback) {
+                if (historyState.isOfflineCachedFallback || screenState is ScreenState.Offline) {
                     item {
                         OfflineBanner(
                             isVisible = true,
@@ -140,37 +151,58 @@ fun TripHistoryScreen(
                     }
                 }
 
-                if (historyState.isRefreshing && historyState.trips.isEmpty()) {
-                    item {
-                        LoadingSkeletonGroup(
-                            modifier = Modifier.appTestTag("trip_history_loading_skeleton")
-                        )
-                    }
-                } else if (!historyState.errorMessage.isNullOrBlank() && historyState.trips.isEmpty()) {
+                if (screenState is ScreenState.PermissionDenied) {
                     item {
                         ErrorState(
-                            title = strings.str(R.string.error_load_generic_title),
-                            message = strings.str(R.string.error_load_generic_message),
-                            technicalCode = historyState.errorMessage,
+                            title = strings.str(R.string.error_permission_title),
+                            message = strings.str(R.string.trip_history_permission_denied_message),
+                            technicalCode = screenState.shortCode,
                             onRetry = onRefresh,
+                            retryTestTag = "trip_history_permission_retry_button",
                             onReportProblem = reportOpener,
                             reportProblemTestTag = "trip_history_error_report_button",
-                            modifier = Modifier.appTestTag("trip_history_error_card")
+                            modifier = Modifier.appTestTag("trip_history_permission_error_card")
                         )
                     }
-                } else if (historyState.trips.isEmpty()) {
-                    item {
-                        EmptyState(
-                            icon = Icons.Rounded.History,
-                            title = strings.str(R.string.trip_history_empty_title),
-                            message = strings.str(R.string.trip_history_empty_subtitle),
-                            actionLabel = strings.str(R.string.action_retry),
-                            onAction = onRefresh,
-                            actionTestTag = "trip_history_empty_retry_button",
-                            modifier = Modifier.appTestTag("trip_history_empty_card")
-                        )
+                }
+
+                when {
+                    screenState is ScreenState.Loading -> {
+                        item {
+                            LoadingSkeletonGroup(
+                                modifier = Modifier.appTestTag("trip_history_loading_skeleton")
+                            )
+                        }
                     }
-                } else {
+                    screenState is ScreenState.Error -> {
+                        item {
+                            ErrorState(
+                                title = strings.str(R.string.error_load_generic_title),
+                                message = strings.str(R.string.error_load_generic_message),
+                                technicalCode = screenState.shortCode ?: historyState.errorMessage,
+                                onRetry = onRefresh,
+                                retryTestTag = "trip_history_error_retry_button",
+                                onReportProblem = reportOpener,
+                                reportProblemTestTag = "trip_history_error_report_button",
+                                modifier = Modifier.appTestTag("trip_history_error_card")
+                            )
+                        }
+                    }
+                    screenState is ScreenState.PermissionDenied && historyState.trips.isEmpty() -> Unit
+                    screenState is ScreenState.Empty || screenState == ScreenState.Offline(cached = false) -> {
+                        item {
+                            EmptyState(
+                                icon = Icons.Rounded.History,
+                                title = strings.str(R.string.trip_history_empty_title),
+                                message = strings.str(R.string.trip_history_empty_subtitle),
+                                actionLabel = strings.str(R.string.action_retry),
+                                onAction = onRefresh,
+                                actionTestTag = "trip_history_empty_retry_button",
+                                modifier = Modifier.appTestTag("trip_history_empty_card")
+                            )
+                        }
+                    }
+                    else -> {
                     groupedTrips.forEach { (dateLabel, tripsForDate) ->
                         item(key = "header_$dateLabel") {
                             SectionHeader(
@@ -255,6 +287,7 @@ fun TripHistoryScreen(
                                 )
                             }
                         }
+                    }
                     }
                 }
             }

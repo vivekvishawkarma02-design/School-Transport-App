@@ -31,7 +31,7 @@
     <string name="status_unknown">स्थिति अज्ञात</string>
 
     <!-- Home Screen -->
-    <string name="no_bus_title">अभी कोई बस नहीं जुड़ी है</string>
+    <string name="no_bus_title">कोई बस जोड़ी नहीं गई — स्कूल से संपर्क करें</string>
     <string name="no_bus_subtitle">अपने स्कूल ट्रांसपोर्ट कार्यालय से बस लिंक कोड मांगें और यहां पेस्ट करें।</string>
     <string name="add_bus_button">बस जोड़ें</string>
     <string name="add_another_bus">बस जोड़ें</string>
@@ -251,7 +251,7 @@
 
     <!-- T3: 7-दिन का ट्रिप इतिहास -->
     <string name="trip_history_title">ट्रिप इतिहास (7 दिन)</string>
-    <string name="trip_history_empty_title">पिछले 7 दिनों में कोई ट्रिप नहीं</string>
+    <string name="trip_history_empty_title">अभी कोई ट्रिप पूरी नहीं हुई</string>
     <string name="trip_history_empty_subtitle">पूरी हुई ट्रिप यहाँ दूरी, स्टॉप और छात्रों की संख्या के साथ दिखेंगी।</string>
     <string name="trip_history_offline_note">ऑफ़लाइन — इस फ़ोन में सहेजा गया ट्रिप इतिहास दिख रहा है।</string>
     <string name="trip_history_detail_title">ट्रिप विवरण</string>
@@ -501,7 +501,17 @@
     <string name="error_permission_title">अनुमति ज़रूरी है</string>
     <string name="error_load_generic_title">अभी लोड नहीं हो सका</string>
     <string name="error_load_generic_message">कृपया थोड़ी देर बाद फिर कोशिश करें। समस्या बनी रहे तो रिपोर्ट भेजें।</string>
-    <string name="all_students_empty_bus">इस बस में अभी कोई छात्र नहीं जुड़ा है।</string>
+    <string name="all_students_empty_bus">इस बस/स्टॉप पर अभी कोई छात्र नहीं है।</string>
+    <string name="all_students_empty_title">अभी कोई छात्र नहीं</string>
     <string name="all_students_empty_search_title">कोई मिलता छात्र नहीं मिला</string>
     <string name="boarding_empty_title">दिखाने के लिए कोई छात्र नहीं</string>
+    <string name="error_permission_generic_message">अभी इसे देखने की अनुमति नहीं है। स्कूल कार्यालय से संपर्क करें या समस्या बताएं।</string>
+    <string name="all_students_permission_denied_message">इस बस की छात्र सूची देखने की अनुमति नहीं है। स्कूल कार्यालय से संपर्क करें।</string>
+    <string name="trip_history_permission_denied_message">इस बस का ट्रिप इतिहास देखने की अनुमति नहीं है। स्कूल कार्यालय से संपर्क करें।</string>
+    <string name="boarding_waiting_approval_title">स्कूल की स्वीकृति की प्रतीक्षा</string>
+    <string name="boarding_waiting_approval_message">आपका अनुरोध स्कूल की स्वीकृति की प्रतीक्षा में है। स्वीकृति और बस मिलने के बाद आप यहाँ उपस्थिति दर्ज कर पाएंगे।</string>
+    <string name="boarding_waiting_bus_assignment_title">अभी कोई बस आवंटित नहीं है</string>
+    <string name="boarding_waiting_bus_assignment_message">आप स्कूल से जुड़ चुके हैं, लेकिन यह बस अभी आपके खाते से नहीं जुड़ी है। स्कूल कार्यालय से संपर्क करें।</string>
+    <string name="link_check_empty_title">अभी कोई जांच डेटा उपलब्ध नहीं है</string>
+    <string name="link_check_empty_message">बस जोड़ने या ट्रिप चलाने के बाद सिंक स्थिति, ट्रिप जांच और हाल की त्रुटियाँ यहाँ दिखेंगी।</string>
 </resources>

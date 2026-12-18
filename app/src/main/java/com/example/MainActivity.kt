@@ -656,7 +656,11 @@ private fun SchoolTransportRoot(
                                         hasAdBannerBelow = isBannerShown,
                                         isNetworkOnline = isNetworkOnline,
                                         onRetrySync = { viewModel.retrySync() },
-                                        showTruncatedNotice = config.busContractV11Enabled && selectedBus?.childKeysTruncated == true
+                                        showTruncatedNotice = config.busContractV11Enabled && selectedBus?.childKeysTruncated == true,
+                                        isLoading = dataState.isLoading, errorCode = dataState.diagnostics.errorCode ?: accessState.lastErrorCode,
+                                        isPausedForAccess = accessState.isPausedForAccess, failureCode = dataState.failure?.code,
+                                        pendingOrgName = orgJoinState.activePendingOrRejectedRequest?.orgName?.ifBlank { orgJoinState.waitingOrgName },
+                                        onOpenWaitingStatus = { navController.navigate(AppRoutes.ORG_WAITING) { launchSingleTop = true } }
                                     )
                                 }
 
@@ -1050,7 +1054,11 @@ private fun SchoolTransportRoot(
                                         },
                                         onUndoLast = { viewModel.undoLastBoardingMark() },
                                         onDismissConflict = { viewModel.dismissConflictNotice() },
-                                        onBack = { navController.popBackStack() }
+                                        onBack = { navController.popBackStack() },
+                                        hasActiveOrgMembership = orgJoinState.hasActiveMembership, approvalState = orgJoinState.approvalState,
+                                        pendingOrgName = orgJoinState.activePendingOrRejectedRequest?.orgName?.ifBlank { orgJoinState.waitingOrgName },
+                                        isAssignedToBus = session.uid.isNotBlank() && selectedBus?.driverUids?.contains(session.uid) == true,
+                                        accessState = accessState, onOpenWaitingStatus = { navController.navigate(AppRoutes.ORG_WAITING) { launchSingleTop = true } }
                                     )
                                 }
 
@@ -1096,7 +1104,8 @@ private fun SchoolTransportRoot(
                                             navController.navigate(AppRoutes.TRIP_HISTORY_DETAIL)
                                         },
                                         onBack = null,
-                                        hasBottomChromePadding = isBannerShown
+                                        hasBottomChromePadding = isBannerShown,
+                                        diagnostics = tripHistoryDiagnostics, accessState = accessState
                                     )
                                 }
 

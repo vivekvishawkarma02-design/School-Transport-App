@@ -234,18 +234,31 @@ Publish changes par click karna na bhulein.
 
 ---
 
-## 14. Accessibility & Release Size
+## 14. QA Packs, Accessibility & Release Size
 
+- **Real-bus QA checklist (Hinglish, 3 stages + rollback):** `docs/QA_REAL_BUS_TEST.md`
+- **Demo Mode scope (what it shows vs does not test):** `docs/QA_DEMO_MODE.md`
 - **Accessibility checklist:** Release se pehle TalkBack, touch target, contrast, reduced motion aur Hindi font-scale checks ke liye `docs/ACCESSIBILITY_CHECKLIST.md` dekhein.
 
 ### Release size
-Current `app/src/main/res/drawable/` assets (not recompressed in UI-T3):
+Current `app/src/main/res/drawable/` assets (files kept intact without deleting/renaming; **T10** constrained in-app runtime decoding via `BitmapFactory` `inSampleSize` + `inScaled = false` in `rememberSampledDrawablePainter` so raster images are not upscaled 2x–3x from mdpi into memory, while on-disk APK size still requires a separate owner/asset recompression pass):
 
-| File | Size | Status |
+| File | On-disk size (intrinsic px) | Status |
 |---|---|---|
-| `img_driver_bus_hero_1797093787000.jpg` | 546,625 bytes (~534 KB) | `> 150 KB` — follow-up: convert to lossy WebP / downscale to target density |
-| `ic_bus_foreground_art_1797093786642.jpg` | 324,527 bytes (~317 KB) | `> 150 KB` — follow-up: convert to lossy WebP / downscale (keep safe zone for adaptive icon) |
+| `img_driver_bus_hero_1797093787000.jpg` | 546,625 bytes (~534 KB), `1376 × 768` | Runtime decode sampled (`inSampleSize` + `inScaled = false`) in `AuthScreen`; on-disk `> 150 KB` still needs lossy WebP / downscale |
+| `ic_bus_foreground_art_1797093786642.jpg` | 324,527 bytes (~317 KB), `942 × 942` | Runtime decode sampled (`64 × 64 dp`) in `LogoLoadingCard`; `ic_launcher_foreground.xml` is decoded by the OS launcher; on-disk `> 150 KB` still needs lossy WebP / downscale (keep adaptive icon safe zone) |
 | `ic_launcher_foreground.xml` | 303 bytes | OK |
 | `ic_launcher_background.xml` | 183 bytes | OK |
+
+### Known state gaps
+Unified screen states (`ScreenStateModel.kt` / `ScreenStateMappers.kt`) are mapped strictly from state the ViewModel already exposes (no new Firestore reads, listeners, or network calls). Remaining gaps where no separate source exists today:
+
+1. **All Students (`AllStudentsScreen`):** No standalone student-roster query or loading flag exists because students are embedded in `BusSummary.routes[].stops[]`. Loading and error states reuse the shared `dataState` bus sync.
+2. **Home Buses selector (`HomeScreen` / `HomeCards`):** Buses are rendered inline on Home via `dataState.buses` rather than a separate repository call; `mapHomeAndBusesState` is shared directly.
+3. **Trip History (`TripHistoryScreen`) — error & approval source:** `TransportViewModel.refreshTripHistory()` does not populate `TripHistoryUiState.errorMessage`, and no separate `WaitingApproval` flag is stored for Trip History. Permission-denied and error states therefore read the already-populated `tripHistoryDiagnostics` and `accessState` (and `WaitingApproval` is not separately shown on Trip History).
+4. **Trip History when `selectedBus == null`:** There is no dedicated "no bus linked" state separate from `EmptyReason.NO_TRIPS`; when no bus is linked, Trip History displays the empty trips state (`अभी कोई ट्रिप पूरी नहीं हुई`).
+5. **Link Check (`LinkCheckScreen`):** `LinkCheckScreen` does not receive a dedicated `isNetworkOnline` flag or `onRetry` callback; offline status reflects `dataState.diagnostics.isFromCache` only, without an inline retry action.
+6. **Home cached buses on a later error:** When `dataState.buses` is non-empty and a subsequent sync error occurs, `mapHomeAndBusesState` keeps showing the cached buses (with `Offline(cached = true)` when offline/from cache) instead of replacing the screen with a full-screen error state.
+
 
 

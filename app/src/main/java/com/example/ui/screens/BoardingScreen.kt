@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
@@ -71,16 +72,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.BoardingSyncDiagnostics
+import com.example.data.DriverAccessState
 import com.example.domain.BoardingConflictNotice
 import com.example.domain.BoardingCounters
 import com.example.domain.BoardingStateMachine
 import com.example.domain.BoardingStopSection
 import com.example.domain.BoardingUndoToken
-import com.example.domain.LinkErrorCode
 import com.example.model.BoardingStatus
 import com.example.model.BusStop
 import com.example.model.BusStudent
 import com.example.model.ChildBusStatusRecord
+import com.example.model.JoinApprovalState
 import com.example.model.MarkSyncState
 import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
@@ -96,6 +98,7 @@ import com.example.ui.design.Avatar
 import com.example.ui.design.ConfirmDialog
 import com.example.ui.design.DesignRadius
 import com.example.ui.design.DesignSpacing
+import com.example.ui.design.EmptyReason
 import com.example.ui.design.EmptyState
 import com.example.ui.design.ErrorState
 import com.example.ui.design.FloatingActionBar
@@ -105,8 +108,10 @@ import com.example.ui.design.LocalVibrationEnabled
 import com.example.ui.design.OfflineBanner
 import com.example.ui.design.PrimaryButton
 import com.example.ui.design.ScreenScaffold
+import com.example.ui.design.ScreenState
 import com.example.ui.design.SecondaryButton
 import com.example.ui.design.performLightHapticIfEnabled
+import com.example.ui.mapBoardingState
 import com.example.ui.theme.LocalTransportColors
 
 data class BoardingScreenState(
@@ -141,6 +146,12 @@ fun BoardingScreen(
     onUndoLast: () -> Unit,
     onDismissConflict: () -> Unit,
     onBack: () -> Unit,
+    hasActiveOrgMembership: Boolean = true,
+    approvalState: JoinApprovalState = JoinApprovalState.ACTIVE,
+    pendingOrgName: String? = null,
+    isAssignedToBus: Boolean = true,
+    accessState: DriverAccessState = DriverAccessState(),
+    onOpenWaitingStatus: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -190,6 +201,17 @@ fun BoardingScreen(
     }
 
     val lastStopOrder = state.sections.lastOrNull()?.stop?.order
+    val screenState = mapBoardingState(
+        state = state,
+        hasFilteredStudents = orderedSections.any { it.students.isNotEmpty() },
+        query = query,
+        hasActiveOrgMembership = hasActiveOrgMembership,
+        approvalState = approvalState,
+        pendingOrgName = pendingOrgName,
+        isAssignedToBus = isAssignedToBus,
+        accessState = accessState
+    )
+    val isWaitingApproval = screenState is ScreenState.WaitingApproval
 
     ScreenScaffold(
         modifier = modifier,
@@ -215,7 +237,7 @@ fun BoardingScreen(
             )
         },
         bottomBar = {
-            if (state.activeUndo != null || hasSchoolDropPrimary) {
+            if (state.activeUndo != null || (hasSchoolDropPrimary && !isWaitingApproval)) {
                 FloatingActionBar {
                     if (state.activeUndo != null) {
                         Surface(
@@ -265,7 +287,7 @@ fun BoardingScreen(
                         }
                     }
 
-                    if (hasSchoolDropPrimary) {
+                    if (hasSchoolDropPrimary && !isWaitingApproval) {
                         PrimaryButton(
                             text = strings.str(
                                 R.string.boarding_bulk_school_drop_button,
@@ -431,16 +453,14 @@ fun BoardingScreen(
                     }
                 }
 
-                val hasPermissionError = state.syncDiagnostics.isPausedForAccess ||
-                    state.syncDiagnostics.lastErrorCode == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP.diagnosticCode ||
-                    state.syncDiagnostics.lastErrorCode == LinkErrorCode.PERMISSION_DENIED.diagnosticCode
-                if (hasPermissionError) {
+                if (screenState is ScreenState.PermissionDenied) {
                     item {
                         ErrorState(
                             title = strings.str(R.string.error_permission_title),
                             message = strings.str(R.string.boarding_permission_denied_message),
-                            technicalCode = state.syncDiagnostics.lastErrorCode,
+                            technicalCode = screenState.shortCode ?: state.syncDiagnostics.lastErrorCode,
                             onRetry = onRetrySync,
+                            retryTestTag = "boarding_permission_retry_button",
                             onReportProblem = reportOpener,
                             reportProblemTestTag = "boarding_permission_report_button",
                             modifier = Modifier.appTestTag("boarding_permission_error_card")
@@ -517,28 +537,56 @@ fun BoardingScreen(
                     }
                 }
 
-                if (state.isLoading && state.sections.isEmpty()) {
+                if (screenState is ScreenState.WaitingApproval) {
+                    item {
+                        val waitingTitle = if (screenState.isBusUnassigned) {
+                            strings.str(R.string.boarding_waiting_bus_assignment_title)
+                        } else {
+                            strings.str(R.string.boarding_waiting_approval_title)
+                        }
+                        val waitingMessage = if (screenState.isBusUnassigned) {
+                            strings.str(R.string.boarding_waiting_bus_assignment_message)
+                        } else {
+                            strings.str(R.string.boarding_waiting_approval_message)
+                        }
+                        val canOpenWaiting = !screenState.isBusUnassigned && onOpenWaitingStatus != null
+                        EmptyState(
+                            icon = Icons.Rounded.Schedule,
+                            title = waitingTitle,
+                            message = waitingMessage,
+                            actionLabel = strings.str(
+                                if (canOpenWaiting) R.string.home_view_approval_button else R.string.action_retry
+                            ),
+                            onAction = if (canOpenWaiting) onOpenWaitingStatus else onRefresh,
+                            actionTestTag = "boarding_waiting_action_button",
+                            modifier = Modifier.appTestTag("boarding_waiting_approval_card")
+                        )
+                    }
+                } else if (screenState is ScreenState.Loading) {
                     item {
                         LoadingSkeletonGroup(
                             modifier = Modifier.appTestTag("boarding_loading_skeleton")
                         )
                     }
-                } else if (orderedSections.all { it.students.isEmpty() }) {
+                } else if (screenState is ScreenState.Empty || orderedSections.all { it.students.isEmpty() }) {
+                    val isSearchEmpty = (screenState as? ScreenState.Empty)?.reason == EmptyReason.NO_SEARCH_MATCH ||
+                        (query.isNotBlank() && state.sections.any { it.students.isNotEmpty() })
                     item {
                         EmptyState(
-                            icon = if (query.isNotBlank()) Icons.Rounded.Search else Icons.Rounded.DirectionsBus,
+                            icon = if (isSearchEmpty) Icons.Rounded.Search else Icons.Rounded.DirectionsBus,
                             title = strings.str(
-                                if (query.isNotBlank()) R.string.all_students_empty_search_title
+                                if (isSearchEmpty) R.string.all_students_empty_search_title
                                 else R.string.boarding_empty_title
                             ),
                             message = strings.str(
-                                if (query.isNotBlank()) R.string.no_matching_students
+                                if (isSearchEmpty) R.string.no_matching_students
                                 else R.string.boarding_no_students
                             ),
                             actionLabel = strings.str(
-                                if (query.isNotBlank()) R.string.action_clear else R.string.action_retry
+                                if (isSearchEmpty) R.string.action_clear else R.string.action_retry
                             ),
-                            onAction = if (query.isNotBlank()) ({ query = "" }) else onRefresh,
+                            onAction = if (isSearchEmpty) ({ query = "" }) else onRefresh,
+                            actionTestTag = if (isSearchEmpty) "boarding_clear_search_button" else "boarding_empty_retry_button",
                             modifier = Modifier.appTestTag("boarding_empty_card")
                         )
                     }
