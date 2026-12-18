@@ -333,10 +333,10 @@
     <string name="demo_sim_access_removed_subtitle">Simulates school access removal (PERMISSION_DENIED) on writes without touching Firestore.</string>
 
     <!-- T7: Vehicle Plan Gating, Manual Stops & Ads -->
-    <string name="plan_badge_gps">GPS</string>
-    <string name="plan_badge_manual">Manual stops</string>
-    <string name="plan_badge_over_limit">Not in plan</string>
-    <string name="plan_badge_expired">Plan expired</string>
+    <string name="plan_badge_gps">Live GPS</string>
+    <string name="plan_badge_manual">Manual trip</string>
+    <string name="plan_badge_over_limit">Over the vehicle limit — some buses run in manual mode</string>
+    <string name="plan_badge_expired">Live GPS period ended</string>
     <string name="plan_over_limit_message">This vehicle is not covered by your school\'s plan. Ask your school office.</string>
     <string name="plan_static_upgrade_notice">To remove ads or enable GPS, talk to your school.</string>
     <string name="plan_expired_message">Your school\'s plan has expired.</string>
@@ -355,9 +355,9 @@
     <string name="trip_manual_summary_note">Manual trip · no GPS pings</string>
 
     <string name="plan_ad_banner_desc">Sponsored banner</string>
-    <string name="plan_ad_demo_banner_label">Ad space (FREE plan preview)</string>
+    <string name="plan_ad_demo_banner_label">Ad preview slot (demo mode)</string>
     <string name="rewarded_gate_title">Quick ad before trip</string>
-    <string name="rewarded_gate_body">Watch short ads to start this trip on the free vehicle plan. You can skip right in if ads cannot load.</string>
+    <string name="rewarded_gate_body">Watch short ads before starting this manual-mode trip. You can skip right in if ads cannot load.</string>
     <string name="rewarded_gate_progress">%1$d / %2$d credits earned</string>
     <string name="rewarded_gate_watch_button">Watch short ad</string>
     <string name="rewarded_gate_loading_button">Loading ad…</string>
@@ -367,8 +367,8 @@
 
     <string name="ad_privacy_options_title">Ad privacy options</string>
     <string name="ad_privacy_options_subtitle">Review or update your ad consent choice.</string>
-    <string name="demo_sim_plan_gating_title">Simulate plan gating (Demo)</string>
-    <string name="demo_sim_plan_gating_subtitle">Enables PAID / FREE / OVER_LIMIT rules and Demo ad slots.</string>
+    <string name="demo_sim_plan_gating_title">Simulate trip modes (Demo)</string>
+    <string name="demo_sim_plan_gating_subtitle">Simulates GPS, manual trip, and vehicle-limit modes with demo ad slots.</string>
     <string name="demo_sim_rewarded_fail_title">Simulate rewarded ad failure (Demo)</string>
     <string name="demo_sim_rewarded_fail_subtitle">Tests the 3-failure rewarded gate fail-open flow in Demo Mode.</string>
 
@@ -421,7 +421,7 @@
     <string name="settings_section_account">Account</string>
     <string name="settings_section_preferences">Language &amp; Preferences</string>
     <string name="settings_section_schools_buses">Schools &amp; Buses</string>
-    <string name="settings_section_privacy_ads">Plan &amp; Privacy</string>
+    <string name="settings_section_privacy_ads">Privacy &amp; Ads</string>
     <string name="settings_section_help">Help &amp; Diagnostics</string>
     <string name="settings_section_legal">Legal &amp; About</string>
     <string name="vibration_feedback_label">Vibration feedback</string>
@@ -474,4 +474,35 @@
     <string name="trip_status_note_engine">Engine</string>
     <string name="trip_status_note_other">Other</string>
     <string name="trip_status_next_ping_hint">Sent with the next live GPS update.</string>
+
+    <!-- UI-T3: Accessibility & Standardized States -->
+    <string name="cd_warning_icon">Warning</string>
+    <string name="cd_error_icon">Error</string>
+    <string name="cd_info_icon">Information</string>
+    <string name="cd_success_icon">Success</string>
+    <string name="cd_offline_icon">Offline</string>
+    <string name="cd_gps_off_icon">GPS is off</string>
+    <string name="cd_location_icon">Location permission</string>
+    <string name="cd_notification_icon">Notification permission</string>
+    <string name="cd_battery_icon">Battery setting tip</string>
+    <string name="cd_lock_icon">App locked</string>
+    <string name="cd_blocked_icon">Action unavailable</string>
+    <string name="cd_sync_pending">Pending upload</string>
+    <string name="cd_sync_failed">Upload failed</string>
+    <string name="a11y_state_on">On</string>
+    <string name="a11y_state_off">Off</string>
+    <string name="a11y_state_selected">Selected</string>
+    <string name="a11y_state_not_selected">Not selected</string>
+    <string name="a11y_state_expanded">Expanded</string>
+    <string name="a11y_state_collapsed">Collapsed</string>
+    <string name="a11y_trip_active_badge">Active trip</string>
+    <string name="a11y_live_status_current_fmt">Current status: %1$s</string>
+    <string name="a11y_live_status_current_with_note_fmt">Current status: %1$s, %2$s</string>
+    <string name="a11y_loading_content">Loading</string>
+    <string name="error_permission_title">Access needed</string>
+    <string name="error_load_generic_title">Could not load right now</string>
+    <string name="error_load_generic_message">Please try again in a moment. If this keeps happening, send a report.</string>
+    <string name="all_students_empty_bus">No students are listed on this bus yet.</string>
+    <string name="all_students_empty_search_title">No matching students</string>
+    <string name="boarding_empty_title">No students to show</string>
 </resources>

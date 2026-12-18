@@ -44,6 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading as headingSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -276,7 +279,7 @@ fun TripConsentContent(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.PrivacyTip,
-                        contentDescription = null,
+                        contentDescription = null, // decorative
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(28.dp)
                     )
@@ -330,7 +333,7 @@ fun TripConsentContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = DesignTouch.minTarget)
-                        .let { m -> if (hasValidUrl) m.clickable { onOpenNoticeUrl(locationNoticeUrl) } else m },
+                        .let { m -> if (hasValidUrl) m.clickable(role = Role.Button) { onOpenNoticeUrl(locationNoticeUrl) } else m },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -395,7 +398,8 @@ private fun DisclosureBlock(heading: String, body: String) {
             text = heading,
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.semantics { headingSemantics() }
         )
         Text(
             text = body,
@@ -429,7 +433,9 @@ fun TripPermissionRationaleContent(
                     } else {
                         Icons.Rounded.LocationOn
                     },
-                    contentDescription = null,
+                    contentDescription = strings.str(
+                        if (isNotificationStep) R.string.cd_notification_icon else R.string.cd_location_icon
+                    ),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(40.dp)
                 )
@@ -439,7 +445,8 @@ fun TripPermissionRationaleContent(
                     } else {
                         strings.str(R.string.perm_location_title)
                     },
-                    style = MaterialTheme.typography.headlineMedium
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics { headingSemantics() }
                 )
                 Text(
                     text = if (isNotificationStep) {
@@ -492,14 +499,15 @@ fun TripPermissionDeniedContent(
             InfoCard {
                 Icon(
                     imageVector = Icons.Rounded.Shield,
-                    contentDescription = null,
+                    contentDescription = strings.str(R.string.cd_warning_icon),
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(40.dp)
                 )
                 Text(
                     text = strings.str(R.string.perm_denied_title),
                     style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.error
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { headingSemantics() }
                 )
                 Text(
                     text = strings.str(R.string.perm_denied_body),
@@ -551,13 +559,14 @@ fun TripGpsDisabledContent(
             InfoCard {
                 Icon(
                     imageVector = Icons.Rounded.GpsOff,
-                    contentDescription = null,
+                    contentDescription = strings.str(R.string.cd_gps_off_icon),
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(40.dp)
                 )
                 Text(
                     text = strings.str(R.string.gps_off_title),
-                    style = MaterialTheme.typography.headlineMedium
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics { headingSemantics() }
                 )
                 Text(
                     text = strings.str(R.string.gps_off_body),

@@ -58,6 +58,8 @@ import com.example.ui.OrgJoinViewModel
 import com.example.ui.ProvideAppLanguage
 import com.example.ui.TransportViewModel
 import com.example.ui.components.AppLockGateScreen
+import com.example.ui.components.GlobalReportProblemDialogHost
+import com.example.ui.components.LocalReportProblemOpener
 import com.example.ui.components.NetworkConnectivityEffect
 import com.example.ui.components.TransportBackdrop
 import com.example.ui.components.WindowSecurityEffect
@@ -274,12 +276,14 @@ private fun SchoolTransportRoot(
     }
     var vibrationEnabled by rememberVibrationEnabled(context)
     val feedbackController = rememberFeedbackController()
+    var showGlobalReportDialog by remember { mutableStateOf(false) }
 
     SchoolTransportTheme(themeMode = prefs.themeMode, isHindi = isHindiLocale) {
         ProvideAppLanguage(language = prefs.language) {
             CompositionLocalProvider(
                 LocalFeedbackController provides feedbackController,
-                LocalVibrationEnabled provides vibrationEnabled
+                LocalVibrationEnabled provides vibrationEnabled,
+                LocalReportProblemOpener provides { showGlobalReportDialog = true }
             ) {
                 val strings = LocalAppStrings.current
                 WindowSecurityEffect(activity = activity)
@@ -1131,6 +1135,19 @@ private fun SchoolTransportRoot(
                 controller = feedbackController,
                 isTripRunning = isRunningRoute,
                 bottomInsetPadding = feedbackBottomPad
+            )
+            GlobalReportProblemDialogHost(
+                visible = showGlobalReportDialog,
+                session = session.takeIf { it.uid.isNotBlank() },
+                config = config,
+                busCount = dataState.buses.size,
+                selectedBus = selectedBus,
+                tripState = tripState,
+                boardingDiagnostics = boardingDiagnostics,
+                tripHistoryDiagnostics = tripHistoryDiagnostics,
+                accessState = accessState,
+                isNetworkOnline = isNetworkOnline,
+                onDismiss = { showGlobalReportDialog = false }
             )
         }
     }

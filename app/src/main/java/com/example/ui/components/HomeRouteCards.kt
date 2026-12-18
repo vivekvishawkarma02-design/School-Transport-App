@@ -34,6 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,12 +72,13 @@ fun VehicleChecksCard(
         ) {
             Icon(
                 imageVector = Icons.Rounded.VerifiedUser,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 tint = MaterialTheme.colorScheme.primary
             )
             Text(
                 text = strings.str(R.string.vehicle_checks_title),
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() }
             )
         }
 
@@ -105,7 +111,9 @@ fun VehicleChecksCard(
                 )
             }
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {},
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
             ) {
                 Row(
@@ -168,17 +176,27 @@ fun RoutesSection(
                     RouteShift.EVENING -> strings.str(R.string.shift_evening)
                     RouteShift.BOTH -> strings.str(R.string.shift_both)
                 }
+                val isSelected = safeIndex == idx
+                val tabState = strings.str(
+                    if (isSelected) R.string.a11y_state_selected else R.string.a11y_state_not_selected
+                )
                 FilterChip(
-                    selected = safeIndex == idx,
+                    selected = isSelected,
                     onClick = { selectedRouteIdx = idx },
                     label = {
                         Text(
                             text = shiftLabel,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     },
-                    modifier = Modifier.appTestTag("shift_tab_$idx")
+                    modifier = Modifier
+                        .heightIn(min = DesignTouch.minTarget)
+                        .semantics {
+                            role = Role.Tab
+                            stateDescription = tabState
+                        }
+                        .appTestTag("shift_tab_$idx")
                 )
             }
         }
@@ -214,6 +232,7 @@ fun RoutesSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StopRowItem(
     stop: BusStop,
@@ -225,7 +244,8 @@ private fun StopRowItem(
             .fillMaxWidth()
             .heightIn(min = DesignTouch.minTarget)
             .clip(RoundedCornerShape(DesignRadius.card))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
             .appTestTag("stop_row_${stop.order}"),
         shape = RoundedCornerShape(DesignRadius.card),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
@@ -259,9 +279,9 @@ private fun StopRowItem(
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                 ) {
                     if (!stop.plannedTime.isNullOrBlank()) {
                         Text(
@@ -277,7 +297,7 @@ private fun StopRowItem(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Groups,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             modifier = Modifier.size(14.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )

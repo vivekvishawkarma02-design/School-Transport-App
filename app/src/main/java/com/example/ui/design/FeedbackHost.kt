@@ -268,9 +268,14 @@ fun FeedbackHost(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                     ) {
+                        val iconDescRes = when (active.kind) {
+                            FeedbackKind.SUCCESS -> R.string.cd_success_icon
+                            FeedbackKind.ERROR -> R.string.cd_error_icon
+                            FeedbackKind.INFO, FeedbackKind.UNDO -> R.string.cd_info_icon
+                        }
                         Icon(
                             imageVector = icon,
-                            contentDescription = null,
+                            contentDescription = strings.str(iconDescRes),
                             tint = fg,
                             modifier = Modifier
                                 .size(if (isTripRunning) 26.dp else 22.dp)
@@ -376,7 +381,7 @@ fun FeedbackHost(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Undo,
-                                    contentDescription = null,
+                                    contentDescription = null, // decorative
                                     tint = MaterialTheme.colorScheme.inversePrimary,
                                     modifier = Modifier.size(18.dp)
                                 )

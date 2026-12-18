@@ -8,8 +8,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +53,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -220,16 +223,31 @@ private fun FiveTabItem(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val strings = LocalAppStrings.current
+    val baseState = strings.str(
+        if (selected) R.string.a11y_state_selected else R.string.a11y_state_not_selected
+    )
+    val tabStateDesc = if (badgeDot) {
+        "$baseState, ${strings.str(R.string.a11y_trip_active_badge)}"
+    } else {
+        baseState
+    }
+
     Surface(
         modifier = modifier
             .heightIn(min = DesignTouch.minTarget)
             .pressScale(interactionSource)
             .clip(RoundedCornerShape(DesignRadius.button))
-            .clickable(
+            .selectable(
+                selected = selected,
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(),
+                role = Role.Tab,
                 onClick = onClick
             )
+            .semantics(mergeDescendants = true) {
+                stateDescription = tabStateDesc
+            }
             .appTestTag(testTag),
         shape = RoundedCornerShape(DesignRadius.button),
         color = containerColor
@@ -431,10 +449,23 @@ fun TripHubScreen(
                                         RouteShift.EVENING -> strings.str(R.string.shift_evening)
                                         RouteShift.BOTH -> strings.str(R.string.shift_both)
                                     }
+                                    val isSelected = chosenShift == shift
+                                    val chipState = strings.str(
+                                        if (isSelected) R.string.a11y_state_selected else R.string.a11y_state_not_selected
+                                    )
                                     FilterChip(
-                                        selected = chosenShift == shift,
+                                        selected = isSelected,
                                         onClick = { chosenShift = shift },
-                                        label = { Text(shiftLabel) }
+                                        label = {
+                                            Text(
+                                                text = shiftLabel,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .heightIn(min = DesignTouch.minTarget)
+                                            .semantics { stateDescription = chipState }
                                     )
                                 }
                             }

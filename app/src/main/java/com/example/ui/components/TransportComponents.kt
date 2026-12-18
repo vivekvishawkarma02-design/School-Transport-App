@@ -15,6 +15,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +42,6 @@ import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -57,12 +57,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,6 +75,7 @@ import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.R
 import com.example.ui.LocalAppStrings
+import com.example.ui.theme.LocalMotionPolicy
 import com.example.ui.theme.LocalTransportColors
 
 fun Modifier.appTestTag(tag: String): Modifier =
@@ -81,12 +86,8 @@ fun TransportBackdrop(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val bgTop = MaterialTheme.colorScheme.background
-    val bgBottom = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
     Box(
-        modifier = modifier.background(
-            Brush.verticalGradient(colors = listOf(bgTop, bgBottom, bgTop))
-        )
+        modifier = modifier.background(MaterialTheme.colorScheme.background)
     ) {
         content()
     }
@@ -104,7 +105,7 @@ fun TransportCard(
         .fillMaxWidth()
         .widthIn(max = 600.dp)
         .let { m ->
-            if (onClick != null) m.clip(shape).clickable(onClick = onClick) else m
+            if (onClick != null) m.clip(shape).clickable(role = Role.Button, onClick = onClick) else m
         }
 
     Surface(
@@ -128,16 +129,22 @@ fun LogoLoadingCard(
     message: String,
     modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "logo_pulse")
-    val pulseScale by transition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "logo_pulse_scale"
-    )
+    val motion = LocalMotionPolicy.current
+    val pulseScale = if (motion.reduceMotion) {
+        1f
+    } else {
+        val transition = rememberInfiniteTransition(label = "logo_pulse")
+        val animated by transition.animateFloat(
+            initialValue = 0.94f,
+            targetValue = 1.06f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "logo_pulse_scale"
+        )
+        animated
+    }
 
     TransportCard(
         modifier = modifier
@@ -199,6 +206,7 @@ fun TopSuccessBanner(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 560.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite }
                 .appTestTag("top_success_banner"),
             shape = RoundedCornerShape(18.dp),
             color = transportColors.successContainer,
@@ -214,7 +222,7 @@ fun TopSuccessBanner(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = null,
+                    contentDescription = strings.str(R.string.cd_success_icon),
                     tint = transportColors.onSuccessContainer
                 )
                 Text(
@@ -278,7 +286,7 @@ fun DemoDataChip(modifier: Modifier = Modifier) {
         ) {
             Icon(
                 imageVector = Icons.Rounded.Science,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 modifier = Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.onSecondaryContainer
             )
@@ -300,10 +308,16 @@ fun StatusPill(
     icon: ImageVector,
     containerColor: Color,
     contentColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    maxLines: Int = 2,
+    stateDescription: String? = null
 ) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {
+            if (stateDescription != null) {
+                this.stateDescription = stateDescription
+            }
+        },
         shape = RoundedCornerShape(999.dp),
         color = containerColor
     ) {
@@ -314,7 +328,7 @@ fun StatusPill(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 modifier = Modifier.size(15.dp),
                 tint = contentColor
             )
@@ -322,7 +336,7 @@ fun StatusPill(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
                 color = contentColor,
-                maxLines = 1,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -432,11 +446,23 @@ private fun FloatingTabItem(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val strings = LocalAppStrings.current
+    val selectionState = strings.str(
+        if (selected) R.string.a11y_state_selected else R.string.a11y_state_not_selected
+    )
+
     Surface(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(22.dp))
-            .clickable(onClick = onClick)
+            .selectable(
+                selected = selected,
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .semantics(mergeDescendants = true) {
+                stateDescription = selectionState
+            }
             .appTestTag(testTag),
         shape = RoundedCornerShape(22.dp),
         color = containerColor

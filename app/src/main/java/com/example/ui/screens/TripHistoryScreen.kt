@@ -31,6 +31,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -39,11 +42,14 @@ import com.example.model.BusStop
 import com.example.model.BusTripSummary
 import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
+import com.example.ui.components.LocalReportProblemOpener
 import com.example.ui.components.appTestTag
 import com.example.ui.design.AppTopBar
 import com.example.ui.design.DesignSpacing
 import com.example.ui.design.EmptyState
+import com.example.ui.design.ErrorState
 import com.example.ui.design.InfoCard
+import com.example.ui.design.LoadingSkeletonGroup
 import com.example.ui.design.OfflineBanner
 import com.example.ui.design.ScreenScaffold
 import com.example.ui.design.SectionHeader
@@ -75,6 +81,7 @@ fun TripHistoryScreen(
         BackHandler(onBack = onBack)
     }
     val strings = LocalAppStrings.current
+    val reportOpener = LocalReportProblemOpener.current
     val groupedTrips = remember(historyState.trips) {
         historyState.trips.groupBy { trip ->
             IstDateClassifier.parseIsoDateOrNull(trip.date)
@@ -133,12 +140,33 @@ fun TripHistoryScreen(
                     }
                 }
 
-                if (historyState.trips.isEmpty()) {
+                if (historyState.isRefreshing && historyState.trips.isEmpty()) {
+                    item {
+                        LoadingSkeletonGroup(
+                            modifier = Modifier.appTestTag("trip_history_loading_skeleton")
+                        )
+                    }
+                } else if (!historyState.errorMessage.isNullOrBlank() && historyState.trips.isEmpty()) {
+                    item {
+                        ErrorState(
+                            title = strings.str(R.string.error_load_generic_title),
+                            message = strings.str(R.string.error_load_generic_message),
+                            technicalCode = historyState.errorMessage,
+                            onRetry = onRefresh,
+                            onReportProblem = reportOpener,
+                            reportProblemTestTag = "trip_history_error_report_button",
+                            modifier = Modifier.appTestTag("trip_history_error_card")
+                        )
+                    }
+                } else if (historyState.trips.isEmpty()) {
                     item {
                         EmptyState(
                             icon = Icons.Rounded.History,
                             title = strings.str(R.string.trip_history_empty_title),
                             message = strings.str(R.string.trip_history_empty_subtitle),
+                            actionLabel = strings.str(R.string.action_retry),
+                            onAction = onRefresh,
+                            actionTestTag = "trip_history_empty_retry_button",
                             modifier = Modifier.appTestTag("trip_history_empty_card")
                         )
                     }
@@ -161,7 +189,9 @@ fun TripHistoryScreen(
                             }
                             InfoCard(
                                 onClick = { onSelectTrip(trip) },
-                                modifier = Modifier.appTestTag("trip_history_item_${trip.tripId}")
+                                modifier = Modifier
+                                    .semantics(mergeDescendants = true) {}
+                                    .appTestTag("trip_history_item_${trip.tripId}")
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -243,6 +273,7 @@ fun TripHistoryDetailScreen(
     BackHandler(onBack = onBack)
     val strings = LocalAppStrings.current
     val transportColors = LocalTransportColors.current
+    val stackStats = LocalDensity.current.fontScale >= 1.4f
     val stopNamesByOrder = remember(routeStops) { routeStops.associate { it.order to it.stopName } }
 
     ScreenScaffold(
@@ -279,7 +310,8 @@ fun TripHistoryDetailScreen(
                     Text(
                         text = busName.ifBlank { trip.busKey },
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() }
                     )
                     Text(
                         text = "${trip.date} · $shiftLabel · ${
@@ -289,28 +321,48 @@ fun TripHistoryDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
-                    ) {
-                        StatCard(
-                            label = strings.str(R.string.trip_summary_duration),
-                            value = strings.str(R.string.trip_history_duration_mins, trip.durationMinutes),
-                            icon = Icons.Rounded.Schedule,
-                            modifier = Modifier.weight(1f)
-                        )
-                        StatCard(
-                            label = strings.str(R.string.trip_summary_distance),
-                            value = strings.str(R.string.trip_history_distance_km, trip.distanceKm),
-                            icon = Icons.Rounded.Speed,
-                            modifier = Modifier.weight(1f)
-                        )
+                    if (stackStats) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                        ) {
+                            StatCard(
+                                label = strings.str(R.string.trip_summary_duration),
+                                value = strings.str(R.string.trip_history_duration_mins, trip.durationMinutes),
+                                icon = Icons.Rounded.Schedule,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            StatCard(
+                                label = strings.str(R.string.trip_summary_distance),
+                                value = strings.str(R.string.trip_history_distance_km, trip.distanceKm),
+                                icon = Icons.Rounded.Speed,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+                        ) {
+                            StatCard(
+                                label = strings.str(R.string.trip_summary_duration),
+                                value = strings.str(R.string.trip_history_duration_mins, trip.durationMinutes),
+                                icon = Icons.Rounded.Schedule,
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatCard(
+                                label = strings.str(R.string.trip_summary_distance),
+                                value = strings.str(R.string.trip_history_distance_km, trip.distanceKm),
+                                icon = Icons.Rounded.Speed,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                     ) {
-                        Icon(Icons.Rounded.Schedule, contentDescription = null, tint = transportColors.info)
+                        Icon(Icons.Rounded.Schedule, contentDescription = null /* decorative */, tint = transportColors.info)
                         Spacer(modifier = Modifier.width(2.dp))
                         Text(
                             text = "${strings.str(R.string.boarding_status_boarded)} ${trip.boardedCount} · " +
@@ -329,11 +381,12 @@ fun TripHistoryDetailScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                     ) {
-                        Icon(Icons.Rounded.DirectionsBus, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Rounded.DirectionsBus, contentDescription = null /* decorative */, tint = MaterialTheme.colorScheme.primary)
                         Text(
                             text = strings.str(R.string.trip_summary_stops_reached, trip.stopsReached.size),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.semantics { heading() }
                         )
                     }
                     if (trip.stopsReached.isEmpty()) {

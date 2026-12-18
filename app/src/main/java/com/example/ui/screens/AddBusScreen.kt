@@ -34,7 +34,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.LinkErrorCode
@@ -114,15 +117,20 @@ fun AddBusScreen(
                         verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                     ) {
                         activeMemberships.forEachIndexed { idx, mem ->
+                            val isSelected = selectedOrgId == mem.orgId
+                            val chipState = strings.str(
+                                if (isSelected) R.string.a11y_state_selected else R.string.a11y_state_not_selected
+                            )
                             FilterChip(
-                                selected = selectedOrgId == mem.orgId,
+                                selected = isSelected,
                                 onClick = {
                                     onSelectOrg(mem.orgId)
                                     onResetOrgMismatchError()
                                 },
-                                label = { Text(mem.orgName.ifBlank { mem.orgId }) },
+                                label = { Text(mem.orgName.ifBlank { mem.orgId }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
+                                    .semantics { stateDescription = chipState }
                                     .appTestTag("add_bus_org_chip_$idx")
                             )
                         }
@@ -135,7 +143,7 @@ fun AddBusScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Apartment,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
@@ -219,7 +227,7 @@ fun AddBusScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
+                                contentDescription = strings.str(R.string.cd_success_icon),
                                 tint = transportColors.onSuccessContainer
                             )
                             Text(
@@ -246,7 +254,7 @@ fun AddBusScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.WarningAmber,
-                                contentDescription = null,
+                                contentDescription = strings.str(R.string.cd_warning_icon),
                                 tint = transportColors.onWarningContainer
                             )
                             Text(

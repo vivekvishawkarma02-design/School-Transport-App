@@ -63,7 +63,7 @@ fun PrimaryButton(
         } else if (leadingIcon != null) {
             Icon(
                 imageVector = leadingIcon,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 modifier = Modifier.size(if (isGiant) 24.dp else 20.dp)
             )
             Spacer(modifier = Modifier.width(DesignSpacing.sm))
@@ -104,7 +104,7 @@ fun SecondaryButton(
         if (leadingIcon != null) {
             Icon(
                 imageVector = leadingIcon,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 modifier = Modifier.size(if (isGiant) 24.dp else 20.dp)
             )
             Spacer(modifier = Modifier.width(DesignSpacing.sm))
@@ -149,7 +149,7 @@ fun TextActionButton(
         if (leadingIcon != null) {
             Icon(
                 imageVector = leadingIcon,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(DesignSpacing.xs))

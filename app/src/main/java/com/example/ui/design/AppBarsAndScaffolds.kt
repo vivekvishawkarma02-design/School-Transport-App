@@ -32,6 +32,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,7 +64,12 @@ fun AppTopBar(
     val transportColors = LocalTransportColors.current
 
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                isTraversalGroup = true
+                traversalIndex = -2f
+            },
         color = transportColors.cardSurface.copy(alpha = 0.94f),
         tonalElevation = DesignElevation.level1,
         shadowElevation = DesignElevation.level0
@@ -77,6 +86,7 @@ fun AppTopBar(
                     onClick = onBack,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
+                        .semantics { traversalIndex = 0f }
                         .let { m -> if (!backTestTag.isNullOrBlank()) m.appTestTag(backTestTag) else m }
                 ) {
                     Icon(
@@ -100,8 +110,12 @@ fun AppTopBar(
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics {
+                        heading()
+                        traversalIndex = -2f
+                    }
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
@@ -138,7 +152,9 @@ fun ScreenScaffold(
 ) {
     val scaffoldBody: @Composable () -> Unit = {
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .semantics { isTraversalGroup = true },
             containerColor = containerColor,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = topBar,

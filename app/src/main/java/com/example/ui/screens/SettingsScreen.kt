@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
@@ -57,7 +59,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -142,6 +150,10 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val onLabel = strings.str(R.string.a11y_state_on)
+    val offLabel = strings.str(R.string.a11y_state_off)
+    val selLabel = strings.str(R.string.a11y_state_selected)
+    val notSelLabel = strings.str(R.string.a11y_state_not_selected)
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val feedbackController = LocalFeedbackController.current
@@ -202,7 +214,8 @@ fun SettingsScreen(
                     Text(
                         text = strings.str(R.string.language_label),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.semantics { heading() }
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
@@ -211,25 +224,28 @@ fun SettingsScreen(
                         FilterChip(
                             selected = prefs.language == AppLanguage.SYSTEM,
                             onClick = { onSetLanguage(AppLanguage.SYSTEM) },
-                            label = { Text(strings.str(R.string.lang_system)) },
+                            label = { Text(strings.str(R.string.lang_system), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
+                                .chipA11y(prefs.language == AppLanguage.SYSTEM, selLabel, notSelLabel)
                                 .appTestTag("lang_system")
                         )
                         FilterChip(
                             selected = prefs.language == AppLanguage.ENGLISH,
                             onClick = { onSetLanguage(AppLanguage.ENGLISH) },
-                            label = { Text(strings.str(R.string.lang_english)) },
+                            label = { Text(strings.str(R.string.lang_english), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
+                                .chipA11y(prefs.language == AppLanguage.ENGLISH, selLabel, notSelLabel)
                                 .appTestTag("lang_english")
                         )
                         FilterChip(
                             selected = prefs.language == AppLanguage.HINDI,
                             onClick = { onSetLanguage(AppLanguage.HINDI) },
-                            label = { Text(strings.str(R.string.lang_hindi)) },
+                            label = { Text(strings.str(R.string.lang_hindi), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
+                                .chipA11y(prefs.language == AppLanguage.HINDI, selLabel, notSelLabel)
                                 .appTestTag("lang_hindi")
                         )
                     }
@@ -239,7 +255,8 @@ fun SettingsScreen(
                     Text(
                         text = strings.str(R.string.theme_label),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.semantics { heading() }
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
@@ -248,20 +265,20 @@ fun SettingsScreen(
                         FilterChip(
                             selected = prefs.themeMode == AppThemeMode.SYSTEM,
                             onClick = { onSetThemeMode(AppThemeMode.SYSTEM) },
-                            label = { Text(strings.str(R.string.theme_system)) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            label = { Text(strings.str(R.string.theme_system), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier.heightIn(min = 48.dp).chipA11y(prefs.themeMode == AppThemeMode.SYSTEM, selLabel, notSelLabel)
                         )
                         FilterChip(
                             selected = prefs.themeMode == AppThemeMode.LIGHT,
                             onClick = { onSetThemeMode(AppThemeMode.LIGHT) },
-                            label = { Text(strings.str(R.string.theme_light)) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            label = { Text(strings.str(R.string.theme_light), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier.heightIn(min = 48.dp).chipA11y(prefs.themeMode == AppThemeMode.LIGHT, selLabel, notSelLabel)
                         )
                         FilterChip(
                             selected = prefs.themeMode == AppThemeMode.DARK,
                             onClick = { onSetThemeMode(AppThemeMode.DARK) },
-                            label = { Text(strings.str(R.string.theme_dark)) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            label = { Text(strings.str(R.string.theme_dark), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            modifier = Modifier.heightIn(min = 48.dp).chipA11y(prefs.themeMode == AppThemeMode.DARK, selLabel, notSelLabel)
                         )
                     }
 
@@ -280,7 +297,9 @@ fun SettingsScreen(
                                         haptics.performLightHapticIfEnabled(true)
                                     }
                                 },
-                                modifier = Modifier.appTestTag("vibration_feedback_switch")
+                                modifier = Modifier
+                                    .switchA11y(vibrationFeedbackEnabled, onLabel, offLabel)
+                                    .appTestTag("vibration_feedback_switch")
                             )
                         }
                     )
@@ -298,7 +317,9 @@ fun SettingsScreen(
                                     crashlyticsEnabled = enabled
                                     CrashReporter.applyCollectionPreference(context, enabled)
                                 },
-                                modifier = Modifier.appTestTag("crashlytics_switch")
+                                modifier = Modifier
+                                    .switchA11y(crashlyticsEnabled, onLabel, offLabel)
+                                    .appTestTag("crashlytics_switch")
                             )
                         }
                     )
@@ -316,7 +337,9 @@ fun SettingsScreen(
                                     flagSecureEnabled = enabled
                                     UiPreferencesStore.setFlagSecureEnabled(context, enabled)
                                 },
-                                modifier = Modifier.appTestTag("flag_secure_switch")
+                                modifier = Modifier
+                                    .switchA11y(flagSecureEnabled, onLabel, offLabel)
+                                    .appTestTag("flag_secure_switch")
                             )
                         }
                     )
@@ -333,11 +356,14 @@ fun SettingsScreen(
                         leadingIcon = Icons.Rounded.Lock,
                         enabled = canUseDeviceAuth,
                         trailing = {
+                            val appLockChecked = prefs.appLockEnabled && canUseDeviceAuth
                             Switch(
-                                checked = prefs.appLockEnabled && canUseDeviceAuth,
+                                checked = appLockChecked,
                                 onCheckedChange = { enabled -> onSetAppLock(enabled) },
                                 enabled = canUseDeviceAuth,
-                                modifier = Modifier.appTestTag("app_lock_switch")
+                                modifier = Modifier
+                                    .switchA11y(appLockChecked, onLabel, offLabel)
+                                    .appTestTag("app_lock_switch")
                             )
                         }
                     )
@@ -361,7 +387,7 @@ fun SettingsScreen(
                         trailing = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null
+                                contentDescription = null // decorative
                             )
                         },
                         onClick = { openBatteryOptimizationSettings(context) },
@@ -377,7 +403,7 @@ fun SettingsScreen(
                         trailing = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null
+                                contentDescription = null // decorative
                             )
                         },
                         onClick = {
@@ -402,7 +428,7 @@ fun SettingsScreen(
                         trailing = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null
+                                contentDescription = null // decorative
                             )
                         },
                         onClick = onOpenLinkCheck,
@@ -418,7 +444,9 @@ fun SettingsScreen(
                                 Switch(
                                     checked = demoMembershipRemoved,
                                     onCheckedChange = onSetDemoMembershipRemoved,
-                                    modifier = Modifier.appTestTag("demo_membership_removed_switch")
+                                    modifier = Modifier
+                                        .switchA11y(demoMembershipRemoved, onLabel, offLabel)
+                                        .appTestTag("demo_membership_removed_switch")
                                 )
                             }
                         )
@@ -496,13 +524,14 @@ fun SettingsScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Apartment,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
                             text = strings.str(R.string.settings_my_schools_title),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.semantics { heading() }
                         )
                     }
 
@@ -549,7 +578,8 @@ fun SettingsScreen(
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(DesignRadius.button))
-                                    .clickable(onClick = onOpenWaitingStatus)
+                                    .clickable(role = Role.Button, onClick = onOpenWaitingStatus)
+                                    .semantics(mergeDescendants = true) {}
                                     .appTestTag("settings_pending_request_row")
                             ) {
                                 Row(
@@ -573,7 +603,7 @@ fun SettingsScreen(
                                     }
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                        contentDescription = null
+                                        contentDescription = null // decorative
                                     )
                                 }
                             }
@@ -609,13 +639,14 @@ fun SettingsScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.DirectionsBus,
-                                contentDescription = null,
+                                contentDescription = null, // decorative
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
                                 text = strings.str(R.string.bus_management_title),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.semantics { heading() }
                             )
                         }
                     }
@@ -643,7 +674,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 4. Plan & Privacy (when ad privacy options or plan demo controls are relevant)
+            // 4. Privacy & Ads (when ad privacy options or demo controls are relevant)
             if (isPrivacyOptionsRequired || !config.useFirestoreDataSource) {
                 item {
                     SectionHeader(title = strings.str(R.string.settings_section_privacy_ads))
@@ -658,7 +689,7 @@ fun SettingsScreen(
                                 trailing = {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                        contentDescription = null
+                                        contentDescription = null // decorative
                                     )
                                 },
                                 onClick = onOpenAdPrivacyOptions,
@@ -676,7 +707,9 @@ fun SettingsScreen(
                                     Switch(
                                         checked = demoPlanGatingEnabled,
                                         onCheckedChange = onSetDemoPlanGatingEnabled,
-                                        modifier = Modifier.appTestTag("demo_plan_gating_switch")
+                                        modifier = Modifier
+                                            .switchA11y(demoPlanGatingEnabled, onLabel, offLabel)
+                                            .appTestTag("demo_plan_gating_switch")
                                     )
                                 }
                             )
@@ -688,7 +721,9 @@ fun SettingsScreen(
                                     Switch(
                                         checked = demoSimulateRewardedFailure,
                                         onCheckedChange = onSetDemoSimulateRewardedFailure,
-                                        modifier = Modifier.appTestTag("demo_rewarded_fail_switch")
+                                        modifier = Modifier
+                                            .switchA11y(demoSimulateRewardedFailure, onLabel, offLabel)
+                                            .appTestTag("demo_rewarded_fail_switch")
                                     )
                                 }
                             )
@@ -787,29 +822,37 @@ fun SettingsScreen(
 
     if (showLicensesDialog) {
         AppDialog(onDismissRequest = { showLicensesDialog = false }) {
-            Text(
-                text = strings.str(R.string.open_source_licenses),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "• AndroidX & Jetpack Compose (Apache 2.0)\n" +
-                    "• Material Design 3 Components (Apache 2.0)\n" +
-                    "• Firebase Android SDKs — Auth, Firestore, Remote Config, Crashlytics, App Check (Apache 2.0)\n" +
-                    "• Jetpack Credential Manager & Biometric (Apache 2.0)\n" +
-                    "• Coil Image Loading (Apache 2.0)\n" +
-                    "• Kotlin Coroutines (Apache 2.0)",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
             ) {
-                TextActionButton(
-                    text = strings.str(R.string.action_close),
-                    onClick = { showLicensesDialog = false }
+                Text(
+                    text = strings.str(R.string.open_source_licenses),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() }
                 )
+                Text(
+                    text = "• AndroidX & Jetpack Compose (Apache 2.0)\n" +
+                        "• Material Design 3 Components (Apache 2.0)\n" +
+                        "• Firebase Android SDKs — Auth, Firestore, Remote Config, Crashlytics, App Check (Apache 2.0)\n" +
+                        "• Jetpack Credential Manager & Biometric (Apache 2.0)\n" +
+                        "• Coil Image Loading (Apache 2.0)\n" +
+                        "• Kotlin Coroutines (Apache 2.0)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextActionButton(
+                        text = strings.str(R.string.action_close),
+                        onClick = { showLicensesDialog = false }
+                    )
+                }
             }
         }
     }
@@ -861,7 +904,8 @@ fun SettingsScreen(
             ) {
                 Text(
                     text = strings.str(R.string.delete_account_action),
-                    style = MaterialTheme.typography.headlineMedium
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -876,16 +920,18 @@ fun SettingsScreen(
             AppDialog(onDismissRequest = onResetDeletionState) {
                 Text(
                     text = strings.str(R.string.delete_reauth_title),
-                    style = MaterialTheme.typography.headlineMedium
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = strings.str(R.string.delete_reauth_message),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md, Alignment.End)
+                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                 ) {
                     TextActionButton(
                         text = strings.str(R.string.action_cancel),
@@ -910,7 +956,8 @@ fun SettingsScreen(
             AppDialog(onDismissRequest = onResetDeletionState) {
                 Text(
                     text = if (strings.isHindi) failure.titleHi else failure.titleEn,
-                    style = MaterialTheme.typography.headlineMedium
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = if (strings.isHindi) failure.messageHi else failure.messageEn,
@@ -933,25 +980,32 @@ fun SettingsScreen(
     }
 }
 
+private fun Modifier.switchA11y(checked: Boolean, onLabel: String, offLabel: String): Modifier =
+    semantics {
+        role = Role.Switch
+        stateDescription = if (checked) onLabel else offLabel
+    }
+
+private fun Modifier.chipA11y(selected: Boolean, selLabel: String, notSelLabel: String): Modifier =
+    semantics { stateDescription = if (selected) selLabel else notSelLabel }
+
 @Composable
 private fun LegalInfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium
-        )
+    if (LocalDensity.current.fontScale >= 1.3f) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        }
     }
 }
 
@@ -963,28 +1017,23 @@ private fun LegalLinkRow(
     onOpenUrl: (String) -> Unit
 ) {
     val hasValidUrl = url.startsWith("https://", ignoreCase = true)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .let { m -> if (hasValidUrl) m.clickable { onOpenUrl(url) } else m },
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = if (hasValidUrl) url else notSetLabel,
-            style = MaterialTheme.typography.bodySmall,
-            color = if (hasValidUrl) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+    val rowMod = Modifier
+        .fillMaxWidth()
+        .heightIn(min = 48.dp)
+        .let { m -> if (hasValidUrl) m.clickable(role = Role.Button) { onOpenUrl(url) } else m }
+    val valueText = if (hasValidUrl) url else notSetLabel
+    val valueColor = if (hasValidUrl) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    if (LocalDensity.current.fontScale >= 1.3f) {
+        Column(modifier = rowMod.padding(vertical = DesignSpacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text = valueText, style = MaterialTheme.typography.bodySmall, color = valueColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    } else {
+        Row(modifier = rowMod, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = valueText, style = MaterialTheme.typography.bodySmall, color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

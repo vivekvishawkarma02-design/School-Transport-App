@@ -43,6 +43,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
 import com.example.BuildConfig
@@ -75,8 +80,11 @@ import com.example.ui.design.AppTopBar
 import com.example.ui.design.DesignMotion
 import com.example.ui.design.DesignSpacing
 import com.example.ui.design.DesignTouch
+import com.example.ui.design.ErrorState
 import com.example.ui.design.InfoCard
+import com.example.ui.design.LoadingSkeletonGroup
 import com.example.ui.design.LocalFeedbackController
+import com.example.ui.design.OfflineBanner
 import com.example.ui.design.PrimaryButton
 import com.example.ui.design.ScreenScaffold
 import com.example.ui.design.SecondaryButton
@@ -157,12 +165,29 @@ fun LinkCheckScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
         ) {
+            if (diag.isFromCache) {
+                item {
+                    OfflineBanner(
+                        isVisible = true,
+                        modifier = Modifier.appTestTag("link_check_offline_banner")
+                    )
+                }
+            }
+            if (dataState.isLoading && dataState.buses.isEmpty()) {
+                item {
+                    LoadingSkeletonGroup(
+                        cardCount = 2,
+                        modifier = Modifier.appTestTag("link_check_loading_skeleton")
+                    )
+                }
+            }
             item {
                 InfoCard {
                     Text(
                         text = "Session & Sync",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() }
                     )
                     DiagRow("Signed-in UID tail", session.uidTail)
                     DiagRow("Data source", diag.dataSourceKind.name)
@@ -187,7 +212,8 @@ fun LinkCheckScreen(
                     Text(
                         text = "Flags & Protection",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() }
                     )
                     DiagRow("use_firestore_data_source", config.useFirestoreDataSource.toString())
                     DiagRow("app_check_enabled", config.appCheckEnabled.toString())
@@ -205,7 +231,8 @@ fun LinkCheckScreen(
                     Text(
                         text = "Access",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() }
                     )
                     val safeDeniedPath = accessState.lastDeniedPath
                         ?.takeIf { it.isNotBlank() }
@@ -227,7 +254,8 @@ fun LinkCheckScreen(
                     Text(
                         text = "School Join",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() }
                     )
                     val joinUidTail = if (orgJoinState.uid.length > 6) {
                         orgJoinState.uid.takeLast(6)
@@ -255,7 +283,8 @@ fun LinkCheckScreen(
                     Text(
                         text = "Trip Diagnostics",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() }
                     )
                     val lastPingText = tripState.lastPingAtMs?.let {
                         IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn
@@ -318,7 +347,8 @@ fun LinkCheckScreen(
                     Text(
                         text = "Boarding & History",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() }
                     )
                     val lastBoardingSyncText = boardingDiagnostics.lastSyncTimeMs?.let {
                         IstDateClassifier.formatLastUpdated(it, nowMs).formattedTextEn
@@ -360,7 +390,8 @@ fun LinkCheckScreen(
                     Text(
                         text = "Plan & Ads",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() }
                     )
                     DiagRow("plan_gating_enabled", effCfg.planGatingEnabled.toString())
                     DiagRow("ads_enabled_transport", effCfg.adsEnabledTransport.toString())
@@ -385,20 +416,18 @@ fun LinkCheckScreen(
 
             if (!diag.errorCode.isNullOrBlank() || !diag.errorMessage.isNullOrBlank()) {
                 item {
-                    InfoCard(modifier = Modifier.appTestTag("link_check_error_card")) {
-                        Text(
-                            text = "Last Error",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        DiagRow("Error code", diag.errorCode ?: "NONE")
-                        Text(
-                            text = LogScrubber.scrub(diag.errorMessage.orEmpty()),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
+                    val technicalDetail = listOfNotNull(
+                        diag.errorCode?.takeIf { it.isNotBlank() },
+                        LogScrubber.scrub(diag.errorMessage.orEmpty()).takeIf { it.isNotBlank() }
+                    ).joinToString(" · ")
+                    ErrorState(
+                        title = strings.str(R.string.error_load_generic_title),
+                        message = strings.str(R.string.error_load_generic_message),
+                        technicalCode = technicalDetail.ifBlank { null },
+                        onReportProblem = { showReportDialog = true },
+                        reportProblemTestTag = "link_check_error_report_button",
+                        modifier = Modifier.appTestTag("link_check_error_card")
+                    )
                 }
             }
 
@@ -407,7 +436,8 @@ fun LinkCheckScreen(
                     Text(
                         text = "Parse Warnings (${diag.parseWarnings.size})",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() }
                     )
                     if (diag.parseWarnings.isEmpty()) {
                         Text(
@@ -438,12 +468,16 @@ fun LinkCheckScreen(
                         R.string.link_check_masked_errors_title,
                         maskedErrors.size
                     )
+                    val expandState = strings.str(
+                        if (areErrorsExpanded) R.string.a11y_state_expanded else R.string.a11y_state_collapsed
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = DesignTouch.minTarget)
                             .appTestTag("link_check_masked_errors_toggle")
-                            .clickable { areErrorsExpanded = !areErrorsExpanded }
+                            .clickable(role = Role.Button) { areErrorsExpanded = !areErrorsExpanded }
+                            .semantics(mergeDescendants = true) { stateDescription = expandState }
                             .padding(vertical = DesignSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -452,11 +486,13 @@ fun LinkCheckScreen(
                             text = maskedErrorsTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { heading() }
                         )
                         Icon(
                             imageVector = if (areErrorsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -611,23 +647,42 @@ fun LinkCheckScreen(
 
 @Composable
 private fun DiagRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-        Spacer(modifier = Modifier.width(DesignSpacing.sm))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+    if (LocalDensity.current.fontScale >= 1.4f) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(DesignSpacing.sm))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
     }
 }

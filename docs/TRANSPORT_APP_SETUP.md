@@ -232,3 +232,20 @@ Publish changes par click karna na bhulein.
      - GPS bus ki chalti trip par **Trip status** selector (Normal / Delayed / Breakdown / Arrived + reason chips) dikhna chahiye (Manual/FREE bus par nahi), aur **End trip** ke baad `busLive` doc mein 11 keys (`statusCode: "ENDED"`) honi chahiye bina kisi location ya `statusNoteCode` field ke.
 3. **Full Details:** `docs/BUS_CONTRACT_V1_1_ADOPTION.md` dekhein.
 
+---
+
+## 14. Accessibility & Release Size
+
+- **Accessibility checklist:** Release se pehle TalkBack, touch target, contrast, reduced motion aur Hindi font-scale checks ke liye `docs/ACCESSIBILITY_CHECKLIST.md` dekhein.
+
+### Release size
+Current `app/src/main/res/drawable/` assets (not recompressed in UI-T3):
+
+| File | Size | Status |
+|---|---|---|
+| `img_driver_bus_hero_1797093787000.jpg` | 546,625 bytes (~534 KB) | `> 150 KB` — follow-up: convert to lossy WebP / downscale to target density |
+| `ic_bus_foreground_art_1797093786642.jpg` | 324,527 bytes (~317 KB) | `> 150 KB` — follow-up: convert to lossy WebP / downscale (keep safe zone for adaptive icon) |
+| `ic_launcher_foreground.xml` | 303 bytes | OK |
+| `ic_launcher_background.xml` | 183 bytes | OK |
+
+

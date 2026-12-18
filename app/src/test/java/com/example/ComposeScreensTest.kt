@@ -310,7 +310,11 @@ class ComposeScreensTest {
         composeRule.onNodeWithTag("link_check_screen").performScrollToNode(hasTestTag("link_check_boarding_history_card"))
         composeRule.onNodeWithTag("link_check_boarding_history_card").assertIsDisplayed()
         composeRule.onNodeWithTag("link_check_screen").performScrollToNode(hasTestTag("link_check_error_card"))
-        composeRule.onNodeWithText("FIRESTORE_PERMISSION_DENIED").assertIsDisplayed()
+        composeRule.onNodeWithTag("link_check_error_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("link_check_screen").performScrollToNode(hasTestTag("error_more_info_button"))
+        composeRule.onNodeWithTag("error_more_info_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("FIRESTORE_PERMISSION_DENIED", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("link_check_screen").performScrollToNode(hasTestTag("link_check_warnings_card"))
         composeRule.onNodeWithTag("link_check_warnings_card").assertIsDisplayed()
     }

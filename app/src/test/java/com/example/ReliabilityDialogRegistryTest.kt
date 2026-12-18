@@ -27,10 +27,14 @@ import com.example.data.AccountDeletionState
 import com.example.data.AppConfigState
 import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
+import com.example.data.BoardingSyncDiagnostics
+import com.example.data.DriverAccessState
 import com.example.data.DriverPrefsState
 import com.example.data.DriverUiDataState
 import com.example.data.MaskedErrorDiagnosticsStore
 import com.example.data.PersistedActiveTrip
+import com.example.data.TripHistoryDiagnostics
+import com.example.data.TripSessionState
 import com.example.domain.IstDate
 import com.example.domain.IstDateClassifier
 import com.example.domain.TimeProvider
@@ -39,6 +43,7 @@ import com.example.model.TripMode
 import com.example.ui.DriverSessionInfo
 import com.example.ui.ProvideAppLanguage
 import com.example.ui.components.BatteryOptimizationGuideCard
+import com.example.ui.components.GlobalReportProblemDialogHost
 import com.example.ui.components.ReportProblemDialog
 import com.example.ui.components.TripRecoveryCard
 import com.example.ui.design.ConfirmDialog
@@ -131,6 +136,25 @@ class ReliabilityDialogRegistryTest {
                     supportEmail = "support@example.com",
                     onDismiss = {},
                     onCopied = { feedback.showSuccess("copied", isCritical = false) }
+                )
+            }
+        ),
+        DialogRegistryEntry(
+            name = "GlobalReportProblemDialogHost",
+            buttonTags = listOf("report_close_button", "report_copy_button", "report_share_button"),
+            render = {
+                GlobalReportProblemDialogHost(
+                    visible = true,
+                    session = DriverSessionInfo(uid = "uid_driver_1"),
+                    config = AppConfigState(useFirestoreDataSource = false, supportEmail = "support@example.com"),
+                    busCount = 1,
+                    selectedBus = null,
+                    tripState = TripSessionState(),
+                    boardingDiagnostics = BoardingSyncDiagnostics(),
+                    tripHistoryDiagnostics = TripHistoryDiagnostics(),
+                    accessState = DriverAccessState(),
+                    isNetworkOnline = true,
+                    onDismiss = {}
                 )
             }
         )

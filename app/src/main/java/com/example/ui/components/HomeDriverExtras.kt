@@ -28,6 +28,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -58,13 +61,14 @@ fun DriverChecksCard(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Badge,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 tint = MaterialTheme.colorScheme.primary
             )
             Text(
                 text = strings.str(R.string.driver_checks_title),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
             )
         }
 
@@ -97,7 +101,9 @@ fun DriverChecksCard(
                 )
             }
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {},
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
             ) {
                 Row(
@@ -204,27 +210,51 @@ fun HomeBoardingAndHistoryCard(
             )
         }
 
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
-        ) {
-            PrimaryButton(
-                text = strings.str(R.string.boarding_action_button),
-                onClick = onOpenBoarding,
-                leadingIcon = Icons.Rounded.FactCheck,
-                modifier = Modifier
-                    .weight(1f)
-                    .appTestTag("home_open_boarding_button")
-            )
-            SecondaryButton(
-                text = strings.str(R.string.trip_history_button),
-                onClick = onOpenHistory,
-                leadingIcon = Icons.Rounded.History,
-                modifier = Modifier
-                    .weight(1f)
-                    .appTestTag("home_open_history_button")
-            )
+        if (LocalDensity.current.fontScale >= 1.3f) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+            ) {
+                PrimaryButton(
+                    text = strings.str(R.string.boarding_action_button),
+                    onClick = onOpenBoarding,
+                    leadingIcon = Icons.Rounded.FactCheck,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .appTestTag("home_open_boarding_button")
+                )
+                SecondaryButton(
+                    text = strings.str(R.string.trip_history_button),
+                    onClick = onOpenHistory,
+                    leadingIcon = Icons.Rounded.History,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .appTestTag("home_open_history_button")
+                )
+            }
+        } else {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+            ) {
+                PrimaryButton(
+                    text = strings.str(R.string.boarding_action_button),
+                    onClick = onOpenBoarding,
+                    leadingIcon = Icons.Rounded.FactCheck,
+                    modifier = Modifier
+                        .weight(1f)
+                        .appTestTag("home_open_boarding_button")
+                )
+                SecondaryButton(
+                    text = strings.str(R.string.trip_history_button),
+                    onClick = onOpenHistory,
+                    leadingIcon = Icons.Rounded.History,
+                    modifier = Modifier
+                        .weight(1f)
+                        .appTestTag("home_open_history_button")
+                )
+            }
         }
     }
 }
@@ -259,7 +289,7 @@ fun AccessInactiveTopBanner(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.WarningAmber,
-                    contentDescription = null,
+                    contentDescription = strings.str(R.string.cd_warning_icon),
                     tint = MaterialTheme.colorScheme.onErrorContainer
                 )
                 Text(

@@ -39,6 +39,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -123,7 +128,7 @@ fun OrgJoinScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Info,
-                            contentDescription = null,
+                            contentDescription = strings.str(R.string.cd_info_icon),
                             tint = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
@@ -136,6 +141,8 @@ fun OrgJoinScreen(
                 }
             }
 
+            val selState = strings.str(R.string.a11y_state_selected)
+            val notSelState = strings.str(R.string.a11y_state_not_selected)
             PrimaryTabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
@@ -145,6 +152,10 @@ fun OrgJoinScreen(
                     onClick = { selectedTab = 0 },
                     modifier = Modifier
                         .heightIn(min = 48.dp)
+                        .semantics {
+                            role = Role.Tab
+                            stateDescription = if (selectedTab == 0) selState else notSelState
+                        }
                         .appTestTag("org_join_tab_request"),
                     text = {
                         Text(
@@ -160,6 +171,10 @@ fun OrgJoinScreen(
                     onClick = { selectedTab = 1 },
                     modifier = Modifier
                         .heightIn(min = 48.dp)
+                        .semantics {
+                            role = Role.Tab
+                            stateDescription = if (selectedTab == 1) selState else notSelState
+                        }
                         .appTestTag("org_join_tab_invite"),
                     text = {
                         Text(
@@ -225,7 +240,7 @@ fun OrgJoinScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Apartment,
-                                contentDescription = null,
+                                contentDescription = null, // decorative
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(28.dp)
                             )
@@ -239,7 +254,9 @@ fun OrgJoinScreen(
                                     text = foundOrg.orgName,
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.appTestTag("org_join_found_school_name")
+                                    modifier = Modifier
+                                        .semantics { heading() }
+                                        .appTestTag("org_join_found_school_name")
                                 )
                                 Text(
                                     text = "${strings.str(R.string.join_school_code_label)}: ${foundOrg.orgCode}",
@@ -285,7 +302,7 @@ fun OrgJoinScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = null,
+                                    contentDescription = strings.str(R.string.cd_success_icon),
                                     tint = transportColors.onSuccessContainer
                                 )
                                 Text(
@@ -487,13 +504,18 @@ private fun RoleChoiceChip(
     tag: String,
     onClick: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+    val chipState = strings.str(
+        if (selected) R.string.a11y_state_selected else R.string.a11y_state_not_selected
+    )
     FilterChip(
         selected = selected,
         onClick = onClick,
         enabled = enabled,
-        label = { Text(label) },
+        label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         modifier = Modifier
             .heightIn(min = 48.dp)
+            .semantics { stateDescription = chipState }
             .appTestTag(tag)
     )
 }

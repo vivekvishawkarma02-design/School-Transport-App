@@ -27,6 +27,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -177,14 +179,15 @@ fun AllStudentsScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Groups,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = selectedBus.busName.ifBlank { selectedBus.busNumber },
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.semantics { heading() }
                             )
                             Text(
                                 text = strings.str(R.string.students_count_label, allEntries.size),
@@ -197,7 +200,7 @@ fun AllStudentsScreen(
                         value = query,
                         onValueChange = { query = it },
                         label = strings.str(R.string.search_students_hint),
-                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null /* decorative */) },
                         trailingIcon = {
                             if (query.isNotEmpty()) {
                                 IconButton(
@@ -226,11 +229,23 @@ fun AllStudentsScreen(
 
             if (filtered.isEmpty()) {
                 item {
-                    EmptyState(
-                        icon = Icons.Rounded.Search,
-                        title = strings.str(R.string.all_students_title),
-                        message = strings.str(R.string.no_matching_students)
-                    )
+                    if (query.isNotBlank()) {
+                        EmptyState(
+                            icon = Icons.Rounded.Search,
+                            title = strings.str(R.string.all_students_empty_search_title),
+                            message = strings.str(R.string.no_matching_students),
+                            actionLabel = strings.str(R.string.action_clear),
+                            onAction = { query = "" }
+                        )
+                    } else {
+                        EmptyState(
+                            icon = Icons.Rounded.Groups,
+                            title = strings.str(R.string.all_students_title),
+                            message = strings.str(R.string.all_students_empty_bus),
+                            actionLabel = if (onRetrySync != null) strings.str(R.string.action_retry) else null,
+                            onAction = onRetrySync
+                        )
+                    }
                 }
             } else {
                 items(

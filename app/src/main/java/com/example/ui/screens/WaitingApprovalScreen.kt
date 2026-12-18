@@ -42,6 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -130,7 +132,7 @@ fun WaitingApprovalScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Apartment,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(30.dp)
                         )
@@ -139,7 +141,9 @@ fun WaitingApprovalScreen(
                                 text = schoolName,
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.appTestTag("waiting_school_name")
+                                modifier = Modifier
+                                    .semantics { heading() }
+                                    .appTestTag("waiting_school_name")
                             )
                             if (schoolCode.isNotBlank()) {
                                 Text(
@@ -265,7 +269,7 @@ fun WaitingApprovalScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Info,
-                                    contentDescription = null,
+                                    contentDescription = strings.str(R.string.cd_info_icon),
                                     tint = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 Text(

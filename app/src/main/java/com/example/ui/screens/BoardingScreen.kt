@@ -56,7 +56,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,6 +85,7 @@ import com.example.model.MarkSyncState
 import com.example.model.RouteShift
 import com.example.ui.LocalAppStrings
 import com.example.ui.components.BoardingSyncStatusPill
+import com.example.ui.components.LocalReportProblemOpener
 import com.example.ui.components.RosterTruncatedInfoRow
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TransportCard
@@ -86,8 +96,11 @@ import com.example.ui.design.Avatar
 import com.example.ui.design.ConfirmDialog
 import com.example.ui.design.DesignRadius
 import com.example.ui.design.DesignSpacing
+import com.example.ui.design.EmptyState
+import com.example.ui.design.ErrorState
 import com.example.ui.design.FloatingActionBar
 import com.example.ui.design.FormField
+import com.example.ui.design.LoadingSkeletonGroup
 import com.example.ui.design.LocalVibrationEnabled
 import com.example.ui.design.OfflineBanner
 import com.example.ui.design.PrimaryButton
@@ -136,6 +149,11 @@ fun BoardingScreen(
     val transportColors = LocalTransportColors.current
     val haptics = LocalHapticFeedback.current
     val vibrationEnabled = LocalVibrationEnabled.current
+    val reportOpener = LocalReportProblemOpener.current
+    val isLargeFont = LocalDensity.current.fontScale >= 1.3f
+    val hasSchoolDropPrimary = state.shift == RouteShift.MORNING &&
+        state.counters.boarded > 0 &&
+        !state.isBlockedByOtherDriver
 
     var query by rememberSaveable { mutableStateOf("") }
     var sheetTarget by remember { mutableStateOf<Pair<BusStudent, Int?>?>(null) }
@@ -197,7 +215,7 @@ fun BoardingScreen(
             )
         },
         bottomBar = {
-            if (state.activeUndo != null || (state.shift == RouteShift.MORNING && state.counters.boarded > 0 && !state.isBlockedByOtherDriver)) {
+            if (state.activeUndo != null || hasSchoolDropPrimary) {
                 FloatingActionBar {
                     if (state.activeUndo != null) {
                         Surface(
@@ -205,21 +223,24 @@ fun BoardingScreen(
                             color = MaterialTheme.colorScheme.inverseSurface,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .semantics { liveRegion = LiveRegionMode.Polite }
                                 .appTestTag("boarding_undo_banner")
                         ) {
-                            Row(
+                            FlowRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = DesignSpacing.md, vertical = DesignSpacing.xs),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalArrangement = Arrangement.Center
                             ) {
                                 Text(
                                     text = if (strings.isHindi) state.activeUndo.labelHi else state.activeUndo.labelEn,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.inverseOnSurface,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 2,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterVertically)
+                                        .padding(end = DesignSpacing.sm),
+                                    maxLines = 3,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 TextButton(
@@ -230,7 +251,7 @@ fun BoardingScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.Undo,
-                                        contentDescription = null,
+                                        contentDescription = null, // decorative
                                         tint = MaterialTheme.colorScheme.inversePrimary
                                     )
                                     Spacer(modifier = Modifier.width(DesignSpacing.xs))
@@ -244,10 +265,7 @@ fun BoardingScreen(
                         }
                     }
 
-                    if (state.shift == RouteShift.MORNING &&
-                        state.counters.boarded > 0 &&
-                        !state.isBlockedByOtherDriver
-                    ) {
+                    if (hasSchoolDropPrimary) {
                         PrimaryButton(
                             text = strings.str(
                                 R.string.boarding_bulk_school_drop_button,
@@ -257,6 +275,7 @@ fun BoardingScreen(
                             leadingIcon = Icons.Rounded.Home,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .semantics { traversalIndex = -1f }
                                 .appTestTag("boarding_school_drop_all_button")
                         )
                     }
@@ -290,19 +309,21 @@ fun BoardingScreen(
                 // Header Summary + Sync + Search
                 item {
                     TransportCard(modifier = Modifier.appTestTag("boarding_summary_card")) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                         ) {
                             Text(
                                 text = state.busName.ifBlank { strings.str(R.string.boarding_screen_title) },
                                 style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .padding(end = DesignSpacing.sm)
+                                    .semantics { heading() },
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
                             BoardingSyncStatusPill(
                                 diagnostics = state.syncDiagnostics,
                                 isNetworkOnline = state.isNetworkOnline
@@ -310,24 +331,42 @@ fun BoardingScreen(
                         }
 
                         if (state.showShiftToggle) {
+                            val selState = strings.str(R.string.a11y_state_selected)
+                            val notSelState = strings.str(R.string.a11y_state_not_selected)
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                val morningSel = state.shift == RouteShift.MORNING
                                 FilterChip(
-                                    selected = state.shift == RouteShift.MORNING,
+                                    selected = morningSel,
                                     onClick = { onSelectShift(RouteShift.MORNING) },
-                                    label = { Text(strings.str(R.string.shift_morning)) },
+                                    label = {
+                                        Text(
+                                            text = strings.str(R.string.shift_morning),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
+                                        .semantics { stateDescription = if (morningSel) selState else notSelState }
                                         .appTestTag("boarding_shift_morning")
                                 )
+                                val eveningSel = state.shift == RouteShift.EVENING
                                 FilterChip(
-                                    selected = state.shift == RouteShift.EVENING,
+                                    selected = eveningSel,
                                     onClick = { onSelectShift(RouteShift.EVENING) },
-                                    label = { Text(strings.str(R.string.shift_evening)) },
+                                    label = {
+                                        Text(
+                                            text = strings.str(R.string.shift_evening),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
+                                        .semantics { stateDescription = if (eveningSel) selState else notSelState }
                                         .appTestTag("boarding_shift_evening")
                                 )
                             }
@@ -355,7 +394,7 @@ fun BoardingScreen(
                                     .heightIn(min = 48.dp)
                                     .appTestTag("boarding_retry_sync_button")
                             ) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = null)
+                                Icon(Icons.Rounded.Refresh, contentDescription = null /* decorative */)
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(strings.str(R.string.boarding_retry_sync))
                             }
@@ -365,7 +404,7 @@ fun BoardingScreen(
                             value = query,
                             onValueChange = { query = it },
                             label = strings.str(R.string.search_students_hint),
-                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null /* decorative */) },
                             trailingIcon = {
                                 if (query.isNotEmpty()) {
                                     IconButton(
@@ -397,24 +436,15 @@ fun BoardingScreen(
                     state.syncDiagnostics.lastErrorCode == LinkErrorCode.PERMISSION_DENIED.diagnosticCode
                 if (hasPermissionError) {
                     item {
-                        TransportCard(modifier = Modifier.appTestTag("boarding_permission_error_card")) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Block,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                                Text(
-                                    text = strings.str(R.string.boarding_permission_denied_message),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
+                        ErrorState(
+                            title = strings.str(R.string.error_permission_title),
+                            message = strings.str(R.string.boarding_permission_denied_message),
+                            technicalCode = state.syncDiagnostics.lastErrorCode,
+                            onRetry = onRetrySync,
+                            onReportProblem = reportOpener,
+                            reportProblemTestTag = "boarding_permission_report_button",
+                            modifier = Modifier.appTestTag("boarding_permission_error_card")
+                        )
                     }
                 }
 
@@ -427,7 +457,7 @@ fun BoardingScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Block,
-                                    contentDescription = null,
+                                    contentDescription = strings.str(R.string.cd_blocked_icon),
                                     tint = MaterialTheme.colorScheme.error
                                 )
                                 Text(
@@ -444,52 +474,83 @@ fun BoardingScreen(
                     item {
                         val c = state.conflictNotice
                         TransportCard(modifier = Modifier.appTestTag("boarding_conflict_card")) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.WarningAmber,
-                                    contentDescription = null,
-                                    tint = transportColors.warning
-                                )
-                                Text(
-                                    text = strings.str(
-                                        R.string.boarding_conflict_notice,
-                                        c.childName,
-                                        boardingStatusLabel(strings, c.newStatus)
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                TextButton(
-                                    onClick = onDismissConflict,
-                                    modifier = Modifier.heightIn(min = 48.dp)
+                            val conflictRowContent: @Composable () -> Unit = {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(strings.str(R.string.action_close))
+                                    Icon(
+                                        imageVector = Icons.Rounded.WarningAmber,
+                                        contentDescription = strings.str(R.string.cd_warning_icon),
+                                        tint = transportColors.warning
+                                    )
+                                    Text(
+                                        text = strings.str(
+                                            R.string.boarding_conflict_notice,
+                                            c.childName,
+                                            boardingStatusLabel(strings, c.newStatus)
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (!isLargeFont) {
+                                        TextButton(
+                                            onClick = onDismissConflict,
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
+                                            Text(strings.str(R.string.action_close))
+                                        }
+                                    }
+                                }
+                                if (isLargeFont) {
+                                    TextButton(
+                                        onClick = onDismissConflict,
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text(strings.str(R.string.action_close))
+                                    }
                                 }
                             }
+                            conflictRowContent()
                         }
                     }
                 }
 
-                if (orderedSections.all { it.students.isEmpty() }) {
+                if (state.isLoading && state.sections.isEmpty()) {
                     item {
-                        TransportCard {
-                            Text(
-                                text = strings.str(
-                                    if (query.isNotBlank()) R.string.no_matching_students
-                                    else R.string.boarding_no_students
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        LoadingSkeletonGroup(
+                            modifier = Modifier.appTestTag("boarding_loading_skeleton")
+                        )
+                    }
+                } else if (orderedSections.all { it.students.isEmpty() }) {
+                    item {
+                        EmptyState(
+                            icon = if (query.isNotBlank()) Icons.Rounded.Search else Icons.Rounded.DirectionsBus,
+                            title = strings.str(
+                                if (query.isNotBlank()) R.string.all_students_empty_search_title
+                                else R.string.boarding_empty_title
+                            ),
+                            message = strings.str(
+                                if (query.isNotBlank()) R.string.no_matching_students
+                                else R.string.boarding_no_students
+                            ),
+                            actionLabel = strings.str(
+                                if (query.isNotBlank()) R.string.action_clear else R.string.action_retry
+                            ),
+                            onAction = if (query.isNotBlank()) ({ query = "" }) else onRefresh,
+                            modifier = Modifier.appTestTag("boarding_empty_card")
+                        )
                     }
                 } else {
+                    val visibleSections = orderedSections.filter { it.students.isNotEmpty() }
+                    val primaryActionChildKey = if (!hasSchoolDropPrimary) {
+                        visibleSections.firstOrNull()?.students?.firstOrNull()?.childKey
+                    } else {
+                        null
+                    }
                     items(
-                        items = orderedSections.filter { it.students.isNotEmpty() },
+                        items = visibleSections,
                         key = { "stop_${it.stop.order}" }
                     ) { section ->
                         val isNearest = state.nearestStopOrder == section.stop.order
@@ -503,6 +564,7 @@ fun BoardingScreen(
                             waitingCount = waitingCount,
                             records = state.records,
                             isBlocked = state.isBlockedByOtherDriver,
+                            primaryActionChildKey = primaryActionChildKey,
                             onOneTapStudent = { student, nextStatus ->
                                 haptics.performLightHapticIfEnabled(vibrationEnabled)
                                 onMarkStudent(student, section.stop.order, nextStatus)
@@ -623,6 +685,7 @@ private fun StopBoardingCard(
     waitingCount: Int,
     records: Map<String, ChildBusStatusRecord>,
     isBlocked: Boolean,
+    primaryActionChildKey: String?,
     onOneTapStudent: (BusStudent, BoardingStatus) -> Unit,
     onOpenSheet: (BusStudent) -> Unit,
     onBulkMarkStopBoarded: () -> Unit
@@ -652,7 +715,10 @@ private fun StopBoardingCard(
                 Text(
                     text = section.stop.stopName,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() }
                 )
                 if (!section.stop.plannedTime.isNullOrBlank()) {
                     Text(
@@ -680,11 +746,11 @@ private fun StopBoardingCard(
                     .heightIn(min = 48.dp)
                     .appTestTag("boarding_bulk_stop_${section.stop.order}")
             ) {
-                Icon(Icons.Rounded.DoneAll, contentDescription = null)
+                Icon(Icons.Rounded.DoneAll, contentDescription = null /* decorative */)
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = strings.str(R.string.boarding_bulk_stop_button, waitingCount),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -703,6 +769,7 @@ private fun StopBoardingCard(
                 syncState = rec?.syncState ?: MarkSyncState.SYNCED,
                 nextOneTapStatus = nextStatus,
                 isBlocked = isBlocked,
+                isFirstPrimaryAction = student.childKey == primaryActionChildKey,
                 onOneTap = {
                     if (nextStatus != null) {
                         onOneTapStudent(student, nextStatus)
@@ -723,11 +790,16 @@ private fun BoardingStudentRow(
     syncState: MarkSyncState,
     nextOneTapStatus: BoardingStatus?,
     isBlocked: Boolean,
+    isFirstPrimaryAction: Boolean = false,
     onOneTap: () -> Unit,
     onOpenSheet: () -> Unit
 ) {
     val strings = LocalAppStrings.current
     val transportColors = LocalTransportColors.current
+    val stackAction = LocalDensity.current.fontScale >= 1.3f
+    val statusLabel = boardingStatusLabel(strings, status)
+    val pendingDesc = strings.str(R.string.cd_sync_pending)
+    val failedDesc = strings.str(R.string.cd_sync_failed)
 
     val (pillBg, pillFg) = when (status) {
         BoardingStatus.WAITING -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
@@ -741,7 +813,7 @@ private fun BoardingStudentRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .clickable(enabled = !isBlocked, onClick = onOpenSheet)
+            .clickable(enabled = !isBlocked, role = Role.Button, onClick = onOpenSheet)
             .appTestTag("boarding_student_row_${student.childKey}"),
         color = Color.Transparent,
         shape = RoundedCornerShape(14.dp),
@@ -751,68 +823,12 @@ private fun BoardingStudentRow(
             null
         }
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp, horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Avatar(
-                name = student.childName,
-                photoUrl = student.photoUrl
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = student.childName,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                val classLine = listOf(student.className, student.section)
-                    .filter { it.isNotBlank() }
-                    .joinToString("-")
-                if (classLine.isNotBlank()) {
-                    Text(
-                        text = classLine,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    StatusPill(
-                        text = boardingStatusLabel(strings, status),
-                        icon = if (status == BoardingStatus.DROPPED) Icons.Rounded.CheckCircle else Icons.Rounded.DirectionsBus,
-                        containerColor = pillBg,
-                        contentColor = pillFg,
-                        modifier = Modifier.appTestTag("boarding_status_pill_${student.childKey}")
-                    )
-                    if (syncState == MarkSyncState.PENDING) {
-                        Text(
-                            text = "⏳",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else if (syncState == MarkSyncState.FAILED) {
-                        Text(
-                            text = "!",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
+        val actionControl: @Composable (Modifier) -> Unit = { btnModifier ->
+            val orderedMod = if (isFirstPrimaryAction) {
+                btnModifier.semantics { traversalIndex = -1f }
+            } else {
+                btnModifier
             }
-
             if (nextOneTapStatus != null) {
                 val actionLabel = when (nextOneTapStatus) {
                     BoardingStatus.BOARDED -> strings.str(R.string.boarding_action_board)
@@ -831,14 +847,15 @@ private fun BoardingStudentRow(
                         ButtonDefaults.buttonColors()
                     },
                     shape = RoundedCornerShape(DesignRadius.button),
-                    modifier = Modifier
+                    modifier = orderedMod
                         .heightIn(min = 48.dp)
                         .appTestTag("boarding_primary_btn_${student.childKey}")
                 ) {
                     Text(
                         text = actionLabel,
-                        maxLines = 1,
-                        softWrap = false
+                        maxLines = 2,
+                        softWrap = true,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             } else {
@@ -847,8 +864,85 @@ private fun BoardingStudentRow(
                     onClick = onOpenSheet,
                     enabled = !isBlocked,
                     leadingIcon = Icons.Rounded.Edit,
-                    modifier = Modifier.appTestTag("boarding_edit_btn_${student.childKey}")
+                    modifier = orderedMod.appTestTag("boarding_edit_btn_${student.childKey}")
                 )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp, horizontal = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Avatar(
+                    name = student.childName,
+                    photoUrl = student.photoUrl
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = student.childName,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val classLine = listOf(student.className, student.section)
+                        .filter { it.isNotBlank() }
+                        .joinToString("-")
+                    if (classLine.isNotBlank()) {
+                        Text(
+                            text = classLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        StatusPill(
+                            text = statusLabel,
+                            icon = if (status == BoardingStatus.DROPPED) Icons.Rounded.CheckCircle else Icons.Rounded.DirectionsBus,
+                            containerColor = pillBg,
+                            contentColor = pillFg,
+                            stateDescription = statusLabel,
+                            modifier = Modifier.appTestTag("boarding_status_pill_${student.childKey}")
+                        )
+                        if (syncState == MarkSyncState.PENDING) {
+                            Text(
+                                text = "⏳",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.semantics { contentDescription = pendingDesc }
+                            )
+                        } else if (syncState == MarkSyncState.FAILED) {
+                            Text(
+                                text = "!",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.semantics { contentDescription = failedDesc }
+                            )
+                        }
+                    }
+                }
+                if (!stackAction) {
+                    actionControl(Modifier)
+                }
+            }
+            if (stackAction) {
+                actionControl(Modifier.fillMaxWidth())
             }
         }
     }

@@ -2,7 +2,7 @@ package com.example.ui.design
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -47,12 +47,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +80,9 @@ enum class StatusTone {
     NEUTRAL
 }
 
+val SkeletonAnimatedKey = SemanticsPropertyKey<Boolean>("SkeletonAnimated")
+var SemanticsPropertyReceiver.skeletonAnimated by SkeletonAnimatedKey
+
 @Composable
 fun InfoCard(
     modifier: Modifier = Modifier,
@@ -87,7 +97,7 @@ fun InfoCard(
         .fillMaxWidth()
         .widthIn(max = DesignTouch.maxContentWidth)
         .let { m ->
-            if (onClick != null) m.clip(shape).clickable(onClick = onClick) else m
+            if (onClick != null) m.clip(shape).clickable(role = Role.Button, onClick = onClick) else m
         }
 
     Surface(
@@ -116,7 +126,7 @@ fun StatCard(
 ) {
     val transportColors = LocalTransportColors.current
     Surface(
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {},
         shape = RoundedCornerShape(DesignRadius.card),
         color = transportColors.cardSurface,
         border = BorderStroke(1.dp, transportColors.cardBorder),
@@ -132,7 +142,7 @@ fun StatCard(
             if (icon != null) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = accentColor,
                     modifier = Modifier.size(18.dp)
                 )
@@ -161,7 +171,10 @@ fun StatusChip(
     text: String,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    tone: StatusTone = StatusTone.NEUTRAL
+    tone: StatusTone = StatusTone.NEUTRAL,
+    maxLines: Int = 3,
+    shape: RoundedCornerShape = RoundedCornerShape(DesignRadius.chip),
+    stateDescription: String? = null
 ) {
     val transportColors = LocalTransportColors.current
     val (bg, fg) = when (tone) {
@@ -173,8 +186,12 @@ fun StatusChip(
     }
 
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(DesignRadius.chip),
+        modifier = modifier.semantics(mergeDescendants = true) {
+            if (stateDescription != null) {
+                this.stateDescription = stateDescription
+            }
+        },
+        shape = shape,
         color = bg
     ) {
         Row(
@@ -185,7 +202,7 @@ fun StatusChip(
             if (icon != null) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     modifier = Modifier.size(15.dp),
                     tint = fg
                 )
@@ -195,7 +212,7 @@ fun StatusChip(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = fg,
-                maxLines = 1,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -224,7 +241,8 @@ fun SectionHeader(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() }
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
@@ -258,7 +276,7 @@ fun ListItemRow(
         .heightIn(min = DesignTouch.minTarget)
         .clip(RoundedCornerShape(DesignRadius.button))
         .let { m ->
-            if (onClick != null) m.clickable(enabled = enabled, onClick = onClick) else m
+            if (onClick != null) m.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else m
         }
         .padding(horizontal = DesignSpacing.sm, vertical = DesignSpacing.sm)
 
@@ -272,7 +290,7 @@ fun ListItemRow(
         } else if (leadingIcon != null) {
             Icon(
                 imageVector = leadingIcon,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 tint = leadingTint,
                 modifier = Modifier.size(22.dp)
             )
@@ -423,7 +441,7 @@ fun EmptyState(
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(28.dp)
                 )
@@ -433,7 +451,8 @@ fun EmptyState(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() }
             )
             Text(
                 text = message,
@@ -463,7 +482,9 @@ fun ErrorState(
     technicalCode: String? = null,
     onRetry: (() -> Unit)? = null,
     retryLabel: String? = null,
-    retryTestTag: String? = null
+    retryTestTag: String? = null,
+    onReportProblem: (() -> Unit)? = null,
+    reportProblemTestTag: String? = null
 ) {
     val strings = LocalAppStrings.current
     var showMore by remember { mutableStateOf(false) }
@@ -480,7 +501,7 @@ fun ErrorState(
         ) {
             Icon(
                 imageVector = Icons.Rounded.ErrorOutline,
-                contentDescription = null,
+                contentDescription = strings.str(R.string.cd_error_icon),
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(24.dp)
             )
@@ -492,7 +513,8 @@ fun ErrorState(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onErrorContainer
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = message,
@@ -503,10 +525,16 @@ fun ErrorState(
         }
 
         if (!technicalCode.isNullOrBlank()) {
+            val expandState = strings.str(
+                if (showMore) R.string.a11y_state_expanded else R.string.a11y_state_collapsed
+            )
             TextActionButton(
                 text = if (showMore) strings.str(R.string.error_hide_info) else strings.str(R.string.error_more_info),
                 onClick = { showMore = !showMore },
-                leadingIcon = if (showMore) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore
+                leadingIcon = if (showMore) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                modifier = Modifier
+                    .semantics { stateDescription = expandState }
+                    .appTestTag("error_more_info_button")
             )
             AnimatedVisibility(visible = showMore) {
                 Text(
@@ -527,6 +555,16 @@ fun ErrorState(
                     .let { m -> if (!retryTestTag.isNullOrBlank()) m.appTestTag(retryTestTag) else m }
             )
         }
+
+        if (onReportProblem != null) {
+            SecondaryButton(
+                text = strings.str(R.string.report_problem_title),
+                onClick = onReportProblem,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .let { m -> if (!reportProblemTestTag.isNullOrBlank()) m.appTestTag(reportProblemTestTag) else m }
+            )
+        }
     }
 }
 
@@ -538,35 +576,64 @@ fun Skeleton(
 ) {
     val motion = LocalMotionPolicy.current
     val baseColor = MaterialTheme.colorScheme.surfaceVariant
-    val highlightColor = MaterialTheme.colorScheme.surface
 
     val boxModifier = modifier
         .fillMaxWidth(widthFraction)
         .height(height)
         .clip(RoundedCornerShape(DesignRadius.button))
 
-    if (!motion.allowShimmer) {
-        Box(modifier = boxModifier.background(baseColor))
+    val isAnimated = !motion.reduceMotion && motion.allowShimmer
+    if (!isAnimated) {
+        Box(
+            modifier = boxModifier
+                .semantics { skeletonAnimated = false }
+                .background(baseColor.copy(alpha = 0.70f))
+        )
         return
     }
 
-    val transition = rememberInfiniteTransition(label = "skeleton_shimmer")
-    val translate by transition.animateFloat(
-        initialValue = -300f,
-        targetValue = 900f,
+    val transition = rememberInfiniteTransition(label = "skeleton_pulse")
+    val alpha by transition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 0.85f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = DesignMotion.SHIMMER_MS, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
+            animation = tween(durationMillis = DesignMotion.SHIMMER_MS, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
         ),
-        label = "shimmer_x"
+        label = "skeleton_alpha"
     )
+    Box(
+        modifier = boxModifier
+            .semantics { skeletonAnimated = true }
+            .background(baseColor.copy(alpha = alpha))
+    )
+}
 
-    val brush = Brush.linearGradient(
-        colors = listOf(baseColor, highlightColor, baseColor),
-        start = Offset(translate, 0f),
-        end = Offset(translate + 280f, 120f)
-    )
-    Box(modifier = boxModifier.background(brush))
+@Composable
+fun LoadingSkeletonGroup(
+    modifier: Modifier = Modifier,
+    cardCount: Int = 3
+) {
+    val strings = LocalAppStrings.current
+    val loadingLabel = strings.str(R.string.a11y_loading_content)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = DesignTouch.maxContentWidth)
+            .semantics(mergeDescendants = true) {
+                contentDescription = loadingLabel
+            },
+        verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+    ) {
+        repeat(cardCount) { index ->
+            InfoCard {
+                Skeleton(height = 20.dp, widthFraction = if (index == 0) 0.65f else 0.5f)
+                Spacer(modifier = Modifier.height(DesignSpacing.xs))
+                Skeleton(height = 14.dp, widthFraction = 0.9f)
+                Skeleton(height = 14.dp, widthFraction = if (index % 2 == 0) 0.72f else 0.6f)
+            }
+        }
+    }
 }
 
 @Composable
@@ -590,7 +657,8 @@ fun OfflineBanner(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .widthIn(max = DesignTouch.maxContentWidth),
+            .widthIn(max = DesignTouch.maxContentWidth)
+            .semantics { liveRegion = LiveRegionMode.Polite },
         shape = RoundedCornerShape(DesignRadius.card),
         color = transportColors.warningContainer,
         border = BorderStroke(1.dp, transportColors.warning.copy(alpha = 0.4f))
@@ -608,7 +676,7 @@ fun OfflineBanner(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.CloudOff,
-                    contentDescription = null,
+                    contentDescription = strings.str(R.string.cd_offline_icon),
                     tint = transportColors.onWarningContainer,
                     modifier = Modifier.size(20.dp)
                 )

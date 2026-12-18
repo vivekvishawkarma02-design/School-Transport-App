@@ -33,9 +33,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -62,10 +65,13 @@ import com.example.ui.design.DesignRadius
 import com.example.ui.design.DesignSpacing
 import com.example.ui.design.DestructiveButton
 import com.example.ui.design.InfoCard
+import com.example.ui.design.LocalFeedbackController
 import com.example.ui.design.PrimaryButton
 import com.example.ui.design.SecondaryButton
 import com.example.ui.design.TextActionButton
 import com.example.ui.theme.LocalTransportColors
+
+val LocalReportProblemOpener = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 fun TripRecoveryCard(
@@ -99,7 +105,7 @@ fun TripRecoveryCard(
 
     InfoCard(
         modifier = modifier.appTestTag("trip_recovery_card"),
-        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+        containerColor = MaterialTheme.colorScheme.errorContainer,
         borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.4f)
     ) {
         Row(
@@ -109,8 +115,8 @@ fun TripRecoveryCard(
         ) {
             Icon(
                 imageVector = Icons.Rounded.WarningAmber,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error
+                contentDescription = strings.str(R.string.cd_warning_icon),
+                tint = MaterialTheme.colorScheme.onErrorContainer
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -119,17 +125,18 @@ fun TripRecoveryCard(
                 Text(
                     text = strings.str(R.string.trip_recovery_title),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = strings.str(R.string.trip_recovery_subtitle),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onErrorContainer
                 )
                 Text(
                     text = detailLine,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onErrorContainer
                 )
             }
         }
@@ -175,7 +182,7 @@ fun BatteryOptimizationGuideCard(
         ) {
             Icon(
                 imageVector = Icons.Rounded.BatteryAlert,
-                contentDescription = null,
+                contentDescription = strings.str(R.string.cd_battery_icon),
                 tint = transportColors.onInfoContainer
             )
             Column(
@@ -185,7 +192,8 @@ fun BatteryOptimizationGuideCard(
                 Text(
                     text = strings.str(R.string.battery_opt_guide_title),
                     style = MaterialTheme.typography.titleMedium,
-                    color = transportColors.onInfoContainer
+                    color = transportColors.onInfoContainer,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = strings.str(R.string.battery_opt_guide_body),
@@ -232,7 +240,8 @@ fun ReportProblemDialog(
         Text(
             text = strings.str(R.string.report_problem_title),
             style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() }
         )
         Text(
             text = strings.str(R.string.report_problem_privacy_note),
@@ -434,5 +443,60 @@ fun buildSupportReportFromApp(
             maskedErrors = MaskedErrorDiagnosticsStore.snapshot(context),
             nowMs = System.currentTimeMillis()
         )
+    )
+}
+
+@Composable
+fun GlobalReportProblemDialogHost(
+    visible: Boolean,
+    session: DriverSessionInfo?,
+    config: AppConfigState,
+    busCount: Int,
+    selectedBus: BusSummary?,
+    tripState: TripSessionState,
+    boardingDiagnostics: BoardingSyncDiagnostics,
+    tripHistoryDiagnostics: TripHistoryDiagnostics,
+    accessState: DriverAccessState,
+    isNetworkOnline: Boolean,
+    onDismiss: () -> Unit
+) {
+    if (!visible || session == null) return
+    val context = LocalContext.current
+    val strings = LocalAppStrings.current
+    val feedback = LocalFeedbackController.current
+    val reportText = remember(
+        visible,
+        session.uid,
+        busCount,
+        selectedBus?.busKey,
+        tripState.phase,
+        boardingDiagnostics.pendingCount,
+        boardingDiagnostics.failedCount,
+        tripHistoryDiagnostics.pendingTripsCount,
+        accessState.lastErrorCode,
+        isNetworkOnline,
+        strings.isHindi
+    ) {
+        buildSupportReportFromApp(
+            context = context,
+            session = session,
+            config = config,
+            busCount = busCount,
+            selectedBus = selectedBus,
+            tripState = tripState,
+            boardingDiagnostics = boardingDiagnostics,
+            tripHistoryDiagnostics = tripHistoryDiagnostics,
+            accessState = accessState,
+            isNetworkOnline = isNetworkOnline,
+            isHindi = strings.isHindi
+        )
+    }
+    ReportProblemDialog(
+        reportText = reportText,
+        supportEmail = config.supportEmail,
+        onDismiss = onDismiss,
+        onCopied = {
+            feedback?.showSuccess(strings.str(R.string.report_problem_copied), isCritical = false)
+        }
     )
 }

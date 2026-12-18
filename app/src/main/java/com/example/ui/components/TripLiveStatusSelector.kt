@@ -29,6 +29,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,7 +81,8 @@ fun TripLiveStatusSelector(
             text = strings.str(R.string.trip_status_section_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() }
         )
 
         Column(
@@ -160,27 +168,66 @@ fun TripLiveStatusSelector(
                         BusLiveStatusNoteCode.ENGINE -> R.string.trip_status_note_engine to "trip_status_note_engine"
                         BusLiveStatusNoteCode.OTHER -> R.string.trip_status_note_other to "trip_status_note_other"
                     }
+                    val noteSelected = selectedNote == note
+                    val noteStateDesc = strings.str(
+                        if (noteSelected) R.string.a11y_state_selected else R.string.a11y_state_not_selected
+                    )
                     FilterChip(
-                        selected = selectedNote == note,
+                        selected = noteSelected,
                         onClick = {
                             haptics.performLightHapticIfEnabled(vibrationEnabled)
-                            val nextNote = if (selectedNote == note) null else note
+                            val nextNote = if (noteSelected) null else note
                             onSelectStatus(selectedStatus, nextNote)
                         },
                         label = {
                             Text(
                                 text = strings.str(labelRes),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
                         modifier = Modifier
                             .heightIn(min = DesignTouch.minTarget)
+                            .semantics { stateDescription = noteStateDesc }
                             .appTestTag(tag)
                     )
                 }
             }
         }
+
+        val statusLabel = strings.str(
+            when (selectedStatus) {
+                BusLiveStatusCode.RUNNING -> R.string.trip_status_running
+                BusLiveStatusCode.DELAYED -> R.string.trip_status_delayed
+                BusLiveStatusCode.BREAKDOWN -> R.string.trip_status_breakdown
+                BusLiveStatusCode.ARRIVED -> R.string.trip_status_arrived
+                BusLiveStatusCode.ENDED -> R.string.trip_status_running
+            }
+        )
+        val noteLabel = selectedNote?.let { note ->
+            strings.str(
+                when (note) {
+                    BusLiveStatusNoteCode.TRAFFIC -> R.string.trip_status_note_traffic
+                    BusLiveStatusNoteCode.TYRE -> R.string.trip_status_note_tyre
+                    BusLiveStatusNoteCode.ENGINE -> R.string.trip_status_note_engine
+                    BusLiveStatusNoteCode.OTHER -> R.string.trip_status_note_other
+                }
+            )
+        }
+        val announcement = if (noteLabel != null) {
+            strings.str(R.string.a11y_live_status_current_with_note_fmt, statusLabel, noteLabel)
+        } else {
+            strings.str(R.string.a11y_live_status_current_fmt, statusLabel)
+        }
+        Text(
+            text = announcement,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .appTestTag("trip_live_status_announcement")
+        )
 
         Text(
             text = strings.str(R.string.trip_status_next_ping_hint),
@@ -217,6 +264,11 @@ private fun TripStatusTile(
         MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
     }
 
+    val strings = LocalAppStrings.current
+    val selectionState = strings.str(
+        if (isSelected) R.string.a11y_state_selected else R.string.a11y_state_not_selected
+    )
+
     Surface(
         selected = isSelected,
         onClick = onClick,
@@ -224,7 +276,12 @@ private fun TripStatusTile(
         color = containerColor,
         contentColor = contentColor,
         border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor),
-        modifier = modifier.heightIn(min = DesignTouch.runningTripButtonHeight)
+        modifier = modifier
+            .heightIn(min = DesignTouch.runningTripButtonHeight)
+            .semantics(mergeDescendants = true) {
+                role = Role.RadioButton
+                stateDescription = selectionState
+            }
     ) {
         Column(
             modifier = Modifier
@@ -235,7 +292,7 @@ private fun TripStatusTile(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 modifier = Modifier.size(22.dp)
             )
             Text(
@@ -243,7 +300,7 @@ private fun TripStatusTile(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -278,7 +335,7 @@ fun RosterTruncatedInfoRow(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Info,
-                contentDescription = null,
+                contentDescription = strings.str(R.string.cd_info_icon),
                 tint = transportColors.onInfoContainer
             )
             Text(

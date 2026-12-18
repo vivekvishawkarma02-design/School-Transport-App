@@ -29,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -118,7 +120,7 @@ fun EndOfTripSummaryScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
+                            contentDescription = strings.str(R.string.cd_success_icon),
                             tint = transportColors.success,
                             modifier = Modifier
                                 .size(32.dp)
@@ -128,7 +130,8 @@ fun EndOfTripSummaryScreen(
                             Text(
                                 text = busName.ifBlank { summary.busKey },
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.semantics { heading() }
                             )
                             Text(
                                 text = if (summary.isPendingUpload) {
@@ -197,7 +200,8 @@ fun EndOfTripSummaryScreen(
                     Text(
                         text = strings.str(R.string.trip_summary_attendance_heading),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() }
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -244,7 +248,7 @@ fun EndOfTripSummaryScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.DirectionsBus,
-                            contentDescription = null,
+                            contentDescription = null, // decorative
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
@@ -253,7 +257,8 @@ fun EndOfTripSummaryScreen(
                                 summary.stopsReached.size
                             ),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.semantics { heading() }
                         )
                     }
 
@@ -264,7 +269,7 @@ fun EndOfTripSummaryScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Info,
-                                contentDescription = null,
+                                contentDescription = strings.str(R.string.cd_info_icon),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(

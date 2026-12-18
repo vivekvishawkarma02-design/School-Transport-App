@@ -1,22 +1,24 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -44,7 +46,7 @@ import com.example.ui.components.DriverChecksCard
 import com.example.ui.components.HomeBoardingAndHistoryCard
 import com.example.ui.components.HomeQuickStatsRow
 import com.example.ui.components.HomeUnjoinedOrEmptyCard
-import com.example.ui.components.LogoLoadingCard
+import com.example.ui.components.LocalReportProblemOpener
 import com.example.ui.components.RemovedBusNoticeCard
 import com.example.ui.components.RewardedTripGateDialog
 import com.example.ui.components.RoutesSection
@@ -56,10 +58,12 @@ import com.example.ui.design.AppTopBar
 import com.example.ui.design.DesignSpacing
 import com.example.ui.design.DesignTouch
 import com.example.ui.design.ErrorState
+import com.example.ui.design.LoadingSkeletonGroup
 import com.example.ui.design.OfflineBanner
 import com.example.ui.design.ScreenScaffold
 import com.example.ui.design.SecondaryButton
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     dataState: DriverUiDataState,
@@ -105,6 +109,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val reportOpener = LocalReportProblemOpener.current
     val nowMs = timeProvider.nowMs()
     val showDemo = isDemoSource || dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO
 
@@ -133,9 +138,13 @@ fun HomeScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.TopCenter
                 ) {
-                    LogoLoadingCard(message = strings.str(R.string.loading_routes))
+                    LoadingSkeletonGroup(
+                        modifier = Modifier
+                            .padding(DesignSpacing.screenMargin)
+                            .appTestTag("home_loading_skeleton")
+                    )
                 }
                 return@Column
             }
@@ -211,6 +220,8 @@ fun HomeScreen(
                                 technicalCode = dataState.diagnostics.errorCode,
                                 onRetry = onRetry,
                                 retryTestTag = "retry_sync_button",
+                                onReportProblem = reportOpener,
+                                reportProblemTestTag = "home_error_report_button",
                                 modifier = Modifier.appTestTag("home_error_card")
                             )
                             SecondaryButton(
@@ -237,25 +248,32 @@ fun HomeScreen(
 
                 if (dataState.buses.size > 1) {
                     item {
-                        Row(
+                        FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .widthIn(max = DesignTouch.maxContentWidth)
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                                .widthIn(max = DesignTouch.maxContentWidth),
+                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                         ) {
                             dataState.buses.forEach { bus ->
                                 val label = bus.busName.ifBlank { bus.busNumber.ifBlank { bus.busKey } }
+                                val isSelected = selectedBus?.busKey == bus.busKey
+                                val chipState = strings.str(
+                                    if (isSelected) R.string.a11y_state_selected else R.string.a11y_state_not_selected
+                                )
                                 FilterChip(
-                                    selected = selectedBus?.busKey == bus.busKey,
+                                    selected = isSelected,
                                     onClick = { onSelectBus(bus.busKey) },
                                     label = {
                                         Text(
                                             text = label,
-                                            maxLines = 1,
+                                            maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                    }
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = DesignTouch.minTarget)
+                                        .semantics { stateDescription = chipState }
                                 )
                             }
                         }

@@ -332,10 +332,10 @@
     <string name="demo_sim_access_removed_subtitle">Firestore को छुए बिना सभी राईट पर स्कूल-एक्सेस हटने (PERMISSION_DENIED) का परीक्षण करें।</string>
 
     <!-- T7: वाहन प्लान नियम, मैनुअल स्टॉप और विज्ञापन -->
-    <string name="plan_badge_gps">GPS</string>
-    <string name="plan_badge_manual">मैनुअल स्टॉप</string>
-    <string name="plan_badge_over_limit">प्लान में नहीं</string>
-    <string name="plan_badge_expired">प्लान समाप्त</string>
+    <string name="plan_badge_gps">लाइव GPS</string>
+    <string name="plan_badge_manual">मैनुअल ट्रिप</string>
+    <string name="plan_badge_over_limit">बसों की सीमा पार — कुछ बसें मैनुअल मोड में हैं</string>
+    <string name="plan_badge_expired">लाइव GPS की अवधि समाप्त</string>
     <string name="plan_over_limit_message">यह वाहन आपके स्कूल के प्लान में शामिल नहीं है। स्कूल कार्यालय से बात करें।</string>
     <string name="plan_static_upgrade_notice">विज्ञापन बंद करने या GPS चालू करने के लिए अपने स्कूल से बात करें।</string>
     <string name="plan_expired_message">आपके स्कूल का प्लान समाप्त हो गया है।</string>
@@ -354,9 +354,9 @@
     <string name="trip_manual_summary_note">मैनुअल ट्रिप · कोई GPS पिंग नहीं</string>
 
     <string name="plan_ad_banner_desc">प्रायोजित बैनर</string>
-    <string name="plan_ad_demo_banner_label">विज्ञापन स्थान (मुफ़्त प्लान प्रीव्यू)</string>
+    <string name="plan_ad_demo_banner_label">विज्ञापन प्रीव्यू (डेमो मोड)</string>
     <string name="rewarded_gate_title">ट्रिप से पहले छोटा विज्ञापन</string>
-    <string name="rewarded_gate_body">मुफ़्त वाहन प्लान पर ट्रिप शुरू करने के लिए छोटे विज्ञापन देखें। विज्ञापन न लोड होने पर आप सीधे आगे बढ़ सकते हैं।</string>
+    <string name="rewarded_gate_body">मैनुअल मोड ट्रिप शुरू करने से पहले छोटे विज्ञापन देखें। विज्ञापन न लोड होने पर आप सीधे आगे बढ़ सकते हैं।</string>
     <string name="rewarded_gate_progress">%1$d / %2$d क्रेडिट मिले</string>
     <string name="rewarded_gate_watch_button">छोटा विज्ञापन देखें</string>
     <string name="rewarded_gate_loading_button">विज्ञापन लोड हो रहा है…</string>
@@ -366,8 +366,8 @@
 
     <string name="ad_privacy_options_title">विज्ञापन गोपनीयता विकल्प</string>
     <string name="ad_privacy_options_subtitle">अपनी विज्ञापन सहमति समीक्षा करें या बदलें।</string>
-    <string name="demo_sim_plan_gating_title">प्लान गेटिंग डेमो सिमुलेशन</string>
-    <string name="demo_sim_plan_gating_subtitle">Demo मोड में PAID / FREE / OVER_LIMIT नियम और डेमो विज्ञापन चालू करें।</string>
+    <string name="demo_sim_plan_gating_title">ट्रिप मोड डेमो सिमुलेशन</string>
+    <string name="demo_sim_plan_gating_subtitle">डेमो मोड में GPS, मैनुअल ट्रिप, बस सीमा नियम और डेमो विज्ञापन चालू करें।</string>
     <string name="demo_sim_rewarded_fail_title">रिवार्डेड विज्ञापन विफलता डेमो</string>
     <string name="demo_sim_rewarded_fail_subtitle">Demo मोड में 3 विफलताओं के बाद फ़ेल-ओपन प्रवाह जांचें।</string>
 
@@ -420,7 +420,7 @@
     <string name="settings_section_account">खाता</string>
     <string name="settings_section_preferences">भाषा और प्राथमिकताएं</string>
     <string name="settings_section_schools_buses">स्कूल और बसें</string>
-    <string name="settings_section_privacy_ads">प्लान और गोपनीयता</string>
+    <string name="settings_section_privacy_ads">गोपनीयता और विज्ञापन</string>
     <string name="settings_section_help">सहायता और जांच</string>
     <string name="settings_section_legal">ऐप जानकारी और कानूनी</string>
     <string name="vibration_feedback_label">कंपन फीडबैक</string>
@@ -444,7 +444,7 @@
     <string name="flag_secure_subtitle">स्क्रीनशॉट रोकें और रीसेंट ऐप्स में प्रीव्यू छिपाएं</string>
     <string name="crashlytics_toggle_label">क्रैश रिपोर्ट</string>
     <string name="crashlytics_toggle_subtitle">क्रैश ठीक करने में मदद के लिए बिना निजी जानकारी वाले त्रुटि कोड भेजें</string>
-    <string name="report_problem_title">समस्या की रिपोर्ट करें</string>
+    <string name="report_problem_title">समस्या बताओ</string>
     <string name="report_problem_subtitle">सुरक्षित जांच सारांश कॉपी या शेयर करें</string>
     <string name="report_problem_privacy_note">इसमें केवल ऐप वर्ज़न, सिंक संख्या और मास्क किए गए त्रुटि कोड होते हैं। कोई नाम, फ़ोन नंबर, ईमेल या GPS लोकेशन शामिल नहीं है।</string>
     <string name="report_problem_copy">रिपोर्ट कॉपी करें</string>
@@ -473,4 +473,35 @@
     <string name="trip_status_note_engine">इंजन</string>
     <string name="trip_status_note_other">अन्य</string>
     <string name="trip_status_next_ping_hint">अगले लाइव GPS अपडेट के साथ भेजा जाएगा।</string>
+
+    <!-- UI-T3: सुगम्यता और मानक स्थितियाँ -->
+    <string name="cd_warning_icon">चेतावनी</string>
+    <string name="cd_error_icon">त्रुटि</string>
+    <string name="cd_info_icon">जानकारी</string>
+    <string name="cd_success_icon">सफल</string>
+    <string name="cd_offline_icon">ऑफ़लाइन</string>
+    <string name="cd_gps_off_icon">GPS बंद है</string>
+    <string name="cd_location_icon">लोकेशन अनुमति</string>
+    <string name="cd_notification_icon">नोटिफ़िकेशन अनुमति</string>
+    <string name="cd_battery_icon">बैटरी सेटिंग सुझाव</string>
+    <string name="cd_lock_icon">ऐप लॉक है</string>
+    <string name="cd_blocked_icon">विकल्प उपलब्ध नहीं</string>
+    <string name="cd_sync_pending">अपलोड बाकी</string>
+    <string name="cd_sync_failed">अपलोड विफल</string>
+    <string name="a11y_state_on">चालू</string>
+    <string name="a11y_state_off">बंद</string>
+    <string name="a11y_state_selected">चुना हुआ</string>
+    <string name="a11y_state_not_selected">नहीं चुना</string>
+    <string name="a11y_state_expanded">खुला हुआ</string>
+    <string name="a11y_state_collapsed">बंद है</string>
+    <string name="a11y_trip_active_badge">ट्रिप चालू है</string>
+    <string name="a11y_live_status_current_fmt">वर्तमान स्थिति: %1$s</string>
+    <string name="a11y_live_status_current_with_note_fmt">वर्तमान स्थिति: %1$s, %2$s</string>
+    <string name="a11y_loading_content">लोड हो रहा है</string>
+    <string name="error_permission_title">अनुमति ज़रूरी है</string>
+    <string name="error_load_generic_title">अभी लोड नहीं हो सका</string>
+    <string name="error_load_generic_message">कृपया थोड़ी देर बाद फिर कोशिश करें। समस्या बनी रहे तो रिपोर्ट भेजें।</string>
+    <string name="all_students_empty_bus">इस बस में अभी कोई छात्र नहीं जुड़ा है।</string>
+    <string name="all_students_empty_search_title">कोई मिलता छात्र नहीं मिला</string>
+    <string name="boarding_empty_title">दिखाने के लिए कोई छात्र नहीं</string>
 </resources>

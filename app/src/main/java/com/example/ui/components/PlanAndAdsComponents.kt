@@ -28,6 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -74,6 +76,7 @@ fun VehiclePlanStatusChips(
                     text = stringResource(R.string.plan_badge_over_limit),
                     icon = Icons.Rounded.WarningAmber,
                     tone = StatusTone.WARNING,
+                    shape = RoundedCornerShape(DesignRadius.button),
                     modifier = Modifier.appTestTag("plan_chip_over_limit")
                 )
                 StatusChip(
@@ -133,7 +136,7 @@ fun VehiclePlanNoticesCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.WarningAmber,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.cd_warning_icon),
                         tint = transportColors.onWarningContainer
                     )
                     Text(
@@ -149,7 +152,7 @@ fun VehiclePlanNoticesCard(
         if (resolvedPlan.isExpiredNoticeVisible) {
             Surface(
                 shape = RoundedCornerShape(DesignRadius.button),
-                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f),
+                color = MaterialTheme.colorScheme.errorContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -159,7 +162,7 @@ fun VehiclePlanNoticesCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Schedule,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.cd_warning_icon),
                         tint = MaterialTheme.colorScheme.onErrorContainer
                     )
                     Text(
@@ -185,7 +188,7 @@ fun VehiclePlanNoticesCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.WarningAmber,
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.cd_warning_icon),
                         tint = transportColors.onWarningContainer
                     )
                     Text(
@@ -206,7 +209,7 @@ fun VehiclePlanNoticesCard(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Info,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.cd_info_icon),
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -254,7 +257,7 @@ fun RewardedTripGateDialog(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.OndemandVideo,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(28.dp)
                 )
@@ -262,7 +265,9 @@ fun RewardedTripGateDialog(
                     text = stringResource(R.string.rewarded_gate_title),
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { heading() }
                 )
             }
 
