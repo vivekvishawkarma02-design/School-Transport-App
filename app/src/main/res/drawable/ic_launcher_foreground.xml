@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- References the 108dp vector glyph directly (its shapes already sit inside the 21..87 safe zone). -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/ic_bus_foreground_art_1797093786642"
-        android:gravity="center" />
+    <item android:drawable="@drawable/ic_bus_glyph" />
 </layer-list>

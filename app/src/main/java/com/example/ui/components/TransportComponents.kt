@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -75,7 +76,6 @@ import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.R
 import com.example.ui.LocalAppStrings
-import com.example.ui.design.rememberSampledDrawablePainter
 import com.example.ui.theme.LocalMotionPolicy
 import com.example.ui.theme.LocalTransportColors
 
@@ -167,19 +167,15 @@ fun LogoLoadingCard(
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
-                val logoPainter = rememberSampledDrawablePainter(
-                    resId = R.drawable.ic_bus_foreground_art_1797093786642,
-                    targetWidth = 64.dp,
-                    targetHeight = 64.dp
-                )
                 Image(
-                    painter = logoPainter,
+                    painter = painterResource(id = R.drawable.ic_bus_glyph),
                     contentDescription = message,
                     modifier = Modifier
                         .size(64.dp)
                         .clip(CircleShape)
+                        .background(colorResource(id = R.color.ic_icon_background))
                         .appTestTag("logo_loading_image"),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Fit
                 )
             }
             Text(

@@ -234,21 +234,24 @@ Publish changes par click karna na bhulein.
 
 ---
 
-## 14. QA Packs, Accessibility & Release Size
+## 14. QA Packs, Store Specs, Accessibility & Release Size
 
 - **Real-bus QA checklist (Hinglish, 3 stages + rollback):** `docs/QA_REAL_BUS_TEST.md`
 - **Demo Mode scope (what it shows vs does not test):** `docs/QA_DEMO_MODE.md`
+- **Play Store graphics spec & screenshot guide:** `docs/STORE_GRAPHICS_SPEC.md`
+- **Pre-submission release checklist:** `docs/RELEASE_CHECKLIST_TRANSPORT.md`
 - **Accessibility checklist:** Release se pehle TalkBack, touch target, contrast, reduced motion aur Hindi font-scale checks ke liye `docs/ACCESSIBILITY_CHECKLIST.md` dekhein.
 
 ### Release size
-Current `app/src/main/res/drawable/` assets (files kept intact without deleting/renaming; **T10** constrained in-app runtime decoding via `BitmapFactory` `inSampleSize` + `inScaled = false` in `rememberSampledDrawablePainter` so raster images are not upscaled 2x–3x from mdpi into memory, while on-disk APK size still requires a separate owner/asset recompression pass):
+Current `app/src/main/res/drawable/` assets (**553,696 bytes** total, down from **871,638 bytes** after **T11** removed the 324,527-byte `ic_bus_foreground_art_1797093786642.jpg` and replaced it with original flat vectors; **T10** constrained `AuthScreen` runtime hero decoding via `BitmapFactory` `inSampleSize` + `inScaled = false` in `rememberSampledDrawablePainter`):
 
-| File | On-disk size (intrinsic px) | Status |
+| File | On-disk size | Status |
 |---|---|---|
-| `img_driver_bus_hero_1797093787000.jpg` | 546,625 bytes (~534 KB), `1376 × 768` | Runtime decode sampled (`inSampleSize` + `inScaled = false`) in `AuthScreen`; on-disk `> 150 KB` still needs lossy WebP / downscale |
-| `ic_bus_foreground_art_1797093786642.jpg` | 324,527 bytes (~317 KB), `942 × 942` | Runtime decode sampled (`64 × 64 dp`) in `LogoLoadingCard`; `ic_launcher_foreground.xml` is decoded by the OS launcher; on-disk `> 150 KB` still needs lossy WebP / downscale (keep adaptive icon safe zone) |
-| `ic_launcher_foreground.xml` | 303 bytes | OK |
-| `ic_launcher_background.xml` | 183 bytes | OK |
+| `img_driver_bus_hero_1797093787000.jpg` | 546,625 bytes (~534 KB), `1376 × 768` | **Only remaining large asset (`> 100 KB`)** — used on `AuthScreen` only; runtime decode sampled (`inSampleSize` + `inScaled = false`); follow-up: convert to lossy WebP / downscale |
+| `ic_bus_glyph.xml` | 3,917 bytes | OK (original 108dp flat vector, safe zone `21..87`) |
+| `ic_launcher_monochrome.xml` | 2,667 bytes | OK (Android 13+ themed icon silhouette) |
+| `ic_launcher_foreground.xml` | 286 bytes | OK (references `@drawable/ic_bus_glyph`) |
+| `ic_launcher_background.xml` | 201 bytes | OK (flat `@color/ic_icon_background`) |
 
 ### Known state gaps
 Unified screen states (`ScreenStateModel.kt` / `ScreenStateMappers.kt`) are mapped strictly from state the ViewModel already exposes (no new Firestore reads, listeners, or network calls). Remaining gaps where no separate source exists today:

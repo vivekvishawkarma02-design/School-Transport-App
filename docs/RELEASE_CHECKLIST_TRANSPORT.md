@@ -1,0 +1,95 @@
+# Pre-Submission Release Checklist — School Transport (`com.vivek.schooltransport`)
+
+Yeh checklist owner ke liye Google Play Console par har release upload karne se pehle verify karne ke liye hai. Koi bhi secret value ya signing fingerprint is file mein **mat likhna**.
+
+---
+
+## 1. Versioning (Gradle Properties)
+- [ ] `versionCode` aur `versionName` `app/build.gradle.kts` mein Gradle properties (`-PversionCode`, `-PversionName`) se pass kiye ja rahe hain (default `1` / `1.0.0`).
+- [ ] Naya `versionCode` pichhle Play Console release (Internal / Closed / Production kisi bhi track) ke `versionCode` se **strictly bada** integer hai.
+- [ ] `versionName` release notes aur tag (jaise `v1.0.0`) se match karta hai.
+- [ ] GitHub Actions workflow **`.github/workflows/release-aab.yml`** (`workflow_dispatch` inputs `version_code`, `version_name`, ya `v*` tag push) se build run kiya gaya hai.
+
+## 2. Signing & GitHub Actions Secrets (Names Only — Never Values)
+Repo **Settings -> Secrets and variables -> Actions** mein confirm karo:
+
+**Required secrets:**
+- [ ] `UPLOAD_KEYSTORE_BASE64` — release upload keystore `.jks` (base64 encoded)
+- [ ] `STORE_PASSWORD` — upload keystore password
+- [ ] `KEY_PASSWORD` — upload key password
+- [ ] `GOOGLE_SERVICES_JSON` — fresh Firebase `google-services.json` for `com.vivek.schooltransport`
+- [ ] `GOOGLE_WEB_CLIENT_ID` — Firebase Auth Google provider Web client ID
+
+**Optional secrets (add when applicable):**
+- [ ] `KEY_ALIAS` — sirf tab jab upload key alias `upload` se alag ho
+- [ ] `ADMOB_APP_ID_TRANSPORT` — AdMob Android App ID
+- [ ] `ADMOB_BANNER_TRANSPORT` — banner ad unit ID
+- [ ] `ADMOB_INTERSTITIAL_TRANSPORT` — post-summary interstitial ad unit ID
+- [ ] `ADMOB_APPOPEN_TRANSPORT` — startup app-open ad unit ID
+- [ ] `ADMOB_REWARDED_TRANSPORT` — optional free-trip rewarded ad unit ID
+
+## 3. Firebase App Registration & Fingerprints (Owner Action)
+- [ ] `com.vivek.schooltransport` existing shared Firebase project mein register hai (naya project nahi banana hai; named Firestore database wahi shared database hai).
+- [ ] **Owner action (SHA-1 & SHA-256):** Firebase Console -> **Project Settings -> General -> Your apps -> School Transport** mein teeno certificate sources ke **SHA-1** aur **SHA-256** fingerprints add kiye hue hain *(fingerprints is file mein intentionally nahi likhe gaye hain)*:
+  - [ ] Local / AI Studio debug keystore
+  - [ ] Release upload keystore
+  - [ ] Google Play Console -> **App integrity -> Play App Signing** key *(iske bina Play Store install par Google Sign-In fail hoga)*
+- [ ] Sab fingerprints add karne ke baad fresh `google-services.json` download karke `GOOGLE_SERVICES_JSON` secret update kiya gaya hai.
+- [ ] Firebase Console -> **Authentication -> Sign-in method -> Google** enabled hai.
+
+## 4. Remote Config Defaults at Launch
+Firebase Console -> **Engage -> Remote Config** (and verify published values):
+- [ ] **`plan_gating_enabled = false`** (initial launch par safe default OFF — zero ads, AdMob SDK init nahi).
+- [ ] **`bus_contract_v11_enabled = false`** (initial launch par safe default OFF — legacy contract; isko `true` sirf Main repo ka **"Deploy Firebase rules-only"** workflow pass hone ke baad karo, dekho `docs/BUS_CONTRACT_V1_1_ADOPTION.md`).
+- [ ] `use_firestore_data_source`: QA/production cutover ke waqt `true` publish karo (jab tak `false` hai app Demo Mode mein chalega).
+- [ ] `app_check_enabled`: Play Integrity rollout ready hone tak `false` rakho.
+- [ ] `privacy_policy_url`, `terms_url`, `support_email`, `location_notice_url` (optional HTTPS links) verified hain.
+- [ ] Real-bus QA (`docs/QA_REAL_BUS_TEST.md`) ke applicable stages pass ho chuke hain.
+
+## 5. AdMob Units (Owner Action)
+- [ ] Jab tak `plan_gating_enabled = false` hai, `ADMOB_*_TRANSPORT` secrets blank rehne par app mein koi real ad load nahi hota.
+- [ ] `plan_gating_enabled = true` karne se **pehle**: AdMob console mein 5 transport ad units banao, unhe GitHub secrets (`ADMOB_*_TRANSPORT`) mein save karo, fresh AAB build karo, aur `app-ads.txt` + Google UMP consent settings verify karo.
+- [ ] Confirm `MAX_AD_CONTENT_RATING_G` child-safe config aur `DELAY_APP_MEASUREMENT_INIT=true` untouched hain.
+
+## 6. Legal, Data Safety & Foreground Service Declarations
+> **Note:** Canonical signed-off declaration sheets aur privacy/legal copy **Main repo ke `docs/legal/` folder** mein rakhe hain. Local code-derived draft `docs/PLAY_STORE_LISTING.md` aur `docs/SECURITY_AND_PLAY_READINESS.md` mein hai.
+
+- [ ] **Privacy Policy URL** live HTTPS link Play Console -> **App content -> Privacy policy** mein added hai (Main repo `docs/legal/` se match karta hua).
+- [ ] **Data Safety form** Play Console mein submit/verified hai (Main repo `docs/legal/` Data Safety sheet + local `docs/PLAY_STORE_LISTING.md` §2 ke anusaar — name, email, optional join-form phone, UID, boarding status, trip summary, active-trip precise location, Crashlytics crash logs/diagnostics/installation ID, aur conditional `AD_ID`).
+- [ ] **Foreground service declaration (`location`)** complete hai (Main repo `docs/legal/` Foreground-service declaration sheet + `docs/PLAY_STORE_LISTING.md` §3):
+  - [ ] Confirm `ACCESS_BACKGROUND_LOCATION` declare **nahi** kiya gaya hai.
+  - [ ] Short demo video (~45–60s) attached hai jo prominent disclosure (`Before Starting Trip`), user-started trip, persistent notification (`Trip running — Stop`), aur stop-on-tap dikhata hai.
+- [ ] **Ads declaration:** `Contains ads = Yes` set hai (AdMob SDK present; `AD_ID` permission declared).
+- [ ] **Government / News / Financial / Health / Content rating / Target audience** questionnaires completed hain.
+
+## 7. Account Deletion URL
+- [ ] Play Console -> **App content -> Data safety -> Delete account URL** mein valid, publicly accessible **HTTPS web URL** enter kiya gaya hai (bina login ke open hone wala page jo in-app deletion steps aur alternate request process bataye, Main repo `docs/legal/` se synced).
+- [ ] In-app **Settings -> Delete my account** flow end-to-end verified hai (running trip end, pending join requests cancel, bus unlink, Firebase Auth delete with re-auth fallback, local data/preferences wipe).
+
+## 8. Store Listing & Graphics
+- [ ] `docs/PLAY_STORE_LISTING.md` ke metadata (title `School Transport`, short/full descriptions English & Hindi) uploaded hain.
+- [ ] `docs/STORE_GRAPHICS_SPEC.md` ke anusaar sabhi graphics uploaded hain:
+  - [ ] `512 × 512 px` 32-bit PNG app icon (`<= 1024 KB`, flat vector se exported)
+  - [ ] `1024 × 500 px` feature graphic
+  - [ ] Minimum 2 (recommended 6) phone screenshots (`9:16` / `16:9`, 320–3840 px, **Demo Mode only**, zero real PII)
+  - [ ] Optional 7" / 10" tablet screenshots
+
+## 9. Build Output, Target API & 64-Bit / AAB
+- [ ] **`targetSdk = 36`**, **`compileSdk = 36`**, **`minSdk = 24`** (meets current Google Play target API requirement).
+- [ ] Signed **Android App Bundle (`.aab`)** upload kiya gaya hai (`release-aab.yml` artifact `app-release.aab`, APK nahi).
+- [ ] **R8 / ProGuard mapping file (`mapping.txt`)** usi release ke sath **App bundle explorer -> Downloads -> ReTrace mapping file** mein upload ki gayi hai (aur Crashlytics deobfuscation checked).
+- [ ] **64-bit compliance:** App Kotlin/JVM-based hai (koi custom 32-bit-only native `.so` code nahi); Play Console upload screen par zero 64-bit ABI warnings confirm karo.
+- [ ] `isMinifyEnabled = true`, `isShrinkResources = true`, `ALLOW_TEST_TAGS = false`, aur `android:allowBackup = false` release build mein verified hain.
+
+## 10. Pre-Launch Report & Testing Tracks
+- [ ] Pehle **Internal testing** track par upload karo aur **Play Console -> Testing -> Pre-launch report** complete hone do.
+- [ ] Pre-launch report mein **Crashes / ANRs**, **Accessibility**, **Security / Vulnerabilities**, aur **Device screenshots** review karke koi blocking issue fix karo.
+- [ ] **Closed testing** (agar new personal Play account requirement applicable ho) complete karo.
+
+## 11. Staged Rollout Plan
+Production release sidha 100% par mat bhejo; har step par kam se kam 24–48 ghante Crashlytics crash-free users, Play Vitals ANR rate, aur driver feedback monitor karo:
+- [ ] **Step 1:** `10%` staged rollout (1–2 test schools / early drivers)
+- [ ] **Step 2:** `25%` (jab crash-free users `>= 99.5%` aur koi permission/location/boarding regression na ho)
+- [ ] **Step 3:** `50%`
+- [ ] **Step 4:** `100%`
+- [ ] Agar koi gambhir issue dikhe: Play Console mein **Halt rollout** dabao, aur contract/flag issues ke liye `docs/QA_REAL_BUS_TEST.md` ka emergency rollback follow karo (`bus_contract_v11_enabled = false` / `plan_gating_enabled = false`).

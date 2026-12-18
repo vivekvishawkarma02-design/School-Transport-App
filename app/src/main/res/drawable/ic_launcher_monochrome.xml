@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Single-colour monochrome silhouette matching ic_bus_glyph for Android 13+ themed icons.
+    Uses default nonZero winding (no android:fillType override): outer bus body is clockwise
+    and interior cutouts (header, windshield, grille, headlights) are counter-clockwise.
+    All commands are absolute M/L/H/V/C/Z with coordinates inside [24, 84] (safe zone [21, 87]).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Bus body (CW) with header, windshield, grille, and headlight cutouts (CCW) -->
+    <path
+        android:fillColor="@color/black"
+        android:pathData="M38,24 H70 C75.52,24 80,28.48 80,34 V71 C80,74.31 77.31,77 74,77 H34 C30.69,77 28,74.31 28,71 V34 C28,28.48 32.48,24 38,24 Z M44,28 C42.9,28 42,28.9 42,30 C42,31.1 42.9,32 44,32 H64 C65.1,32 66,31.1 66,30 C66,28.9 65.1,28 64,28 H44 Z M38,36 C35.79,36 34,37.79 34,40 V50 C34,52.21 35.79,54 38,54 H70 C72.21,54 74,52.21 74,50 V40 C74,37.79 72.21,36 70,36 H38 Z M48,62 C46.9,62 46,62.9 46,64 C46,65.1 46.9,66 48,66 H60 C61.1,66 62,65.1 62,64 C62,62.9 61.1,62 60,62 H48 Z M37,60.4 C35.01,60.4 33.4,62.01 33.4,64 C33.4,65.99 35.01,67.6 37,67.6 C38.99,67.6 40.6,65.99 40.6,64 C40.6,62.01 38.99,60.4 37,60.4 Z M71,60.4 C69.01,60.4 67.4,62.01 67.4,64 C67.4,65.99 69.01,67.6 71,67.6 C72.99,67.6 74.6,65.99 74.6,64 C74.6,62.01 72.99,60.4 71,60.4 Z" />
+
+    <!-- Side mirrors (CW) -->
+    <path
+        android:fillColor="@color/black"
+        android:pathData="M26,39 H26.5 C27.6,39 28.5,39.9 28.5,41 V48 C28.5,49.1 27.6,50 26.5,50 H26 C24.9,50 24,49.1 24,48 V41 C24,39.9 24.9,39 26,39 Z" />
+    <path
+        android:fillColor="@color/black"
+        android:pathData="M81.5,39 H82 C83.1,39 84,39.9 84,41 V48 C84,49.1 83.1,50 82,50 H81.5 C80.4,50 79.5,49.1 79.5,48 V41 C79.5,39.9 80.4,39 81.5,39 Z" />
+
+    <!-- Front bumper (CW) -->
+    <path
+        android:fillColor="@color/black"
+        android:pathData="M28.5,72 H79.5 C80.88,72 82,73.12 82,74.5 V75.5 C82,76.88 80.88,78 79.5,78 H28.5 C27.12,78 26,76.88 26,75.5 V74.5 C26,73.12 27.12,72 28.5,72 Z" />
+
+    <!-- Wheels (CW) -->
+    <path
+        android:fillColor="@color/black"
+        android:pathData="M35,76 H39 C40.66,76 42,77.34 42,79 V81 C42,82.66 40.66,84 39,84 H35 C33.34,84 32,82.66 32,81 V79 C32,77.34 33.34,76 35,76 Z" />
+    <path
+        android:fillColor="@color/black"
+        android:pathData="M69,76 H73 C74.66,76 76,77.34 76,79 V81 C76,82.66 74.66,84 73,84 H69 C67.34,84 66,82.66 66,81 V79 C66,77.34 67.34,76 69,76 Z" />
+</vector>
