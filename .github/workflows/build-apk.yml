@@ -49,14 +49,63 @@ jobs:
 
       - name: Prepare debug signing
         id: debug_signing
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           if [ -f debug.keystore ]; then
             echo "mode=existing" >> "$GITHUB_OUTPUT"
-          elif [ -s debug.keystore.base64 ]; then
-            tr -d ' \t\r\n' < debug.keystore.base64 | base64 -d > "$RUNNER_TEMP/debug.keystore"
+            echo "Notice: Using existing workspace debug.keystore."
+          elif [ -n "${DEBUG_KEYSTORE_BASE64:-}" ]; then
+            cleaned_b64="$(printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d ' \t\r\n')"
+            if [ -z "$cleaned_b64" ]; then
+              echo "::error::DEBUG_KEYSTORE_BASE64 secret contains only whitespace."
+              exit 1
+            fi
+            if ! printf '%s' "$cleaned_b64" | base64 -d > "$RUNNER_TEMP/debug.keystore" 2>/dev/null; then
+              rm -f "$RUNNER_TEMP/debug.keystore"
+              echo "::error::Failed to base64-decode DEBUG_KEYSTORE_BASE64 secret."
+              exit 1
+            fi
+            if [ ! -s "$RUNNER_TEMP/debug.keystore" ]; then
+              rm -f "$RUNNER_TEMP/debug.keystore"
+              echo "::error::Decoded debug.keystore file is empty."
+              exit 1
+            fi
+            if [ ! -f app/build.gradle.kts ]; then
+              rm -f "$RUNNER_TEMP/debug.keystore"
+              echo "::error::app/build.gradle.kts not found; cannot validate debugConfig signing parameters."
+              exit 1
+            fi
+            cfg_block="$(awk '
+              /create\("debugConfig"\)[[:space:]]*\{/ { flag=1 }
+              flag {
+                print
+                line=$0
+                depth += gsub(/\{/, "{", line)
+                depth -= gsub(/\}/, "}", line)
+                if (depth == 0) exit
+              }
+            ' app/build.gradle.kts)"
+            store_pass="$(printf '%s\n' "$cfg_block" | sed -n 's/.*storePassword[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+            key_alias="$(printf '%s\n' "$cfg_block" | sed -n 's/.*keyAlias[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+            if [ -z "$store_pass" ] || [ -z "$key_alias" ]; then
+              rm -f "$RUNNER_TEMP/debug.keystore"
+              echo "::error::Could not read debugConfig storePassword/keyAlias from app/build.gradle.kts."
+              exit 1
+            fi
+            if ! command -v keytool >/dev/null 2>&1; then
+              rm -f "$RUNNER_TEMP/debug.keystore"
+              echo "::error::keytool is not available to validate decoded debug.keystore."
+              exit 1
+            fi
+            if ! DEBUG_STORE_PASS="$store_pass" keytool -list -keystore "$RUNNER_TEMP/debug.keystore" -storepass:env DEBUG_STORE_PASS -alias "$key_alias" >/dev/null 2>&1; then
+              rm -f "$RUNNER_TEMP/debug.keystore"
+              echo "::error::Decoded debug.keystore failed keytool validation against debugConfig in app/build.gradle.kts."
+              exit 1
+            fi
             mv "$RUNNER_TEMP/debug.keystore" debug.keystore
             echo "mode=decoded" >> "$GITHUB_OUTPUT"
-            echo "Notice: Restored temporary debug.keystore from debug.keystore.base64."
+            echo "Notice: Restored and validated temporary debug.keystore from DEBUG_KEYSTORE_BASE64 secret."
           else
             cat <<'EOF' > "$RUNNER_TEMP/ci-debug-signing.init.gradle"
           allprojects {
@@ -71,7 +120,7 @@ jobs:
           }
           EOF
             echo "mode=default" >> "$GITHUB_OUTPUT"
-            echo "Notice: debug.keystore not found; using Android's default debug signing config."
+            echo "::warning::इस build की signing key स्थायी नहीं है; update-install और Firebase SHA मेल नहीं खाएँगे"
           fi
 
       - name: Build Debug APK
@@ -85,6 +134,44 @@ jobs:
           else
             ./gradlew :app:assembleDebug -PversionCode="$VC"
           fi
+
+      - name: Print APK signing certificate fingerprints
+        env:
+          DEBUG_SIGNING_MODE: ${{ steps.debug_signing.outputs.mode }}
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK" ]; then
+            echo "::error::Debug APK not found at $APK."
+            exit 1
+          fi
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          APKSIGNER=""
+          if [ -n "$SDK_DIR" ] && [ -d "$SDK_DIR/build-tools" ]; then
+            APKSIGNER="$(find "$SDK_DIR/build-tools" -maxdepth 2 -type f -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+          if [ -z "$APKSIGNER" ] && command -v apksigner >/dev/null 2>&1; then
+            APKSIGNER="$(command -v apksigner)"
+          fi
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found in ANDROID_SDK_ROOT/ANDROID_HOME or PATH."
+            exit 1
+          fi
+          certs_out="$("$APKSIGNER" verify --print-certs "$APK")"
+          fingerprints="$(printf '%s\n' "$certs_out" | grep -E 'SHA-1 digest:|SHA-256 digest:' || true)"
+          if [ -z "$fingerprints" ]; then
+            echo "::error::Could not extract SHA-1/SHA-256 digests from APK."
+            exit 1
+          fi
+          echo "Debug signing mode: ${DEBUG_SIGNING_MODE:-unknown}"
+          printf '%s\n' "$fingerprints" | awk -F': ' '{
+            hex = toupper($2)
+            gsub(/[^0-9A-F]/, "", hex)
+            fmt = ""
+            for (i = 1; i <= length(hex); i += 2) {
+              fmt = (fmt == "" ? substr(hex, i, 2) : fmt ":" substr(hex, i, 2))
+            }
+            print $1 ": " fmt
+          }'
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4

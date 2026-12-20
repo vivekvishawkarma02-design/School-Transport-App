@@ -46,6 +46,7 @@ GitHub repo -> **Settings -> Secrets and variables -> Actions -> New repository 
 |---|---|
 | `GOOGLE_SERVICES_JSON` | Fresh downloaded `google-services.json` ka pura JSON content (ya base64) |
 | `GOOGLE_WEB_CLIENT_ID` | Firebase Auth Google provider ka Web Client ID (`...apps.googleusercontent.com`) |
+| `DEBUG_KEYSTORE_BASE64` *(optional, CI debug)* | GitHub Actions debug APK ki sthayi signing ke liye `debug.keystore.base64` file ki content (sirf debug ke liye) |
 | `UPLOAD_KEYSTORE_BASE64` | Upload keystore `.jks` file ka base64 (`base64 -w 0 upload-keystore.jks`) |
 | `STORE_PASSWORD` | Upload keystore ka store password |
 | `KEY_PASSWORD` | Upload key ka password |
@@ -55,6 +56,12 @@ GitHub repo -> **Settings -> Secrets and variables -> Actions -> New repository 
 | `ADMOB_INTERSTITIAL_TRANSPORT` *(optional)* | Interstitial Ad Unit ID (`ca-app-pub-.../...`) trip summary ke baad ke liye |
 | `ADMOB_APPOPEN_TRANSPORT` *(optional)* | App Open Ad Unit ID (`ca-app-pub-.../...`) startup cadence ke liye |
 | `ADMOB_REWARDED_TRANSPORT` *(optional)* | Rewarded Ad Unit ID (`ca-app-pub-.../...`) optional FREE/OVER_LIMIT trip start gate ke liye |
+
+### Debug APK Signing Secret (`DEBUG_KEYSTORE_BASE64`)
+- GitHub repo -> **Settings → Secrets and variables → Actions → New repository secret** mein naam `DEBUG_KEYSTORE_BASE64` rakhein aur apni maujooda `debug.keystore.base64` file ki poori content paste karke save karein.
+- `build-apk.yml` is secret ko `env:` se padhta hai, whitespace hata kar temporary `debug.keystore` banata hai, `keytool` se verify karta hai, aur job khatam hone par (`if: always()`) decoded file delete kar deta hai. Build ke baad `apksigner` se APK ke public `SHA-1` aur `SHA-256` log mein print hote hain taaki Firebase se milaan kiya ja sake.
+- Fork se aane wale `pull_request` par GitHub secrets provide nahi karta — yeh expected behaviour hai. Us sthiti mein workflow `default` signing fallback par chalta hai aur warning notice print karta hai (key sthayi nahi hoti, update-install aur Firebase SHA match nahi karte).
+- **Warning:** Yeh sirf **debug** key hai; ise **release signing** ke liye kabhi use mat karein. Release AAB ke liye alag `UPLOAD_KEYSTORE_BASE64` secret (`release-aab.yml`) use hota hai. Koi keystore, base64, password, ya secret repo/docs mein commit na karein.
 
 > Agar `release-aab.yml` run karte waqt koi required secret missing hoga toh workflow turant clear error dekar fail ho jayega.
 
