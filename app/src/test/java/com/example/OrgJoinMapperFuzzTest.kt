@@ -3,6 +3,7 @@ package com.example
 import com.example.domain.OrgJoinPayloadBuilder
 import com.example.domain.OrgJoinTolerantParsers
 import com.example.domain.SchoolCodeNormalizer
+import com.example.domain.SchoolCodeResult
 import com.example.model.TransportJoinRoleChoice
 import com.google.firebase.Timestamp
 import org.junit.Assert.assertTrue
@@ -19,12 +20,19 @@ class OrgJoinMapperFuzzTest {
             "a", "Z", "0", "9", " ", "-", "_", "\u200B", "\uFEFF", "ｄ", "０", "१", "९", "@", "$", "~", "🎉", "\n"
         )
 
+        // Must match Main repo's firestore.rules n2(I) constraint for orgCodes/{I}
+        val mainN2Regex = Regex("""^[a-z0-9][a-z0-9\-]{2,28}[a-z0-9]$""")
+
         repeat(400) { idx ->
             val rawCode = buildString {
-                val len = rng.nextInt(0, 28)
+                val len = rng.nextInt(0, 40)
                 repeat(len) { append(alphabet[rng.nextInt(alphabet.size)]) }
             }
-            SchoolCodeNormalizer.normalizeSchoolCode(if (idx % 19 == 0) null else rawCode)
+            val normRes = SchoolCodeNormalizer.normalizeSchoolCode(if (idx % 19 == 0) null else rawCode)
+            if (normRes is SchoolCodeResult.Valid) {
+                val docId = SchoolCodeNormalizer.orgCodeDocId(normRes.code)
+                assertTrue("Expected n2 match for fuzz docId=$docId", mainN2Regex.matches(docId))
+            }
             SchoolCodeNormalizer.normalizeInviteCode(if (idx % 23 == 0) null else rawCode)
 
             val weirdOrgDoc: Map<String, Any?>? = when (idx % 5) {

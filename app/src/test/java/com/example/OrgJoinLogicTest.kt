@@ -34,12 +34,57 @@ class OrgJoinLogicTest {
         assertEquals(SchoolCodeResult.Invalid(SchoolCodeErrorReason.TOO_SHORT), SchoolCodeNormalizer.normalizeSchoolCode("ABC"))
         assertEquals(
             SchoolCodeResult.Invalid(SchoolCodeErrorReason.TOO_LONG),
-            SchoolCodeNormalizer.normalizeSchoolCode("ABCDEFGHIJKLMNOPQ")
+            SchoolCodeNormalizer.normalizeSchoolCode("A".repeat(31))
         )
         assertEquals(
             SchoolCodeResult.Invalid(SchoolCodeErrorReason.INVALID_CHARS),
             SchoolCodeNormalizer.normalizeSchoolCode("SCH@01")
         )
+    }
+
+    @Test
+    fun `orgCodeDocId lowercases normalized school codes and satisfies Main n2 regex across 4 to 30`() {
+        // Must match Main repo's firestore.rules n2(I) constraint for orgCodes/{I}
+        val mainN2Regex = Regex("""^[a-z0-9][a-z0-9\-]{2,28}[a-z0-9]$""")
+
+        assertEquals(4, SchoolCodeNormalizer.MIN_ORG_CODE_LEN)
+        assertEquals(30, SchoolCodeNormalizer.MAX_ORG_CODE_LEN)
+        assertEquals(6, SchoolCodeNormalizer.MIN_INVITE_CODE_LEN)
+        assertEquals(32, SchoolCodeNormalizer.MAX_INVITE_CODE_LEN)
+
+        // Exact boundaries: 4 and 30 valid; 3 and 31 invalid
+        assertEquals(SchoolCodeResult.Invalid(SchoolCodeErrorReason.TOO_SHORT), SchoolCodeNormalizer.normalizeSchoolCode("ABC"))
+        val len4 = SchoolCodeNormalizer.normalizeSchoolCode("Ab-1_2") as SchoolCodeResult.Valid
+        assertEquals("AB12", len4.code)
+        assertEquals("ab12", SchoolCodeNormalizer.orgCodeDocId(len4.code))
+        assertTrue(mainN2Regex.matches(SchoolCodeNormalizer.orgCodeDocId(len4.code)))
+
+        val len30 = SchoolCodeNormalizer.normalizeSchoolCode("a".repeat(15) + "B".repeat(15)) as SchoolCodeResult.Valid
+        assertEquals(30, len30.code.length)
+        assertEquals("a".repeat(15) + "b".repeat(15), SchoolCodeNormalizer.orgCodeDocId(len30.code))
+        assertTrue(mainN2Regex.matches(SchoolCodeNormalizer.orgCodeDocId(len30.code)))
+        assertEquals(SchoolCodeResult.Invalid(SchoolCodeErrorReason.TOO_LONG), SchoolCodeNormalizer.normalizeSchoolCode("A".repeat(31)))
+
+        // Devanagari digits + mixed case + separators
+        val devanagari = SchoolCodeNormalizer.normalizeSchoolCode(" sCh-१२_३४ ") as SchoolCodeResult.Valid
+        assertEquals("SCH1234", devanagari.code)
+        assertEquals("sch1234", SchoolCodeNormalizer.orgCodeDocId(devanagari.code))
+        assertTrue(mainN2Regex.matches(SchoolCodeNormalizer.orgCodeDocId(devanagari.code)))
+
+        // 28-char real-world example (test-only)
+        val example28 = SchoolCodeNormalizer.normalizeSchoolCode("VIVEKVISHWAKARMA0050GMAILCOM") as SchoolCodeResult.Valid
+        assertEquals(28, example28.code.length)
+        assertEquals("VIVEKVISHWAKARMA0050GMAILCOM", example28.code)
+        assertEquals("vivekvishwakarma0050gmailcom", SchoolCodeNormalizer.orgCodeDocId(example28.code))
+        assertTrue(mainN2Regex.matches(SchoolCodeNormalizer.orgCodeDocId(example28.code)))
+
+        // Every valid normalized length 4..30 must satisfy Main's n2 regex once lowercased
+        for (len in SchoolCodeNormalizer.MIN_ORG_CODE_LEN..SchoolCodeNormalizer.MAX_ORG_CODE_LEN) {
+            val raw = "A1".repeat((len + 1) / 2).take(len)
+            val valid = SchoolCodeNormalizer.normalizeSchoolCode(raw) as SchoolCodeResult.Valid
+            val docId = SchoolCodeNormalizer.orgCodeDocId(valid.code)
+            assertTrue("Expected n2 match for len=$len ($docId)", mainN2Regex.matches(docId))
+        }
     }
 
     @Test

@@ -411,7 +411,9 @@ class PingPolicy(
         var nearestOverall: BusStop? = null
         var nearestOverallDist = Double.MAX_VALUE
         for (stop in coordinated) {
-            val d = haversineMeters(lat, lng, stop.lat!!, stop.lng!!)
+            val stopLat = stop.lat ?: continue
+            val stopLng = stop.lng ?: continue
+            val d = haversineMeters(lat, lng, stopLat, stopLng)
             if (d < nearestOverallDist) {
                 nearestOverallDist = d
                 nearestOverall = stop
@@ -425,7 +427,9 @@ class PingPolicy(
         var nearestRemaining: BusStop? = null
         var nearestRemainingDist = Double.MAX_VALUE
         for (stop in remaining) {
-            val d = haversineMeters(lat, lng, stop.lat!!, stop.lng!!)
+            val stopLat = stop.lat ?: continue
+            val stopLng = stop.lng ?: continue
+            val d = haversineMeters(lat, lng, stopLat, stopLng)
             if (d < nearestRemainingDist) {
                 nearestRemainingDist = d
                 nearestRemaining = stop

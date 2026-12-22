@@ -78,4 +78,53 @@ class TripSummaryBuilderTest {
         assertTrue(recovery.stopsReached.isEmpty())
         assertEquals(IstDateClassifier.expireAtMsFromEpochPlusDays(t0 + 90_000L, 8), recovery.expireAtMs)
     }
+
+    @Test
+    fun `invalid stop coordinates are skipped and departedAtMs never regresses on earlier sample`() {
+        val stops = listOf(
+            BusStop(order = 1, stopName = "Bad Null", lat = null, lng = 77.3000),
+            BusStop(order = 2, stopName = "Bad NaN", lat = Double.NaN, lng = 77.3000),
+            BusStop(order = 3, stopName = "Good 1", lat = 28.6000, lng = 77.3000),
+            BusStop(order = 4, stopName = "Good 2", lat = 28.6090, lng = 77.3000)
+        )
+        val builder = TripSummaryBuilder()
+        builder.reset("org1", "bus_07", "T4", "d1", RouteShift.MORNING, t0, stops)
+
+        assertTrue(builder.onLocationSample(LocationSample(28.6000, 77.3000, 10.0, null, null, t0 + 10_000L)))
+        assertTrue(builder.onLocationSample(LocationSample(28.6090, 77.3000, 10.0, 36.0f, 0.0f, t0 + 120_000L)))
+        // Re-enter Stop 3 and leave with an earlier timestamp than recorded departure (rejected by monotonic check)
+        assertTrue(builder.onLocationSample(LocationSample(28.6000, 77.3000, 10.0, 36.0f, 180.0f, t0 + 230_000L)))
+        assertFalse(builder.onLocationSample(LocationSample(28.6090, 77.3000, 10.0, 36.0f, 0.0f, t0 + 100_000L)))
+
+        val summary = builder.buildSummary(t0 + 250_000L, TripEndedBy.DRIVER, 4, 2, 2, 0)
+        val stop3 = summary.stopsReached.first { it.order == 3 }
+        assertEquals(t0 + 10_000L, stop3.arrivedAtMs)
+        assertEquals(t0 + 120_000L, stop3.departedAtMs)
+        assertEquals(setOf(3, 4), summary.stopsReached.map { it.order }.toSet())
+    }
+
+    @Test
+    fun `manual stop reached updates departedAtMs monotonically and supports undo`() {
+        val stops = listOf(
+            BusStop(order = 1, stopName = "Stop 1"),
+            BusStop(order = 2, stopName = "Stop 2")
+        )
+        val builder = TripSummaryBuilder()
+        builder.reset("org1", "bus_07", "T5", "d1", RouteShift.MORNING, t0, stops, isManualMode = true)
+
+        assertNotNull(builder.markManualStopReached(1, t0 + 10_000L))
+        assertNotNull(builder.markManualStopReached(2, t0 + 60_000L))
+        // Move back to stop 1 then to stop 2 at an earlier timestamp — stop 1 departedAtMs stays t0 + 60_000L
+        assertNotNull(builder.markManualStopReached(1, t0 + 65_000L))
+        val undoToken = requireNotNull(builder.markManualStopReached(2, t0 + 50_000L))
+        assertEquals(
+            t0 + 60_000L,
+            builder.buildSummary(t0 + 70_000L, TripEndedBy.DRIVER, 0, 0, 0, 0).stopsReached.first { it.order == 1 }.departedAtMs
+        )
+        assertTrue(builder.undoManualStopReached(undoToken, t0 + 55_000L))
+        assertEquals(
+            t0 + 60_000L,
+            builder.buildSummary(t0 + 70_000L, TripEndedBy.DRIVER, 0, 0, 0, 0).stopsReached.first { it.order == 1 }.departedAtMs
+        )
+    }
 }

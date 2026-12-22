@@ -44,8 +44,8 @@ object OrgJoinErrorMapper {
             code = OrgJoinErrorCode.INVALID_ORG_CODE,
             titleEn = "Check school code length",
             titleHi = "स्कूल कोड की लंबाई जांचें",
-            messageEn = "School code should be 4 to 16 letters or numbers.",
-            messageHi = "स्कूल कोड 4 से 16 अक्षरों या अंकों का होना चाहिए।"
+            messageEn = "School code should be 4 to 30 letters or numbers.",
+            messageHi = "स्कूल कोड 4 से 30 अक्षरों या अंकों का होना चाहिए।"
         )
         SchoolCodeErrorReason.INVALID_CHARS -> OrgJoinFailure(
             code = OrgJoinErrorCode.INVALID_ORG_CODE,

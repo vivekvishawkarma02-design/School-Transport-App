@@ -38,7 +38,11 @@ class OrgJoinRepositoryTest {
         var lastJoinReqWasSet: Boolean? = null
         var deletedMembersDuringCleanup = 0
 
-        override suspend fun getOrgCodeDoc(code: String) = orgCodes[code]?.toMap()
+        var lastOrgCodeDocId: String? = null
+        override suspend fun getOrgCodeDoc(code: String): Map<String, Any?>? {
+            lastOrgCodeDocId = code
+            return orgCodes[code]?.toMap()
+        }
         override suspend fun getUserDoc(uid: String) = users[uid]?.toMap()
         override suspend fun createUserDocIfMissing(uid: String, fields: Map<String, Any>): Boolean {
             if (users.containsKey(uid)) return false
@@ -134,7 +138,8 @@ class OrgJoinRepositoryTest {
     @Test
     fun `lookupSchoolCode returns found or friendly not found or offline error`() = runTest {
         val store = FakeOrgJoinStore()
-        store.orgCodes["SCH01"] = mapOf("orgId" to "org_1", "name" to "Sunrise Public School")
+        store.orgCodes["sch01"] = mapOf("orgId" to "org_1", "name" to "Sunrise Public School")
+        store.orgCodes["vivekvishwakarma0050gmailcom"] = mapOf("orgId" to "org_28", "name" to "Long Code School")
 
         val offlineRepo = OrgJoinRepository(store, TimeProvider { 1_000L }, { false }) { "TS" }
         val offlineRes = offlineRepo.lookupSchoolCode("SCH01") as OrgLookupOutcome.Failure
@@ -142,10 +147,18 @@ class OrgJoinRepositoryTest {
 
         val repo = OrgJoinRepository(store, TimeProvider { 1_000L }, { true }) { "TS" }
         val found = repo.lookupSchoolCode(" sch-01 ") as OrgLookupOutcome.Found
+        assertEquals("sch01", store.lastOrgCodeDocId)
+        assertEquals("SCH01", found.org.orgCode)
         assertEquals("org_1", found.org.orgId)
         assertEquals("Sunrise Public School", found.org.orgName)
 
+        val found28 = repo.lookupSchoolCode("VIVEKVISHWAKARMA0050GMAILCOM") as OrgLookupOutcome.Found
+        assertEquals("vivekvishwakarma0050gmailcom", store.lastOrgCodeDocId)
+        assertEquals("VIVEKVISHWAKARMA0050GMAILCOM", found28.org.orgCode)
+        assertEquals("org_28", found28.org.orgId)
+
         val notFound = repo.lookupSchoolCode("UNKNOWN9") as OrgLookupOutcome.Failure
+        assertEquals("unknown9", store.lastOrgCodeDocId)
         assertEquals(OrgJoinErrorCode.ORG_NOT_FOUND, notFound.failure.code)
         assertTrue(notFound.failure.titleEn.contains("School code not found"))
     }
@@ -224,7 +237,7 @@ class OrgJoinRepositoryTest {
     @Test
     fun `redeemInviteCode validates missing used expired and writes atomic success`() = runTest {
         val store = FakeOrgJoinStore()
-        store.orgCodes["SCH1"] = mapOf("orgId" to "org_1", "name" to "Alpha School")
+        store.orgCodes["sch1"] = mapOf("orgId" to "org_1", "name" to "Alpha School")
         val nowMs = 1_700_000_010_000L
         val repo = OrgJoinRepository(store, TimeProvider { nowMs }, { true }) { "TS" }
 

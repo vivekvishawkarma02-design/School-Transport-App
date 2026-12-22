@@ -3,6 +3,7 @@ package com.example.data
 import com.example.domain.InviteDocValidationResult
 import com.example.domain.OrgJoinPayloadBuilder
 import com.example.domain.OrgJoinTolerantParsers
+import com.example.domain.SchoolCodeNormalizer
 import com.example.domain.TimeProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,7 +97,7 @@ class DemoOrgJoinStore(
     }
 
     override suspend fun getOrgCodeDoc(code: String): Map<String, Any?>? {
-        if (code != DEMO_ORG_CODE) return null
+        if (SchoolCodeNormalizer.orgCodeDocId(code) != SchoolCodeNormalizer.orgCodeDocId(DEMO_ORG_CODE)) return null
         return linkedMapOf(
             "orgId" to DEMO_ORG_ID,
             "name" to DEMO_ORG_NAME,
@@ -139,11 +140,7 @@ class DemoOrgJoinStore(
         updatedAtToken: Any
     ) {
         val key = "$orgId/$uid"
-        val reqMap = if (joinRequestExists && joinRequestDocs.containsKey(key)) {
-            joinRequestDocs[key]!!
-        } else {
-            LinkedHashMap()
-        }
+        val reqMap = (if (joinRequestExists) joinRequestDocs[key] else null) ?: LinkedHashMap()
         joinRequestFields.forEach { (k, v) ->
             reqMap[k] = resolveDemoToken(v)
         }

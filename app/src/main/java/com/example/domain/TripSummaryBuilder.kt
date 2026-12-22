@@ -129,7 +129,9 @@ class TripSummaryBuilder {
         var bestDist = Double.MAX_VALUE
         for (stop in stops) {
             if (!stop.hasCoordinates) continue
-            val d = PingPolicy.haversineMeters(sample.lat, sample.lng, stop.lat!!, stop.lng!!)
+            val stopLat = stop.lat ?: continue
+            val stopLng = stop.lng ?: continue
+            val d = PingPolicy.haversineMeters(sample.lat, sample.lng, stopLat, stopLng)
             if (d <= STOP_GEOFENCE_METERS && d < bestDist) {
                 bestDist = d
                 matchingStop = stop
@@ -139,7 +141,8 @@ class TripSummaryBuilder {
         val activeOrder = currentlyInsideStopOrder
         if (activeOrder != null && matchingStop?.order != activeOrder) {
             arrivalMap[activeOrder]?.let { state ->
-                if (state.departedAtMs == null || sample.timestampMs > state.departedAtMs!!) {
+                val existingDepartedAtMs = state.departedAtMs
+                if (existingDepartedAtMs == null || sample.timestampMs > existingDepartedAtMs) {
                     state.departedAtMs = sample.timestampMs
                 }
             }
@@ -166,7 +169,7 @@ class TripSummaryBuilder {
         val prevOrder = currentlyInsideStopOrder?.takeIf { it != stopOrder }
         val prevState = prevOrder?.let { arrivalMap[it] }
         val prevDepartedBefore = prevState?.departedAtMs
-        if (prevState != null && (prevState.departedAtMs == null || nowMs > prevState.departedAtMs!!)) {
+        if (prevState != null && (prevDepartedBefore == null || nowMs > prevDepartedBefore)) {
             prevState.departedAtMs = nowMs
         }
 

@@ -37,7 +37,7 @@ sealed interface InviteCodeResult {
 
 object SchoolCodeNormalizer {
     const val MIN_ORG_CODE_LEN = 4
-    const val MAX_ORG_CODE_LEN = 16
+    const val MAX_ORG_CODE_LEN = 30
     const val MIN_INVITE_CODE_LEN = 6
     const val MAX_INVITE_CODE_LEN = 32
 
@@ -77,6 +77,10 @@ object SchoolCodeNormalizer {
         }
         return SchoolCodeResult.Valid(cleaned)
     }
+
+    /** Lowercases a normalized org code strictly for Firestore `orgCodes/{docId}` lookups (Main n2 rule). */
+    fun orgCodeDocId(normalized: String): String =
+        normalized.trim().lowercase(Locale.US)
 
     fun normalizeInviteCode(raw: String?): InviteCodeResult {
         val cleaned = cleanRawCodeInput(raw)

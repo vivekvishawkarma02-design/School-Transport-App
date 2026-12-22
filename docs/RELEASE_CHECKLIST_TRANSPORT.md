@@ -64,7 +64,7 @@ Firebase Console -> **Engage -> Remote Config** (and verify published values):
 
 ## 7. Account Deletion URL
 - [ ] Play Console -> **App content -> Data safety -> Delete account URL** mein valid, publicly accessible **HTTPS web URL** enter kiya gaya hai (bina login ke open hone wala page jo in-app deletion steps aur alternate request process bataye, Main repo `docs/legal/` se synced).
-- [ ] In-app **Settings -> Delete my account** flow end-to-end verified hai (running trip end, pending join requests cancel, bus unlink, Firebase Auth delete with re-auth fallback, local data/preferences wipe).
+- [ ] In-app **Settings -> Account -> Delete my account** flow end-to-end verified hai (online check -> running trip end -> bus unlink -> pending join requests best-effort cleanup -> Firebase Auth delete with re-auth fallback -> local data/preferences wipe).
 
 ## 8. Store Listing & Graphics
 - [ ] `docs/PLAY_STORE_LISTING.md` ke metadata (title `School Transport`, short/full descriptions English & Hindi) uploaded hain.
@@ -93,3 +93,22 @@ Production release sidha 100% par mat bhejo; har step par kam se kam 24–48 gha
 - [ ] **Step 3:** `50%`
 - [ ] **Step 4:** `100%`
 - [ ] Agar koi gambhir issue dikhe: Play Console mein **Halt rollout** dabao, aur contract/flag issues ke liye `docs/QA_REAL_BUS_TEST.md` ka emergency rollback follow karo (`bus_contract_v11_enabled = false` / `plan_gating_enabled = false`).
+
+---
+
+## 12. T12 के बाद की स्थिति
+
+### क्या बदला (Code, Assets & Docs)
+- **स्कूल-code lookup (Step 0.5):** `SchoolCodeNormalizer.MAX_ORG_CODE_LEN` `16 → 30` (invite code सीमा `6..32` अपरिवर्तित), `orgCodeDocId(normalized)` lowercase (`Locale.US`) helper जोड़ा, `OrgJoinRepository` में `orgCodeRef`, `store.getOrgCodeDoc` और `handleFirestoreError` path को lowercase doc id पर बदला (UI में UPPERCASE ही दिखता है), `DemoOrgJoinStore.getOrgCodeDoc` को case-insensitive बनाया, `OrgJoinErrorMapper` के EN/HI संदेश `4–16 → 4–30` किए, तथा `OrgJoinLogicTest`, `OrgJoinMapperFuzzTest` और `OrgJoinRepositoryTest` अपडेट किए।
+- **`!!` cleanup:** `app/src/main` के सभी 7 `!!` वाले स्थान (`OrgJoinStore`, `TripSummaryBuilder` ×3, `PingPolicy` ×2, `LocationSource`) बिना व्यवहार बदले safe `let`/Elvis/`mapNotNull` से बदले गए (`!!` गिनती: **7 → 0**), और `TripSummaryBuilderTest` में 2 characterization tests जोड़े गए।
+- **Asset size:** `AuthScreen` का `img_driver_bus_hero_1797093787000.jpg` (`546,625 B`) को full `1376 × 768` WebP (`44,536 B`, q82) से बदला गया (`rememberSampledDrawablePainter` बरकरार)। `app/src/main/res/drawable/` कुल आकार `553,696 B → 51,607 B`; अब `app/src/main/res/` में `100 KB` से बड़ी **कोई फाइल नहीं** है।
+- **Read-only audit verified:** Release build (`isMinifyEnabled=true`, `isShrinkResources=true`, `ALLOW_TEST_TAGS=false`, `isDebuggable` AGP default `false`), Manifest (8 permissions, केवल `.MainActivity` exported, `allowBackup=false`, `usesCleartextTraffic=false`, `BusTripForegroundService` `foregroundServiceType="location"`), notification channel (`Live Bus Trip` / `लाइव बस ट्रिप`), `FLAG_SECURE` opt-in (`Settings -> Language & Preferences -> Screen protection`, default `false`), और दोनों `Log.*` calls (`FirestoreErrorLogger`, `CrashReporter`) `BuildConfig.DEBUG` के पीछे व `LogScrubber` से scrubbed। **External audit claim (read-only):** `firebase-appcheck-debug` `implementation` dependency के रूप में release build में शामिल है (पर runtime पर `BuildConfig.DEBUG` से guarded), और `AuthScreen` पर Demo Mode entry button तब दिखता है जब `use_firestore_data_source = false` हो (Settings में कोई manual toggle नहीं है)।
+- **Docs alignment:** `docs/SECURITY_AND_PLAY_READINESS.md`, `docs/PLAY_STORE_LISTING.md`, `docs/ORG_JOIN_FLOW.md`, `docs/TRANSPORT_APP_SETUP.md` और इस checklist को असली code से मिलाया गया। सभी 4 Remote Config defaults (`bus_contract_v11_enabled=false`, `plan_gating_enabled=false`, `write_expire_at_timestamp=false`, `join_role_mode="single"`) और `docs/QA_REAL_BUS_TEST.md` अपरिवर्तित हैं।
+
+### मालिक को अब भी क्या करना है
+- [ ] Firebase Console में `com.vivek.schooltransport` app register (existing shared project) और fresh `google-services.json` -> GitHub secret `GOOGLE_SERVICES_JSON` में अपडेट करना।
+- [ ] तीनों sources (debug, release upload, Play App Signing) के **SHA-1 और SHA-256** fingerprints Firebase Console में दर्ज करना।
+- [ ] GitHub Actions secrets (`UPLOAD_KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, `GOOGLE_WEB_CLIENT_ID`, `DEBUG_KEYSTORE_BASE64`) verify करना और signed AAB (`release-aab.yml`) बनाना।
+- [ ] `plan_gating_enabled = true` करने से पहले AdMob console में 5 transport ad units बनाकर `ADMOB_*_TRANSPORT` secrets सेट करना और `app-ads.txt` + UMP consent verify करना।
+- [ ] Play Console Data Safety, Foreground Service video, Privacy Policy URL, Account Deletion HTTPS URL और store graphics (`512×512` PNG आदि) upload करना।
+- [ ] असली फोन और असली बस पर `docs/QA_REAL_BUS_TEST.md` के सभी चरण (GPS/manual trip, notification Stop, offline queue, battery settings, TalkBack, Hindi font scale, `Delete my account` end-to-end) चलाना।

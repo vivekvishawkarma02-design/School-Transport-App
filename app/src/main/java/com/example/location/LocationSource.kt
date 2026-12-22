@@ -219,7 +219,11 @@ class DemoLocationWalkerSource(
     override fun observeLocations(desiredAccuracy: Flow<DesiredLocationAccuracy>): Flow<LocationSample> = flow {
         val waypoints = stops.filter { it.hasCoordinates }
             .sortedBy { it.order }
-            .map { it.lat!! to it.lng!! }
+            .mapNotNull { stop ->
+                val lat = stop.lat
+                val lng = stop.lng
+                if (lat != null && lng != null) lat to lng else null
+            }
             .ifEmpty {
                 listOf(
                     28.6279 to 77.3649,

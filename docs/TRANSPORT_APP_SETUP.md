@@ -249,12 +249,17 @@ Publish changes par click karna na bhulein.
 - **Pre-submission release checklist:** `docs/RELEASE_CHECKLIST_TRANSPORT.md`
 - **Accessibility checklist:** Release se pehle TalkBack, touch target, contrast, reduced motion aur Hindi font-scale checks ke liye `docs/ACCESSIBILITY_CHECKLIST.md` dekhein.
 
+### School Code Lookup Format (T12)
+- **Length:** **4 se 30 akshar ya ank** (`[A-Z0-9]`, Main `firestore.rules` ke `n2()` rule se match; invite code limit `6..32` alag aur unchanged hai).
+- **Case handling:** Driver kisi bhi case (lowercase/uppercase/mixed) mein code daal sakta hai; UI mein **UPPERCASE** dikhta hai, jabki Firestore `orgCodes/{docId}` lookup aur diagnostic path hamesha **lowercase** (`Locale.US`) doc id par hota hai (`SchoolCodeNormalizer.orgCodeDocId`).
+- **Hyphen limitation (Main-side):** Transport input se `-` aur `_` hata deta hai, isliye hyphen (`-`) wala org code Transport app kabhi nahi dhoondh paayega.
+
 ### Release size
-Current `app/src/main/res/drawable/` assets (**553,696 bytes** total, down from **871,638 bytes** after **T11** removed the 324,527-byte `ic_bus_foreground_art_1797093786642.jpg` and replaced it with original flat vectors; **T10** constrained `AuthScreen` runtime hero decoding via `BitmapFactory` `inSampleSize` + `inScaled = false` in `rememberSampledDrawablePainter`):
+Current `app/src/main/res/drawable/` assets (**51,607 bytes** total, down from **553,696 bytes** after **T12** converted `img_driver_bus_hero_1797093787000.jpg` (546,625 B) to lossy WebP (44,536 B, full `1376 × 768`); previously down from **871,638 bytes** in **T11**):
 
 | File | On-disk size | Status |
 |---|---|---|
-| `img_driver_bus_hero_1797093787000.jpg` | 546,625 bytes (~534 KB), `1376 × 768` | **Only remaining large asset (`> 100 KB`)** — used on `AuthScreen` only; runtime decode sampled (`inSampleSize` + `inScaled = false`); follow-up: convert to lossy WebP / downscale |
+| `img_driver_bus_hero_1797093787000.webp` | 44,536 bytes (~43.5 KB), `1376 × 768` | OK (WebP q82, `AuthScreen` only; runtime decode sampled via `rememberSampledDrawablePainter`) |
 | `ic_bus_glyph.xml` | 3,917 bytes | OK (original 108dp flat vector, safe zone `21..87`) |
 | `ic_launcher_monochrome.xml` | 2,667 bytes | OK (Android 13+ themed icon silhouette) |
 | `ic_launcher_foreground.xml` | 286 bytes | OK (references `@drawable/ic_bus_glyph`) |

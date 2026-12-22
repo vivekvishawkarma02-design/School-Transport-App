@@ -64,7 +64,7 @@ class FirestoreOrgJoinStore(
         db.collection("users").document(uid)
 
     private fun orgCodeRef(db: FirebaseFirestore, code: String): DocumentReference =
-        db.collection("orgCodes").document(code)
+        db.collection("orgCodes").document(SchoolCodeNormalizer.orgCodeDocId(code))
 
     private fun joinReqRef(db: FirebaseFirestore, orgId: String, uid: String): DocumentReference =
         db.collection("organisations").document(orgId)
@@ -285,9 +285,10 @@ class OrgJoinRepository(
         if (!isOnlineProvider()) {
             return OrgLookupOutcome.Failure(OrgJoinErrorMapper.fromCode(OrgJoinErrorCode.OFFLINE))
         }
+        val docId = SchoolCodeNormalizer.orgCodeDocId(codeRes.code)
         return try {
             val data = withTimeout(OPERATION_TIMEOUT_MS) {
-                store.getOrgCodeDoc(codeRes.code)
+                store.getOrgCodeDoc(docId)
             }
             val parsed = OrgJoinTolerantParsers.parseOrgCodeDoc(codeRes.code, data)
             if (parsed == null) {
@@ -298,7 +299,7 @@ class OrgJoinRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.GET, "orgCodes/${codeRes.code}")
+            handleFirestoreError(e, OperationType.GET, "orgCodes/$docId")
             OrgLookupOutcome.Failure(OrgJoinErrorMapper.fromThrowable(e))
         }
     }
