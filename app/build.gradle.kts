@@ -39,7 +39,6 @@ android {
     val admobRewardedTransport = readSecretProp("ADMOB_REWARDED_TRANSPORT")
     val testAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
 
-    buildConfigField("Boolean", "USE_FIRESTORE_DATA_SOURCE", "false")
     buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId.replace("\"", "\\\"")}\"")
     buildConfigField("String", "PRIVACY_POLICY_URL", "\"${privacyPolicyUrl.replace("\"", "\\\"")}\"")
     buildConfigField("String", "TERMS_URL", "\"${termsUrl.replace("\"", "\\\"")}\"")
@@ -84,6 +83,7 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       buildConfigField("Boolean", "ALLOW_TEST_TAGS", "false")
+      buildConfigField("Boolean", "USE_FIRESTORE_DATA_SOURCE", "true")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
@@ -91,6 +91,7 @@ android {
     }
     debug {
       buildConfigField("Boolean", "ALLOW_TEST_TAGS", "true")
+      buildConfigField("Boolean", "USE_FIRESTORE_DATA_SOURCE", "false")
       manifestPlaceholders["ADMOB_APPLICATION_ID"] = "ca-app-pub-3940256099942544~3347511713"
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
@@ -181,7 +182,7 @@ dependencies {
   implementation(libs.googleid)
   implementation(libs.firebase.appcheck.playintegrity)
   // implementation(libs.firebase.appcheck.recaptcha)
-  implementation(libs.firebase.appcheck.debug)
+  debugImplementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.kotlinx.coroutines.play.services)

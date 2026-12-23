@@ -420,7 +420,7 @@ fun buildSupportReportFromApp(
             manufacturer = Build.MANUFACTURER,
             model = Build.MODEL,
             languageCode = if (isHindi) "hi" else "en",
-            isDemoMode = !config.useFirestoreDataSource,
+            isDemoMode = session.isDemoGuest || !config.useFirestoreDataSource,
             uidTail = session.uidTail,
             busCount = busCount,
             hasSelectedBus = selectedBus != null,

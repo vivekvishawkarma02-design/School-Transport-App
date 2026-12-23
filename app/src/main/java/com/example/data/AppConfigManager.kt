@@ -4,8 +4,7 @@ import android.content.Context
 import com.example.BuildConfig
 import com.example.ui.design.UiPreferencesStore
 import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
-import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
+import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.remoteConfigSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +34,7 @@ enum class RemoteConfigFetchStatus {
 
 data class AppConfigState(
     val useFirestoreDataSource: Boolean = BuildConfig.USE_FIRESTORE_DATA_SOURCE,
+    val isSetupIncomplete: Boolean = false,
     val appCheckEnabled: Boolean = false,
     val appCheckState: AppCheckState = AppCheckState.DISABLED_BY_FLAG,
     val remoteConfigStatus: RemoteConfigFetchStatus = RemoteConfigFetchStatus.DEFAULT_ONLY,
@@ -200,14 +200,24 @@ class AppConfigManager(context: Context) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    private val initialFirebaseConfigured = FirebaseRuntime.isFirebaseConfigured(appContext)
+    private val initialDecision = DataSourcePolicy.resolve(
+        buildConfigDefault = BuildConfig.USE_FIRESTORE_DATA_SOURCE,
+        isFirebaseConfigured = initialFirebaseConfigured,
+        remoteValue = null,
+        remoteSource = RemoteFlagSource.NONE
+    )
+
     private val _configState = MutableStateFlow(
         AppConfigState(
-            appCheckState = if (FirebaseRuntime.isFirebaseConfigured(appContext)) {
+            useFirestoreDataSource = initialDecision != DataSourceDecision.UseDemo,
+            isSetupIncomplete = initialDecision == DataSourceDecision.SetupIncomplete,
+            appCheckState = if (initialFirebaseConfigured) {
                 AppCheckState.DISABLED_BY_FLAG
             } else {
                 AppCheckState.FIREBASE_NOT_CONFIGURED
             },
-            remoteConfigStatus = if (FirebaseRuntime.isFirebaseConfigured(appContext)) {
+            remoteConfigStatus = if (initialFirebaseConfigured) {
                 RemoteConfigFetchStatus.DEFAULT_ONLY
             } else {
                 RemoteConfigFetchStatus.FIREBASE_NOT_CONFIGURED
@@ -225,7 +235,15 @@ class AppConfigManager(context: Context) {
 
         val rc = FirebaseRuntime.remoteConfigOrNull(appContext)
         if (rc == null) {
+            val missingDecision = DataSourcePolicy.resolve(
+                buildConfigDefault = BuildConfig.USE_FIRESTORE_DATA_SOURCE,
+                isFirebaseConfigured = false,
+                remoteValue = null,
+                remoteSource = RemoteFlagSource.NONE
+            )
             _configState.value = _configState.value.copy(
+                useFirestoreDataSource = missingDecision != DataSourceDecision.UseDemo,
+                isSetupIncomplete = missingDecision == DataSourceDecision.SetupIncomplete,
                 appCheckState = AppCheckState.FIREBASE_NOT_CONFIGURED,
                 remoteConfigStatus = RemoteConfigFetchStatus.FIREBASE_NOT_CONFIGURED
             )
@@ -300,10 +318,36 @@ class AppConfigManager(context: Context) {
     }
 
     private fun applyRemoteConfigValues(
-        rc: com.google.firebase.remoteconfig.FirebaseRemoteConfig,
+        rc: FirebaseRemoteConfig,
         status: RemoteConfigFetchStatus
     ) {
-        val useFirestore = rc.getBoolean(KEY_USE_FIRESTORE)
+        val rcUseFirestore = try {
+            rc.getValue(KEY_USE_FIRESTORE)
+        } catch (_: Exception) {
+            null
+        }
+        val remoteSource = when (rcUseFirestore?.source) {
+            FirebaseRemoteConfig.VALUE_SOURCE_REMOTE -> RemoteFlagSource.REMOTE
+            FirebaseRemoteConfig.VALUE_SOURCE_DEFAULT -> RemoteFlagSource.DEFAULT
+            FirebaseRemoteConfig.VALUE_SOURCE_STATIC -> RemoteFlagSource.STATIC
+            else -> RemoteFlagSource.NONE
+        }
+        val remoteUseFirestoreValue = if (remoteSource == RemoteFlagSource.REMOTE && rcUseFirestore != null) {
+            try {
+                rcUseFirestore.asBoolean()
+            } catch (_: Exception) {
+                null
+            }
+        } else {
+            null
+        }
+        val dataSourceDecision = DataSourcePolicy.resolve(
+            buildConfigDefault = BuildConfig.USE_FIRESTORE_DATA_SOURCE,
+            isFirebaseConfigured = true,
+            remoteValue = remoteUseFirestoreValue,
+            remoteSource = remoteSource
+        )
+        val useFirestore = dataSourceDecision != DataSourceDecision.UseDemo
         val appCheckFlag = rc.getBoolean(KEY_APP_CHECK_ENABLED)
         val privacyUrl = rc.getString(KEY_PRIVACY_POLICY_URL).trim().ifEmpty { BuildConfig.PRIVACY_POLICY_URL }
         val termsUrl = rc.getString(KEY_TERMS_URL).trim().ifEmpty { BuildConfig.TERMS_URL }
@@ -392,6 +436,7 @@ class AppConfigManager(context: Context) {
 
         _configState.value = AppConfigState(
             useFirestoreDataSource = useFirestore,
+            isSetupIncomplete = dataSourceDecision == DataSourceDecision.SetupIncomplete,
             appCheckEnabled = appCheckFlag,
             appCheckState = appCheckState,
             remoteConfigStatus = status,
@@ -423,17 +468,13 @@ class AppConfigManager(context: Context) {
             return AppCheckState.FIREBASE_NOT_CONFIGURED
         }
         return try {
+            val choice: AppCheckProviderChoice = AppCheckProviderChoiceProvider
             if (!appCheckInstalled) {
                 val appCheck = FirebaseAppCheck.getInstance()
-                val factory = if (BuildConfig.DEBUG) {
-                    DebugAppCheckProviderFactory.getInstance()
-                } else {
-                    PlayIntegrityAppCheckProviderFactory.getInstance()
-                }
-                appCheck.installAppCheckProviderFactory(factory)
+                appCheck.installAppCheckProviderFactory(choice.providerFactory())
                 appCheckInstalled = true
             }
-            if (BuildConfig.DEBUG) AppCheckState.ENABLED_DEBUG else AppCheckState.ENABLED_PLAY_INTEGRITY
+            choice.enabledState()
         } catch (e: Exception) {
             CrashReporter.recordNonFatal(
                 context = appContext,

@@ -301,6 +301,7 @@ fun TripHistoryDetailScreen(
     busName: String,
     routeStops: List<BusStop>,
     onBack: () -> Unit,
+    isDemoMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -315,7 +316,8 @@ fun TripHistoryDetailScreen(
             AppTopBar(
                 title = strings.str(R.string.trip_history_detail_title),
                 onBack = onBack,
-                backTestTag = "trip_history_detail_back_button"
+                backTestTag = "trip_history_detail_back_button",
+                showDemoChip = isDemoMode
             )
         }
     ) { innerPadding ->

@@ -18,6 +18,7 @@ import com.example.data.BusUnlinkRunner
 import com.example.data.ChildBusStatusRepository
 import com.example.data.ConnectivityChecker
 import com.example.data.DataSourceKind
+import com.example.data.DataSourcePolicy
 import com.example.data.DemoAccessSimulation
 import com.example.data.DemoBusDataSource
 import com.example.data.DriverAccessMonitor
@@ -71,6 +72,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -145,7 +147,7 @@ class TransportViewModel(
 
     private val deletionStateMachine = AccountDeletionStateMachine(
         busUnlinker = BusUnlinkRunner { orgId, busKey, uid ->
-            if (configState.value.useFirestoreDataSource) {
+            if (isUsingFirestoreForCurrentSession()) {
                 linkRepository.selfUnlinkBus(orgId, busKey, uid)
             } else {
                 demoDataSource.demoUnlink(busKey)
@@ -176,6 +178,16 @@ class TransportViewModel(
 
     private val _session = MutableStateFlow(DriverSessionInfo())
     val session: StateFlow<DriverSessionInfo> = _session.asStateFlow()
+
+    private val isDemoGuestState: StateFlow<Boolean> = _session
+        .map { it.isDemoGuest }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private fun isUsingFirestoreForCurrentSession(): Boolean =
+        DataSourcePolicy.shouldUseFirestoreForSession(
+            useFirestoreDataSource = configState.value.useFirestoreDataSource,
+            isDemoGuest = _session.value.isDemoGuest
+        )
 
     private val _isForeground = MutableStateFlow(false)
     private val _isAppUnlocked = MutableStateFlow(false)
@@ -222,18 +234,20 @@ class TransportViewModel(
 
     val boardingDiagnostics: StateFlow<BoardingSyncDiagnostics> = combine(
         configState,
+        session,
         firestoreBoardingRepository.diagnostics,
         demoBoardingRepository.diagnostics
-    ) { cfg, fsDiag, demoDiag ->
-        if (cfg.useFirestoreDataSource) fsDiag else demoDiag
+    ) { cfg, sess, fsDiag, demoDiag ->
+        if (DataSourcePolicy.shouldUseFirestoreForSession(cfg.useFirestoreDataSource, sess.isDemoGuest)) fsDiag else demoDiag
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), BoardingSyncDiagnostics())
 
     val tripHistoryDiagnostics: StateFlow<TripHistoryDiagnostics> = combine(
         configState,
+        session,
         firestoreTripRepository.diagnostics,
         demoTripRepository.diagnostics
-    ) { cfg, fsDiag, demoDiag ->
-        if (cfg.useFirestoreDataSource) fsDiag else demoDiag
+    ) { cfg, sess, fsDiag, demoDiag ->
+        if (DataSourcePolicy.shouldUseFirestoreForSession(cfg.useFirestoreDataSource, sess.isDemoGuest)) fsDiag else demoDiag
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), TripHistoryDiagnostics())
 
     val selectedBus: StateFlow<BusSummary?> = combine(
@@ -250,7 +264,8 @@ class TransportViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
 
     val planCoordinator: PlanAndAdsCoordinator = PlanAndAdsCoordinator(
-        appContext, viewModelScope, timeProvider, configState, selectedBus, tripState, repos.trustedClockGateway
+        appContext, viewModelScope, timeProvider, configState, selectedBus, tripState, repos.trustedClockGateway,
+        isDemoGuestFlow = isDemoGuestState
     )
 
     val boardingScreenState: StateFlow<BoardingScreenState> = combine(
@@ -263,13 +278,16 @@ class TransportViewModel(
         ) { otherTrip, loading, online, undo, conflict ->
             listOf<Any?>(otherTrip, loading, online, undo, conflict)
         }
-    ) { left, extras -> left to extras }.combine(configState) { (left, extras), cfg ->
+    ) { left, extras -> left to extras }.combine(
+        combine(configState, session) { cfg, sess -> cfg to sess.isDemoGuest }
+    ) { (left, extras), (cfg, isDemoGuest) ->
         buildBoardingScreenState(
             bus = left.first.first, trip = left.first.second, chosenShift = left.first.third,
             records = left.second, diag = left.third,
             otherTrip = extras[0] as BusLiveSnapshot?, loading = extras[1] as Boolean,
             online = extras[2] as Boolean, undo = extras[3] as BoardingUndoToken?,
-            conflict = extras[4] as BoardingConflictNotice?, config = cfg, nowMs = timeProvider.nowMs()
+            conflict = extras[4] as BoardingConflictNotice?, config = cfg, nowMs = timeProvider.nowMs(),
+            isDemoGuest = isDemoGuest
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), BoardingScreenState())
 
@@ -293,6 +311,10 @@ class TransportViewModel(
             ) { currentSession, config, foreground ->
                 Triple(currentSession, config, foreground)
             }.collect { (currentSession, config, foreground) ->
+                val useFirestoreForSession = DataSourcePolicy.shouldUseFirestoreForSession(
+                    useFirestoreDataSource = config.useFirestoreDataSource,
+                    isDemoGuest = currentSession.isDemoGuest
+                )
                 val effectiveUid = when {
                     currentSession.uid.isNotBlank() -> currentSession.uid
                     !config.useFirestoreDataSource && prefsState.value.demoModeEntered -> DEMO_DRIVER_UID
@@ -300,7 +322,7 @@ class TransportViewModel(
                 }
                 val activeSource: BusDataSource? = when {
                     effectiveUid == null -> null
-                    config.useFirestoreDataSource -> repos.firestoreDataSource
+                    useFirestoreForSession -> repos.firestoreDataSource
                     else -> demoDataSource
                 }
                 listenerController.configure(
@@ -310,7 +332,7 @@ class TransportViewModel(
                 )
                 if (config.busContractV11Enabled != lastV11) {
                     lastV11 = config.busContractV11Enabled
-                    if (config.useFirestoreDataSource && foreground && dataState.value.buses.isNotEmpty()) {
+                    if (useFirestoreForSession && foreground && dataState.value.buses.isNotEmpty()) {
                         listenerController.retry()
                     }
                 }
@@ -394,16 +416,16 @@ class TransportViewModel(
     }
 
     private fun activeLiveRepository(): BusLiveRepository =
-        if (configState.value.useFirestoreDataSource) firestoreLiveRepository else demoLiveRepository
+        if (isUsingFirestoreForCurrentSession()) firestoreLiveRepository else demoLiveRepository
 
     private fun activeBoardingRepository(): ChildBusStatusRepository =
-        if (configState.value.useFirestoreDataSource) firestoreBoardingRepository else demoBoardingRepository
+        if (isUsingFirestoreForCurrentSession()) firestoreBoardingRepository else demoBoardingRepository
 
     private fun activeTripRepository(): BusTripRepository =
-        if (configState.value.useFirestoreDataSource) firestoreTripRepository else demoTripRepository
+        if (isUsingFirestoreForCurrentSession()) firestoreTripRepository else demoTripRepository
 
     fun refreshNetworkConnectivity(): Boolean {
-        val online = !configState.value.useFirestoreDataSource || FirebaseRuntime.isNetworkConnected(appContext)
+        val online = !isUsingFirestoreForCurrentSession() || FirebaseRuntime.isNetworkConnected(appContext)
         _isNetworkOnline.value = online
         return online
     }
@@ -471,7 +493,7 @@ class TransportViewModel(
 
     private fun launchTrip(bus: BusSummary, shift: RouteShift, resume: Boolean, onDone: () -> Unit, onExpired: () -> Unit = {}) {
         val uid = _session.value.uid.takeIf { it.isNotBlank() && it in bus.driverUids } ?: return
-        val isDemo = !configState.value.useFirestoreDataSource
+        val isDemo = !isUsingFirestoreForCurrentSession()
         val stops = resolveStopsForShift(bus, shift).ifEmpty { return }
         val cfg = planCoordinator.effectiveConfig()
         val resolved = planCoordinator.resolveForBus(bus)
@@ -861,6 +883,19 @@ class TransportViewModel(
     fun updateFirebaseSession(uid: String?, displayName: String?, email: String?) {
         val cleanUid = uid.orEmpty()
         if (cleanUid.isNotBlank()) {
+            val transitioningFromDemo = _session.value.isDemoGuest || prefsState.value.demoModeEntered
+            if (transitioningFromDemo) {
+                preferences.putDemoModeEntered(false)
+                listenerController.clearAll()
+                demoDataSource.resetDemo()
+                DemoAccessSimulation.setMembershipRemoved(false)
+                _boardingRecords.value = emptyMap()
+                _activeUndo.value = null
+                _conflictNotice.value = null
+                _historyState.value = TripHistoryUiState()
+                _selectedHistoryTrip.value = null
+                _endSummaryToDisplay.value = null
+            }
             _session.value = DriverSessionInfo(
                 uid = cleanUid,
                 displayName = displayName.orEmpty(),
@@ -871,9 +906,13 @@ class TransportViewModel(
                 _isAppUnlocked.value = true
             }
             viewModelScope.launch {
+                if (transitioningFromDemo) {
+                    demoBoardingRepository.clearAllLocal()
+                    demoTripRepository.clearAllLocal()
+                }
                 tripStateMachine.inspectStartupRecovery(cleanUid)
             }
-        } else if (!prefsState.value.demoModeEntered || configState.value.useFirestoreDataSource) {
+        } else if (!_session.value.isDemoGuest && (!prefsState.value.demoModeEntered || configState.value.useFirestoreDataSource)) {
             _session.value = DriverSessionInfo()
         }
     }
@@ -951,7 +990,7 @@ class TransportViewModel(
 
         _addBusState.value = AddBusUiState.Submitting
         viewModelScope.launch {
-            val useFirestore = configState.value.useFirestoreDataSource
+            val useFirestore = isUsingFirestoreForCurrentSession()
             if (!useFirestore) {
                 val demoResult = demoDataSource.demoLink(rawInput, uid)
                 if (demoResult.isSuccess) {
@@ -996,7 +1035,7 @@ class TransportViewModel(
                 if (tripState.value.isTripActiveOrStarting && tripState.value.busKey == bus.busKey) {
                     tripStateMachine.endTrip(TripEndReason.SIGN_OUT_OR_UNLINK)
                 }
-                if (!configState.value.useFirestoreDataSource) {
+                if (!isUsingFirestoreForCurrentSession()) {
                     demoDataSource.demoUnlink(bus.busKey)
                     preferences.putSelectedBusKey(null)
                     showBanner(successMessage)
@@ -1062,7 +1101,7 @@ class TransportViewModel(
     }
 
     fun activeDataSourceLabel(): String =
-        if (configState.value.useFirestoreDataSource && dataState.value.diagnostics.dataSourceKind == DataSourceKind.FIRESTORE) "Firestore" else "Demo data"
+        if (isUsingFirestoreForCurrentSession() && dataState.value.diagnostics.dataSourceKind == DataSourceKind.FIRESTORE) "Firestore" else "Demo data"
 
     companion object { const val DEMO_DRIVER_UID = "demo_driver_01" }
 }

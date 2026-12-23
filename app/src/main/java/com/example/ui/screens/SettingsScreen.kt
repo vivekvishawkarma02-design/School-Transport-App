@@ -150,6 +150,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val isDemoMode = session.isDemoGuest || !config.useFirestoreDataSource
     val onLabel = strings.str(R.string.a11y_state_on)
     val offLabel = strings.str(R.string.a11y_state_off)
     val selLabel = strings.str(R.string.a11y_state_selected)
@@ -187,7 +188,7 @@ fun SettingsScreen(
         topBar = {
             AppTopBar(
                 title = strings.str(R.string.settings_title),
-                showDemoChip = !config.useFirestoreDataSource
+                showDemoChip = isDemoMode
             )
         }
     ) { innerPadding ->
@@ -435,7 +436,7 @@ fun SettingsScreen(
                         modifier = Modifier.appTestTag("open_link_check_button")
                     )
 
-                    if (!config.useFirestoreDataSource) {
+                    if (isDemoMode) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                         ListItemRow(
                             title = strings.str(R.string.demo_sim_access_removed_title),
@@ -675,7 +676,7 @@ fun SettingsScreen(
             }
 
             // 4. Privacy & Ads (when ad privacy options or demo controls are relevant)
-            if (isPrivacyOptionsRequired || !config.useFirestoreDataSource) {
+            if (isPrivacyOptionsRequired || isDemoMode) {
                 item {
                     SectionHeader(title = strings.str(R.string.settings_section_privacy_ads))
                 }
@@ -696,7 +697,7 @@ fun SettingsScreen(
                                 modifier = Modifier.appTestTag("ad_privacy_options_button")
                             )
                         }
-                        if (!config.useFirestoreDataSource) {
+                        if (isDemoMode) {
                             if (isPrivacyOptionsRequired) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                             }
@@ -1075,7 +1076,7 @@ private fun buildFallbackSupportReport(
             manufacturer = Build.MANUFACTURER,
             model = Build.MODEL,
             languageCode = if (isHindi) "hi" else "en",
-            isDemoMode = !config.useFirestoreDataSource,
+            isDemoMode = session.isDemoGuest || !config.useFirestoreDataSource,
             uidTail = session.uidTail,
             busCount = if (selectedBus != null) 1 else 0,
             hasSelectedBus = selectedBus != null,

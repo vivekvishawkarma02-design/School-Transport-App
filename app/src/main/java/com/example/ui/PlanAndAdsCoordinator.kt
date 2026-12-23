@@ -16,6 +16,7 @@ import com.example.ads.RewardedGateOutcome
 import com.example.ads.TransportAdsConfig
 import com.example.ads.TransportAdsPolicy
 import com.example.data.AppConfigState
+import com.example.data.DataSourcePolicy
 import com.example.data.TripSessionState
 import com.example.data.TrustedClockGateway
 import com.example.domain.ResolvedVehiclePlan
@@ -72,7 +73,8 @@ class PlanAndAdsCoordinator(
     private val rewardedCreditsGateway: RewardedCreditsGateway = DataStoreRewardedCreditsGateway(appContext, timeProvider),
     private val consentManager: ConsentManager = ConsentManager(appContext),
     private val adManager: AdManager = AdManager(appContext, timeProvider),
-    private val unitsProvider: () -> AdFormatUnits = { TransportAdsConfig.current() }
+    private val unitsProvider: () -> AdFormatUnits = { TransportAdsConfig.current() },
+    private val isDemoGuestFlow: StateFlow<Boolean> = MutableStateFlow(false)
 ) {
     private val _demoPlanGatingOverride = MutableStateFlow(false)
     private val _demoSimulateRewardedFailure = MutableStateFlow(false)
@@ -84,7 +86,8 @@ class PlanAndAdsCoordinator(
         val cfg: AppConfigState,
         val clock: TrustedClockSnapshot,
         val trip: TripSessionState,
-        val demoGating: Boolean
+        val demoGating: Boolean,
+        val demoGuest: Boolean
     )
 
     private data class AdInputs(
@@ -96,13 +99,14 @@ class PlanAndAdsCoordinator(
     )
 
     private val coreFlow = combine(
-        selectedBus,
-        configState,
-        trustedClockGateway.snapshotFlow,
+        combine(selectedBus, configState, trustedClockGateway.snapshotFlow) { bus, cfg, clock ->
+            Triple(bus, cfg, clock)
+        },
         tripState,
-        _demoPlanGatingOverride
-    ) { bus, cfg, clock, trip, demoGating ->
-        CoreInputs(bus, cfg, clock, trip, demoGating)
+        _demoPlanGatingOverride,
+        isDemoGuestFlow
+    ) { (bus, cfg, clock), trip, demoGating, demoGuest ->
+        CoreInputs(bus, cfg, clock, trip, demoGating, demoGuest)
     }
 
     private val adFlow = combine(
@@ -116,8 +120,8 @@ class PlanAndAdsCoordinator(
     }
 
     val uiState: StateFlow<PlanAndAdsUiState> = combine(coreFlow, adFlow) { core, ads ->
-        val isDemo = !core.cfg.useFirestoreDataSource
-        val effCfg = effectiveConfigFor(core.cfg, core.demoGating)
+        val isDemo = DataSourcePolicy.isDemoSessionActive(core.cfg.useFirestoreDataSource, core.demoGuest)
+        val effCfg = effectiveConfigFor(core.cfg, core.demoGating, core.demoGuest)
         val resolved = resolveEffectivePlanWithMidTripLock(
             bus = core.bus,
             cfg = effCfg,
@@ -142,12 +146,15 @@ class PlanAndAdsCoordinator(
         scope.launch {
             trustedClockGateway.loadInitialSnapshot()
             rewardedCreditsGateway.loadCredits(timeProvider.nowMs())
-            consentManager.refreshCachedState(!configState.value.useFirestoreDataSource)
+            consentManager.refreshCachedState(currentIsDemo())
         }
     }
 
+    private fun currentIsDemo(): Boolean =
+        DataSourcePolicy.isDemoSessionActive(configState.value.useFirestoreDataSource, isDemoGuestFlow.value)
+
     fun effectiveConfig(): AppConfigState =
-        effectiveConfigFor(configState.value, _demoPlanGatingOverride.value)
+        effectiveConfigFor(configState.value, _demoPlanGatingOverride.value, isDemoGuestFlow.value)
 
     fun resolveForBus(bus: BusSummary?): ResolvedVehiclePlan {
         val cfg = effectiveConfig()
@@ -165,7 +172,7 @@ class PlanAndAdsCoordinator(
             trustedClockGateway.loadInitialSnapshot()
             rewardedCreditsGateway.loadCredits(nowMs)
             val cfg = effectiveConfig()
-            val isDemo = !cfg.useFirestoreDataSource
+            val isDemo = DataSourcePolicy.isDemoSessionActive(cfg.useFirestoreDataSource, isDemoGuestFlow.value)
             val plan = resolveForBus(selectedBus.value)
             val tripRunning = tripState.value.isTripActiveOrStarting
 
@@ -198,7 +205,7 @@ class PlanAndAdsCoordinator(
 
     fun setDemoPlanGatingOverride(enabled: Boolean) {
         _demoPlanGatingOverride.value = enabled
-        consentManager.refreshCachedState(!configState.value.useFirestoreDataSource)
+        consentManager.refreshCachedState(currentIsDemo())
     }
 
     fun setDemoSimulateRewardedFailure(enabled: Boolean) {
@@ -222,7 +229,7 @@ class PlanAndAdsCoordinator(
                 trustedClock = trustedClockGateway.snapshotFlow.value
             )
             val diag = adManager.diagnostics.value
-            val consentOk = consentManager.state.value.canRequestAds || !cfg.useFirestoreDataSource
+            val consentOk = consentManager.state.value.canRequestAds || currentIsDemo()
             val eval = TransportAdsPolicy.evaluateRewardedGate(
                 plan = plan,
                 config = cfg,
@@ -281,7 +288,7 @@ class PlanAndAdsCoordinator(
         val currentGate = _pendingGate.value ?: return
         if (currentGate.isWatchingAd) return
         val cfg = effectiveConfig()
-        val isDemo = !cfg.useFirestoreDataSource
+        val isDemo = DataSourcePolicy.isDemoSessionActive(cfg.useFirestoreDataSource, isDemoGuestFlow.value)
         val consentOk = consentManager.state.value.canRequestAds || isDemo
 
         _pendingGate.value = currentGate.copy(isWatchingAd = true, lastFailureMessage = null)
@@ -379,7 +386,7 @@ class PlanAndAdsCoordinator(
 
     fun showPostSummaryInterstitial(activity: Activity?, onDone: () -> Unit) {
         val cfg = effectiveConfig()
-        val isDemo = !cfg.useFirestoreDataSource
+        val isDemo = DataSourcePolicy.isDemoSessionActive(cfg.useFirestoreDataSource, isDemoGuestFlow.value)
         val plan = resolveForBus(selectedBus.value)
         val consentOk = consentManager.state.value.canRequestAds || isDemo
         adManager.showPostSummaryInterstitialIfEligible(
@@ -416,8 +423,8 @@ class PlanAndAdsCoordinator(
         }
     }
 
-    private fun effectiveConfigFor(cfg: AppConfigState, demoGating: Boolean): AppConfigState =
-        if (!cfg.useFirestoreDataSource && demoGating && !cfg.planGatingEnabled) {
+    private fun effectiveConfigFor(cfg: AppConfigState, demoGating: Boolean, demoGuest: Boolean): AppConfigState =
+        if (DataSourcePolicy.isDemoSessionActive(cfg.useFirestoreDataSource, demoGuest) && demoGating && !cfg.planGatingEnabled) {
             cfg.copy(planGatingEnabled = true)
         } else {
             cfg

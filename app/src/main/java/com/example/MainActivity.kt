@@ -46,6 +46,7 @@ import com.example.ads.TransportBannerSlot
 import com.example.data.AccountDeletionState
 import com.example.data.AppLanguage
 import com.example.data.DataSourceKind
+import com.example.data.DataSourcePolicy
 import com.example.data.DriverPreferences
 import com.example.data.FirebaseRuntime
 import com.example.data.GoogleAuthHelper
@@ -231,11 +232,17 @@ private fun SchoolTransportRoot(
         isCheckingAutoSignIn = false
     }
 
+    val isDemoSession = DataSourcePolicy.isDemoSessionActive(
+        useFirestoreDataSource = config.useFirestoreDataSource,
+        isDemoGuest = session.isDemoGuest
+    )
+    val isDemoActive = isDemoSession || dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO
+
     LaunchedEffect(
         session.uid,
         session.displayName,
         session.email,
-        config.useFirestoreDataSource,
+        isDemoSession,
         config.effectiveJoinRequestedRole,
         config.effectiveJoinRoleMode,
         isAppForeground
@@ -244,7 +251,7 @@ private fun SchoolTransportRoot(
             uid = session.uid,
             displayName = session.displayName,
             email = session.email,
-            useFirestoreDataSource = config.useFirestoreDataSource,
+            useFirestoreDataSource = !isDemoSession,
             remoteJoinRequestedRole = config.effectiveJoinRequestedRole,
             foreground = isAppForeground,
             remoteJoinRoleMode = config.effectiveJoinRoleMode
@@ -288,7 +295,7 @@ private fun SchoolTransportRoot(
                 val strings = LocalAppStrings.current
                 WindowSecurityEffect(activity = activity)
                 NetworkConnectivityEffect(
-                    enabled = session.uid.isNotBlank() && isAppForeground && config.useFirestoreDataSource
+                    enabled = session.uid.isNotBlank() && isAppForeground && !isDemoSession
                 ) { becameOnline ->
                     if (becameOnline) {
                         val pendingTotal = boardingDiagnostics.pendingCount + tripHistoryDiagnostics.pendingTripsCount
@@ -326,6 +333,7 @@ private fun SchoolTransportRoot(
                     AuthScreen(
                         isCheckingAutoSignIn = isCheckingAutoSignIn,
                         useFirestoreDataSource = config.useFirestoreDataSource,
+                        isSetupIncomplete = config.isSetupIncomplete,
                         onFirebaseSignInSuccess = {
                             val user = firebaseAuth?.currentUser
                             viewModel.updateFirebaseSession(
@@ -490,8 +498,7 @@ private fun SchoolTransportRoot(
                                     popExitTransition = { transportPopExitTransition(motion.reduceMotion, slidePx) }
                                 ) {
                                     composable(AppRoutes.HOME) {
-                                        val isDemoHome = !config.useFirestoreDataSource ||
-                                            dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO
+                                        val isDemoHome = isDemoActive
                                         val recovery = tripState.unclosedTripRecovery
                                         val recoveryBus = recovery?.let { rec -> dataState.buses.firstOrNull { it.busKey == rec.busKey } }
                                         var batteryGuideSeen by UiPreferencesStore.rememberBooleanPref(
@@ -605,8 +612,7 @@ private fun SchoolTransportRoot(
                                 composable(AppRoutes.TRIP_HUB) {
                                     TripHubScreen(
                                         selectedBus = selectedBus,
-                                        isDemoSource = !config.useFirestoreDataSource ||
-                                            dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO,
+                                        isDemoSource = isDemoActive,
                                         currentUid = session.uid,
                                         tripState = tripState,
                                         otherDriverRunningTrip = otherDriverRunningTrip,
@@ -644,8 +650,7 @@ private fun SchoolTransportRoot(
                                 composable(AppRoutes.STUDENTS) {
                                     AllStudentsScreen(
                                         selectedBus = selectedBus,
-                                        isDemoSource = !config.useFirestoreDataSource ||
-                                            dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO,
+                                        isDemoSource = isDemoActive,
                                         onNavigateAddBus = navigateAddBusGated,
                                         hasActiveOrgMembership = orgJoinState.hasActiveMembership,
                                         onNavigateJoinOrg = {
@@ -824,7 +829,7 @@ private fun SchoolTransportRoot(
                                 composable(AppRoutes.ADD_BUS) {
                                     AddBusScreen(
                                         addBusState = addBusState,
-                                        isDemoMode = !config.useFirestoreDataSource,
+                                        isDemoMode = isDemoSession,
                                         onSubmitToken = { raw ->
                                             val gateErr = orgJoinViewModel.validateBusTokenAgainstSelectedOrg(raw)
                                             if (gateErr == null) {
@@ -883,7 +888,8 @@ private fun SchoolTransportRoot(
                                             }
                                         } else {
                                             null
-                                        }
+                                        },
+                                        isDemoMode = isDemoActive
                                     )
                                 }
 
@@ -900,7 +906,8 @@ private fun SchoolTransportRoot(
                                         orgJoinState = orgJoinState,
                                         accessState = accessState,
                                         isIgnoringBatteryOptimizations = viewModel.isIgnoringBatteryOptimizations(),
-                                        planAndAdsState = planAndAdsState
+                                        planAndAdsState = planAndAdsState,
+                                        isDemoMode = isDemoActive
                                     )
                                 }
 
@@ -927,8 +934,7 @@ private fun SchoolTransportRoot(
                                             bus = bus,
                                             shift = shift,
                                             locationNoticeUrl = config.locationNoticeUrl,
-                                            isDemoMode = !config.useFirestoreDataSource ||
-                                                dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO,
+                                            isDemoMode = isDemoActive,
                                             tripMode = consentMode,
                                             onAllReadyStartTrip = {
                                                 val goRunning: (Int) -> Unit = { msgRes ->
@@ -1087,7 +1093,8 @@ private fun SchoolTransportRoot(
                                                     viewModel.dismissEndSummary()
                                                     navController.popBackStack()
                                                 }
-                                            }
+                                            },
+                                            isDemoMode = isDemoActive
                                         )
                                     }
                                 }
@@ -1096,8 +1103,7 @@ private fun SchoolTransportRoot(
                                     TripHistoryScreen(
                                         historyState = historyState,
                                         busName = selectedBus?.busName?.ifBlank { selectedBus?.busKey.orEmpty() }.orEmpty(),
-                                        isDemoMode = !config.useFirestoreDataSource ||
-                                            dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO,
+                                        isDemoMode = isDemoActive,
                                         onRefresh = { viewModel.refreshTripHistory() },
                                         onSelectTrip = { trip ->
                                             viewModel.selectHistoryTrip(trip)
@@ -1125,7 +1131,8 @@ private fun SchoolTransportRoot(
                                             onBack = {
                                                 viewModel.selectHistoryTrip(null)
                                                 navController.popBackStack()
-                                            }
+                                            },
+                                            isDemoMode = isDemoActive
                                         )
                                     }
                                 }

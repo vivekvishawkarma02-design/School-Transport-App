@@ -72,7 +72,7 @@ Firebase Console -> **Engage -> Remote Config** mein ye parameters add/verify ka
 
 | Parameter Key | Default / Recommended Value | Purpose |
 |---|---|---|
-| `use_firestore_data_source` | `false` (rollout ke time `true` karein) | `false` par app **Demo data** dikhata hai; `true` par real named Firestore DB use hota hai |
+| `use_firestore_data_source` | Release default `true`, Debug default `false` | `true` par real named Firestore DB use hota hai; explicit Remote Config `false` (kill switch) par app **Demo data** dikhata hai. Fetch fail/timeout par last activated remote value (ya agar koi remote value nahi hai to `BuildConfig` default) use hota hai |
 | `app_check_enabled` | `false` | Default OFF; Play Integrity App Check rollout ke time `true` karein |
 | `privacy_policy_url` | `""` *(optional `https://...`)* | About & Legal screen par Privacy Policy link |
 | `terms_url` | `""` *(optional `https://...`)* | About & Legal screen par Terms link |
@@ -248,6 +248,11 @@ Publish changes par click karna na bhulein.
 - **Play Store graphics spec & screenshot guide:** `docs/STORE_GRAPHICS_SPEC.md`
 - **Pre-submission release checklist:** `docs/RELEASE_CHECKLIST_TRANSPORT.md`
 - **Accessibility checklist:** Release se pehle TalkBack, touch target, contrast, reduced motion aur Hindi font-scale checks ke liye `docs/ACCESSIBILITY_CHECKLIST.md` dekhein.
+
+### डेटा स्रोत (T13)
+- **Release default असली डेटा:** `app/build.gradle.kts` में `USE_FIRESTORE_DATA_SOURCE` अब `buildTypes` के हिसाब से है — `release = true` (असली Firestore) और `debug = false` (Demo data)।
+- **Remote Config की भूमिका:** यदि Remote Config fetch fail या timeout हो जाए, तो ऐप पहले SDK की आखिरी सक्रिय **remote** value (`VALUE_SOURCE_REMOTE`) देखता है; यदि कोई remote value नहीं है, तो `BuildConfig.USE_FIRESTORE_DATA_SOURCE` पर लौटता है। `release` में Remote Config से साफ-साफ `use_firestore_data_source = false` भेजने पर मौजूदा kill-switch व्यवहार चलता है। यदि `release` में Firebase config (`google-services.json`) नहीं है, तो ऐप crash नहीं होता और चुपचाप Demo data पर नहीं जाता — Auth screen पर साफ संदेश (`"ऐप का सेटअप अधूरा है, कृपया स्कूल से संपर्क करें"`) दिखाता है।
+- **Demo Mode रास्ता:** `AuthScreen` पर Google Sign-In के नीचे हल्का secondary **Demo** बटन हमेशा उपलब्ध है (`demo_mode_button`), ताकि Play reviewers और testers release build में भी Demo देख सकें। Demo मोड में हर स्क्रीन के ऊपर `"डेमो डेटा"` / `"Demo data"` badge दिखता है और Demo session असली Firestore से पूरी तरह अलग रहता है।
 
 ### School Code Lookup Format (T12)
 - **Length:** **4 se 30 akshar ya ank** (`[A-Z0-9]`, Main `firestore.rules` ke `n2()` rule se match; invite code limit `6..32` alag aur unchanged hai).

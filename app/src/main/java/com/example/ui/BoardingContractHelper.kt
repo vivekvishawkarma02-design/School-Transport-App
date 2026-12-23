@@ -28,7 +28,8 @@ fun buildBoardingScreenState(
     undo: BoardingUndoToken?,
     conflict: BoardingConflictNotice?,
     config: AppConfigState,
-    nowMs: Long
+    nowMs: Long,
+    isDemoGuest: Boolean = false
 ): BoardingScreenState {
     val v11 = config.busContractV11Enabled
     val isTripOnBus = trip.isTripActiveOrStarting && bus != null && trip.busKey == bus.busKey
@@ -62,8 +63,8 @@ fun buildBoardingScreenState(
         nearestStopOrder = if (isTripOnBus) trip.nearestStopOrder else null,
         isBlockedByOtherDriver = if (v11) false else otherTrip != null,
         isLoading = loading,
-        isNetworkOnline = online || !config.useFirestoreDataSource,
-        isDemoMode = !config.useFirestoreDataSource,
+        isNetworkOnline = online || isDemoGuest || !config.useFirestoreDataSource,
+        isDemoMode = isDemoGuest || !config.useFirestoreDataSource,
         syncDiagnostics = diag,
         activeUndo = validUndo,
         conflictNotice = conflict,

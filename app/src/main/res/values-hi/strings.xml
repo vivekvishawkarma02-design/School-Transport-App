@@ -10,6 +10,8 @@
     <string name="sign_in_with_google">Google से साइन इन करें</string>
     <string name="continue_demo_mode">डेमो बस देखें</string>
     <string name="demo_mode_notice">डेमो मोड चालू है। लाइव स्कूल सिंक चालू होने तक सैंपल बस डेटा दिखाया जा रहा है।</string>
+    <string name="setup_incomplete_title">ऐप का सेटअप अधूरा है</string>
+    <string name="setup_incomplete_message">ऐप का सेटअप अधूरा है, कृपया स्कूल से संपर्क करें।</string>
 
     <!-- Navigation -->
     <string name="nav_routes">रूट</string>

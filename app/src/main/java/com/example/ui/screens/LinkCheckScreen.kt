@@ -110,6 +110,7 @@ fun LinkCheckScreen(
     isIgnoringBatteryOptimizations: Boolean = false,
     planAndAdsState: PlanAndAdsUiState = PlanAndAdsUiState(),
     timeProvider: TimeProvider = SystemTimeProvider,
+    isDemoMode: Boolean = session.isDemoGuest || !config.useFirestoreDataSource,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -160,7 +161,8 @@ fun LinkCheckScreen(
             AppTopBar(
                 title = strings.str(R.string.link_check_title),
                 onBack = onBack,
-                backTestTag = "link_check_back_button"
+                backTestTag = "link_check_back_button",
+                showDemoChip = isDemoMode
             )
         }
     ) { innerPadding ->
@@ -637,7 +639,7 @@ fun LinkCheckScreen(
                     manufacturer = Build.MANUFACTURER,
                     model = Build.MODEL,
                     languageCode = if (strings.isHindi) "hi" else "en",
-                    isDemoMode = !config.useFirestoreDataSource,
+                    isDemoMode = isDemoMode,
                     uidTail = session.uidTail,
                     busCount = dataState.buses.size,
                     hasSelectedBus = selectedBus != null,

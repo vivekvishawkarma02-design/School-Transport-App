@@ -52,6 +52,7 @@ fun StopDetailScreen(
     routeName: String,
     onBack: () -> Unit,
     onOpenBoardingAtStop: (() -> Unit)? = null,
+    isDemoMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -78,7 +79,8 @@ fun StopDetailScreen(
                 title = stop?.stopName ?: strings.str(R.string.stop_detail_title),
                 subtitle = routeName.takeIf { it.isNotBlank() },
                 onBack = onBack,
-                backTestTag = "stop_detail_back_button"
+                backTestTag = "stop_detail_back_button",
+                showDemoChip = isDemoMode
             )
         },
         bottomBar = {

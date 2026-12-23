@@ -15,12 +15,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,7 +50,6 @@ import com.example.ui.design.DesignSpacing
 import com.example.ui.design.ErrorState
 import com.example.ui.design.InfoCard
 import com.example.ui.design.PrimaryButton
-import com.example.ui.design.SecondaryButton
 import com.example.ui.design.rememberSampledDrawablePainter
 import kotlinx.coroutines.launch
 
@@ -56,6 +59,7 @@ fun AuthScreen(
     useFirestoreDataSource: Boolean,
     onFirebaseSignInSuccess: () -> Unit,
     onEnterDemoMode: () -> Unit,
+    isSetupIncomplete: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -145,7 +149,13 @@ fun AuthScreen(
                         }
                     }
 
-                    if (!authError.isNullOrBlank()) {
+                    if (isSetupIncomplete) {
+                        ErrorState(
+                            title = strings.str(R.string.setup_incomplete_title),
+                            message = strings.str(R.string.setup_incomplete_message),
+                            modifier = Modifier.appTestTag("setup_incomplete_error")
+                        )
+                    } else if (!authError.isNullOrBlank()) {
                         ErrorState(
                             title = strings.str(R.string.sign_in_title),
                             message = authError.orEmpty()
@@ -183,7 +193,7 @@ fun AuthScreen(
                                 }
                             }
                         },
-                        enabled = !isSigningIn,
+                        enabled = !isSigningIn && !isSetupIncomplete,
                         isLoading = isSigningIn,
                         leadingIcon = Icons.AutoMirrored.Rounded.Login,
                         modifier = Modifier
@@ -191,16 +201,27 @@ fun AuthScreen(
                             .appTestTag("google_sign_in_button")
                     )
 
-                    if (!useFirestoreDataSource) {
-                        SecondaryButton(
-                            text = strings.str(R.string.continue_demo_mode),
-                            onClick = onEnterDemoMode,
-                            leadingIcon = Icons.Rounded.Science,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .appTestTag("demo_mode_button")
+                    TextButton(
+                        onClick = onEnterDemoMode,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .appTestTag("demo_mode_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Science,
+                            contentDescription = null, // decorative alongside text
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Spacer(modifier = Modifier.width(DesignSpacing.xs))
+                        Text(
+                            text = strings.str(R.string.continue_demo_mode),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
+                    if (!useFirestoreDataSource) {
                         Text(
                             text = strings.str(R.string.demo_mode_notice),
                             style = MaterialTheme.typography.bodySmall,

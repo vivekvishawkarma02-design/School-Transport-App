@@ -40,7 +40,7 @@
 | Backup & cleartext | Pass | `AndroidManifest.xml` sets `allowBackup="false"`, `usesCleartextTraffic="false"`, `networkSecurityConfig="@xml/network_security_config"` (`cleartextTrafficPermitted="false"`). Both `backup_rules.xml` and `data_extraction_rules.xml` exclude all 5 domains (`root`, `file`, `database`, `sharedpref`, `external`). |
 | Component exports | Pass | Only `MainActivity` is `exported="true"`. `BusTripForegroundService` is `exported="false"` with `foregroundServiceType="location"`. |
 | Sign-out & account deletion wipe | Pass | Clears listener state, boarding/trip DataStores, `SharedWriteBudget` + persisted active trip (`TripStateMachine.clearPersistedTripData()`), `DriverPreferences`, `MaskedErrorDiagnosticsStore`, org-join cache, plan/ads state, and Google auth session. |
-| App Check | Pass | Play Integrity wired behind Remote Config `app_check_enabled` (default `false` until main-app rollout). |
+| App Check | Pass | Play Integrity wired behind Remote Config `app_check_enabled` (default `false` until main-app rollout). `firebase-appcheck-debug` is scoped to `debugImplementation` via `AppCheckProviderChoice` (`src/debug` uses `DebugAppCheckProviderFactory`; `src/release` uses `PlayIntegrityAppCheckProviderFactory` only). |
 | Release build hardening | Pass | `isMinifyEnabled = true`, `isShrinkResources = true`, `isCrunchPngs = false`, `ALLOW_TEST_TAGS = false`, `isDebuggable` not explicitly set (AGP release default `false`), `dependenciesInfo { includeInApk = false; includeInBundle = true }`. |
 
 ## 4. Permission Inventory & Play Policy Notes

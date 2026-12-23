@@ -61,6 +61,7 @@ fun EndOfTripSummaryScreen(
     busName: String,
     routeStops: List<BusStop>,
     onDone: () -> Unit,
+    isDemoMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onDone)
@@ -84,7 +85,10 @@ fun EndOfTripSummaryScreen(
     ScreenScaffold(
         modifier = modifier,
         topBar = {
-            AppTopBar(title = strings.str(R.string.trip_summary_title))
+            AppTopBar(
+                title = strings.str(R.string.trip_summary_title),
+                showDemoChip = isDemoMode
+            )
         },
         bottomBar = {
             FloatingActionBar {
