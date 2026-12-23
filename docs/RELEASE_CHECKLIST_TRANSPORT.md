@@ -107,6 +107,8 @@ Production release sidha 100% par mat bhejo; har step par kam se kam 24–48 gha
 
 - **T13 (डेटा स्रोत और AppCheck दायरा):** `USE_FIRESTORE_DATA_SOURCE` को `buildTypes` में बाँटा गया (`release=true`, `debug=false`); Remote Config fail/timeout पर `VALUE_SOURCE_REMOTE` की जाँच कर `BuildConfig` default पर सुरक्षित fallback (`DataSourcePolicy`); Firebase missing होने पर release में crash/demo की जगह setup-incomplete संदेश; `AuthScreen` पर हल्का Demo बटन हमेशा उपलब्ध व हर demo स्क्रीन के ऊपर `"Demo data"` / `"डेमो डेटा"` badge (असली व डेमो session अलग); तथा `firebase-appcheck-debug` को `debugImplementation` तक सीमित किया गया (`src/debug` vs `src/release` provider choice)।
 
+- **T13 (डेटा स्रोत और AppCheck दायरा):** `USE_FIRESTORE_DATA_SOURCE` को `buildTypes` में बाँटा गया (`release=true`, `debug=false`); Remote Config fail/timeout पर `VALUE_SOURCE_REMOTE` की जाँच कर `BuildConfig` default पर सुरक्षित fallback (`DataSourcePolicy`); Firebase missing होने पर release में crash/demo की जगह setup-incomplete संदेश; `AuthScreen` पर हल्का Demo बटन हमेशा उपलब्ध व हर demo स्क्रीन के ऊपर `"Demo data"` / `"डेमो डेटा"` badge (असली व डेमो session अलग); तथा `firebase-appcheck-debug` को `debugImplementation` तक सीमित किया गया (`src/debug` vs `src/release` provider choice)।
+
 ### मालिक को अब भी क्या करना है
 - [ ] Firebase Console में `com.vivek.schooltransport` app register (existing shared project) और fresh `google-services.json` -> GitHub secret `GOOGLE_SERVICES_JSON` में अपडेट करना।
 - [ ] तीनों sources (debug, release upload, Play App Signing) के **SHA-1 और SHA-256** fingerprints Firebase Console में दर्ज करना।

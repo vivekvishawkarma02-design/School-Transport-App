@@ -151,6 +151,7 @@ fun SettingsScreen(
 ) {
     val strings = LocalAppStrings.current
     val isDemoMode = session.isDemoGuest || !config.useFirestoreDataSource
+    val isDemoMode = session.isDemoGuest || !config.useFirestoreDataSource
     val onLabel = strings.str(R.string.a11y_state_on)
     val offLabel = strings.str(R.string.a11y_state_off)
     val selLabel = strings.str(R.string.a11y_state_selected)

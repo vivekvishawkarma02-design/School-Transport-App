@@ -13,6 +13,8 @@
     <string name="demo_mode_notice">Demo mode is active. Sample bus data is shown until live school sync is enabled.</string>
     <string name="setup_incomplete_title">App setup incomplete</string>
     <string name="setup_incomplete_message">App setup is incomplete. Please contact your school.</string>
+    <string name="setup_incomplete_title">App setup incomplete</string>
+    <string name="setup_incomplete_message">App setup is incomplete. Please contact your school.</string>
 
     <!-- Navigation -->
     <string name="nav_routes">Routes</string>

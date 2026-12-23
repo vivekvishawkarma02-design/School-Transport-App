@@ -189,6 +189,16 @@ class TransportViewModel(
             isDemoGuest = _session.value.isDemoGuest
         )
 
+    private val isDemoGuestState: StateFlow<Boolean> = _session
+        .map { it.isDemoGuest }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private fun isUsingFirestoreForCurrentSession(): Boolean =
+        DataSourcePolicy.shouldUseFirestoreForSession(
+            useFirestoreDataSource = configState.value.useFirestoreDataSource,
+            isDemoGuest = _session.value.isDemoGuest
+        )
+
     private val _isForeground = MutableStateFlow(false)
     private val _isAppUnlocked = MutableStateFlow(false)
     val isAppUnlocked: StateFlow<Boolean> = _isAppUnlocked.asStateFlow()
