@@ -17,6 +17,7 @@ enum class OrgJoinErrorCode(val diagnosticCode: String) {
     UNAUTHENTICATED("ERR_JOIN_UNAUTHENTICATED"),
     WRONG_ORG_FOR_BUS("ERR_BUS_WRONG_ORG"),
     MEMBERSHIP_REQUIRED("ERR_MEMBERSHIP_REQUIRED"),
+    SETUP_INCOMPLETE("ERR_SETUP_INCOMPLETE"),
     UNKNOWN("ERR_JOIN_UNKNOWN")
 }
 
@@ -152,6 +153,13 @@ object OrgJoinErrorMapper {
             messageEn = "You need an active school membership before linking a bus.",
             messageHi = "बस जोड़ने से पहले आपका स्कूल का सक्रिय सदस्य होना जरूरी है।"
         )
+        OrgJoinErrorCode.SETUP_INCOMPLETE -> OrgJoinFailure(
+            code = code,
+            titleEn = "App setup incomplete",
+            titleHi = "ऐप का सेटअप अधूरा है",
+            messageEn = "App setup is incomplete. Please contact your school.",
+            messageHi = "ऐप का सेटअप अधूरा है, कृपया स्कूल से संपर्क करें।"
+        )
         else -> OrgJoinFailure(
             code = code,
             diagnosticCode = extra ?: code.diagnosticCode,
@@ -180,6 +188,9 @@ object OrgJoinErrorMapper {
         }
         if (causes.any { it is FirebaseNetworkException }) {
             return fromCode(OrgJoinErrorCode.OFFLINE)
+        }
+        if (causes.any { it is IllegalStateException && it.message?.contains("FIREBASE_NOT_CONFIGURED") == true }) {
+            return fromCode(OrgJoinErrorCode.SETUP_INCOMPLETE)
         }
         return fromCode(OrgJoinErrorCode.UNKNOWN, throwable.message)
     }

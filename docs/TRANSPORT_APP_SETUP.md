@@ -59,7 +59,7 @@ GitHub repo -> **Settings -> Secrets and variables -> Actions -> New repository 
 
 ### Debug APK Signing Secret (`DEBUG_KEYSTORE_BASE64`)
 - GitHub repo -> **Settings → Secrets and variables → Actions → New repository secret** mein naam `DEBUG_KEYSTORE_BASE64` rakhein aur apni maujooda `debug.keystore.base64` file ki poori content paste karke save karein.
-- `build-apk.yml` is secret ko `env:` se padhta hai, whitespace hata kar temporary `debug.keystore` banata hai, `keytool` se verify karta hai, aur job khatam hone par (`if: always()`) decoded file delete kar deta hai. Build ke baad `apksigner` se APK ke public `SHA-1` aur `SHA-256` log mein print hote hain taaki Firebase se milaan kiya ja sake.
+- `build-apk.yml` is secret ko `env:` se padhta hai, `::add-mask::` (raw aur whitespace-cleaned dono) lagata hai (`set -x` disabled rehta hai taaki secret log mein kabhi print na ho), temporary `debug.keystore` banata hai, `keytool` se verify karta hai, aur job khatam hone par (`if: always()`) decoded file delete kar deta hai. Teeno modes (`existing`, `decoded`, `default`) mein `Debug signing mode: ...` log mein saफ़ print hota hai. `apksigner` fingerprint step par `continue-on-error: true` laga hai taaki agar `apksigner` missing/fail ho tab bhi APK artifact upload na ruke.
 - Fork se aane wale `pull_request` par GitHub secrets provide nahi karta — yeh expected behaviour hai. Us sthiti mein workflow `default` signing fallback par chalta hai aur warning notice print karta hai (key sthayi nahi hoti, update-install aur Firebase SHA match nahi karte).
 - **Warning:** Yeh sirf **debug** key hai; ise **release signing** ke liye kabhi use mat karein. Release AAB ke liye alag `UPLOAD_KEYSTORE_BASE64` secret (`release-aab.yml`) use hota hai. Koi keystore, base64, password, ya secret repo/docs mein commit na karein.
 
@@ -249,20 +249,17 @@ Publish changes par click karna na bhulein.
 - **Pre-submission release checklist:** `docs/RELEASE_CHECKLIST_TRANSPORT.md`
 - **Accessibility checklist:** Release se pehle TalkBack, touch target, contrast, reduced motion aur Hindi font-scale checks ke liye `docs/ACCESSIBILITY_CHECKLIST.md` dekhein.
 
-### डेटा स्रोत (T13)
+### डेटा स्रोत (T13) & App Check Rollout Order
 - **Release default असली डेटा:** `app/build.gradle.kts` में `USE_FIRESTORE_DATA_SOURCE` अब `buildTypes` के हिसाब से है — `release = true` (असली Firestore) और `debug = false` (Demo data)।
-- **Remote Config की भूमिका:** यदि Remote Config fetch fail या timeout हो जाए, तो ऐप पहले SDK की आखिरी सक्रिय **remote** value (`VALUE_SOURCE_REMOTE`) देखता है; यदि कोई remote value नहीं है, तो `BuildConfig.USE_FIRESTORE_DATA_SOURCE` पर लौटता है। `release` में Remote Config से साफ-साफ `use_firestore_data_source = false` भेजने पर मौजूदा kill-switch व्यवहार चलता है। यदि `release` में Firebase config (`google-services.json`) नहीं है, तो ऐप crash नहीं होता और चुपचाप Demo data पर नहीं जाता — Auth screen पर साफ संदेश (`"ऐप का सेटअप अधूरा है, कृपया स्कूल से संपर्क करें"`) दिखाता है।
+- **Remote Config की भूमिका:** यदि Remote Config fetch fail या timeout हो जाए, तो ऐप पहले SDK की आखिरी सक्रिय **remote** value (`VALUE_SOURCE_REMOTE`) देखता है; यदि कोई remote value नहीं है, तो `BuildConfig.USE_FIRESTORE_DATA_SOURCE` पर लौटता है। `release` में Remote Config से साफ-साफ `use_firestore_data_source = false` भेजने पर मौजूदा kill-switch व्यवहार चलता है। यदि `release` में Firebase config (`google-services.json`) नहीं है, तो ऐप crash नहीं होता और चुपचाप Demo data पर नहीं जाता — Auth screen और Org Join screen पर साफ संदेश (`"ऐप का सेटअप अधूरा है, कृपया स्कूल से संपर्क करें"`) दिखाता है।
 - **Demo Mode रास्ता:** `AuthScreen` पर Google Sign-In के नीचे हल्का secondary **Demo** बटन हमेशा उपलब्ध है (`demo_mode_button`), ताकि Play reviewers और testers release build में भी Demo देख सकें। Demo मोड में हर स्क्रीन के ऊपर `"डेमो डेटा"` / `"Demo data"` badge दिखता है और Demo session असली Firestore से पूरी तरह अलग रहता है।
+- **App Check (Play Integrity) Rollout Order:** Firebase Console में Firestore/Auth App Check **enforcement तब तक ON न करें** जब तक तीनों ऐप्स (Main, Parent, Transport) के Play Store builds में App Check सक्रिय और सत्यापित न हो जाए।
 
-### डेटा स्रोत (T13)
-- **Release default असली डेटा:** `app/build.gradle.kts` में `USE_FIRESTORE_DATA_SOURCE` अब `buildTypes` के हिसाब से है — `release = true` (असली Firestore) और `debug = false` (Demo data)।
-- **Remote Config की भूमिका:** यदि Remote Config fetch fail या timeout हो जाए, तो ऐप पहले SDK की आखिरी सक्रिय **remote** value (`VALUE_SOURCE_REMOTE`) देखता है; यदि कोई remote value नहीं है, तो `BuildConfig.USE_FIRESTORE_DATA_SOURCE` पर लौटता है। `release` में Remote Config से साफ-साफ `use_firestore_data_source = false` भेजने पर मौजूदा kill-switch व्यवहार चलता है। यदि `release` में Firebase config (`google-services.json`) नहीं है, तो ऐप crash नहीं होता और चुपचाप Demo data पर नहीं जाता — Auth screen पर साफ संदेश (`"ऐप का सेटअप अधूरा है, कृपया स्कूल से संपर्क करें"`) दिखाता है।
-- **Demo Mode रास्ता:** `AuthScreen` पर Google Sign-In के नीचे हल्का secondary **Demo** बटन हमेशा उपलब्ध है (`demo_mode_button`), ताकि Play reviewers और testers release build में भी Demo देख सकें। Demo मोड में हर स्क्रीन के ऊपर `"डेमो डेटा"` / `"Demo data"` badge दिखता है और Demo session असली Firestore से पूरी तरह अलग रहता है।
-
-### School Code Lookup Format (T12)
+### School Code Lookup Format (T12 / T14)
 - **Length:** **4 se 30 akshar ya ank** (`[A-Z0-9]`, Main `firestore.rules` ke `n2()` rule se match; invite code limit `6..32` alag aur unchanged hai).
 - **Case handling:** Driver kisi bhi case (lowercase/uppercase/mixed) mein code daal sakta hai; UI mein **UPPERCASE** dikhta hai, jabki Firestore `orgCodes/{docId}` lookup aur diagnostic path hamesha **lowercase** (`Locale.US`) doc id par hota hai (`SchoolCodeNormalizer.orgCodeDocId`).
-- **Hyphen limitation (Main-side):** Transport input se `-` aur `_` hata deta hai, isliye hyphen (`-`) wala org code Transport app kabhi nahi dhoondh paayega.
+- **Hyphen limitation (Main-side):** Transport input se `-` aur `_` hata deta hai, isliye hyphen (`-`) wala org code Transport app kabhi nahi dhoondh paayega. Ab UI hyphen dale jaane par saफ़ EN/HI चेतावनी दिखाती है।
+- **Wrong-code cooldown (T14):** 5 lagatar galat code (school/invite) par `60s`, 6th par `5 min`, 7th+ par `30 min` cap (monotonic `SystemClock.elapsedRealtime()` + reboot-safe + DataStore persistence; success par reset)। **Yeh sirf galti se galat type hone se bachav hai; asli security Firestore rules mein hai।**
 
 ### Release size
 Current `app/src/main/res/drawable/` assets (**51,607 bytes** total, down from **553,696 bytes** after **T12** converted `img_driver_bus_hero_1797093787000.jpg` (546,625 B) to lossy WebP (44,536 B, full `1376 × 768`); previously down from **871,638 bytes** in **T11**):

@@ -39,8 +39,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -51,7 +54,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.domain.OrgJoinCooldownPolicy
+import com.example.domain.OrgJoinErrorCode
+import com.example.domain.OrgJoinErrorMapper
 import com.example.domain.OrgJoinFailure
+import com.example.domain.SchoolCodeNormalizer
 import com.example.model.TransportJoinRoleChoice
 import com.example.ui.LocalAppStrings
 import com.example.ui.OrgJoinUiState
@@ -141,6 +148,28 @@ fun OrgJoinScreen(
                 }
             }
 
+            if (state.isSetupIncomplete && !state.isDemoMode) {
+                OrgJoinErrorBanner(
+                    failure = OrgJoinErrorMapper.fromCode(OrgJoinErrorCode.SETUP_INCOMPLETE),
+                    tag = "org_join_setup_incomplete_card"
+                )
+            }
+
+            val cooldownDurationText = if (state.isCooldownActive) {
+                OrgJoinCooldownPolicy.formatDurationForDisplay(
+                    remainingSeconds = state.cooldownRemainingSeconds,
+                    isHindi = strings.isHindi
+                )
+            } else {
+                ""
+            }
+            if (state.isCooldownActive) {
+                OrgJoinCooldownBanner(
+                    durationText = cooldownDurationText,
+                    tag = "org_join_cooldown_card"
+                )
+            }
+
             val selState = strings.str(R.string.a11y_state_selected)
             val notSelState = strings.str(R.string.a11y_state_not_selected)
             PrimaryTabRow(
@@ -211,10 +240,19 @@ fun OrgJoinScreen(
                         modifier = Modifier.appTestTag("org_join_school_code_input")
                     )
 
+                    if (SchoolCodeNormalizer.containsHyphen(state.lookupCodeInput)) {
+                        HyphenCodeHintBanner(tag = "org_join_lookup_hyphen_hint")
+                    }
+
                     PrimaryButton(
-                        text = strings.str(R.string.join_find_school_button),
+                        text = if (state.isCooldownActive) {
+                            strings.str(R.string.join_cooldown_button, cooldownDurationText)
+                        } else {
+                            strings.str(R.string.join_find_school_button)
+                        },
                         onClick = onFindSchool,
                         enabled = !state.isLookingUpSchool && !state.isSubmittingRequest &&
+                            !state.isCooldownActive && !(state.isSetupIncomplete && !state.isDemoMode) &&
                             state.lookupCodeInput.isNotBlank(),
                         leadingIcon = Icons.Rounded.Search,
                         modifier = Modifier
@@ -459,6 +497,10 @@ fun OrgJoinScreen(
                         modifier = Modifier.appTestTag("org_join_invite_school_code_input")
                     )
 
+                    if (SchoolCodeNormalizer.containsHyphen(state.inviteSchoolCodeInput)) {
+                        HyphenCodeHintBanner(tag = "org_join_invite_hyphen_hint")
+                    }
+
                     FormField(
                         value = state.inviteCodeInput,
                         onValueChange = { newInviteCode ->
@@ -479,9 +521,14 @@ fun OrgJoinScreen(
                     }
 
                     PrimaryButton(
-                        text = strings.str(R.string.join_redeem_invite_button),
+                        text = if (state.isCooldownActive) {
+                            strings.str(R.string.join_cooldown_button, cooldownDurationText)
+                        } else {
+                            strings.str(R.string.join_redeem_invite_button)
+                        },
                         onClick = onRedeemInviteCode,
                         enabled = !state.isRedeemingInvite &&
+                            !state.isCooldownActive && !(state.isSetupIncomplete && !state.isDemoMode) &&
                             state.inviteSchoolCodeInput.isNotBlank() &&
                             state.inviteCodeInput.isNotBlank(),
                         isLoading = state.isRedeemingInvite,
@@ -532,4 +579,85 @@ internal fun OrgJoinErrorBanner(
         technicalCode = failure.diagnosticCode,
         modifier = Modifier.appTestTag(tag)
     )
+}
+
+@Composable
+private fun HyphenCodeHintBanner(tag: String) {
+    val strings = LocalAppStrings.current
+    val transportColors = LocalTransportColors.current
+    Surface(
+        shape = RoundedCornerShape(DesignRadius.button),
+        color = transportColors.warningContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .appTestTag(tag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = DesignSpacing.md, vertical = DesignSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Info,
+                contentDescription = strings.str(R.string.cd_info_icon),
+                tint = transportColors.onWarningContainer
+            )
+            Text(
+                text = strings.str(R.string.join_hyphen_code_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = transportColors.onWarningContainer,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun OrgJoinCooldownBanner(
+    durationText: String,
+    tag: String
+) {
+    val strings = LocalAppStrings.current
+    val a11yText = strings.str(R.string.join_cooldown_a11y, durationText)
+    Surface(
+        shape = RoundedCornerShape(DesignRadius.button),
+        color = MaterialTheme.colorScheme.errorContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = a11yText
+                stateDescription = a11yText
+            }
+            .appTestTag(tag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = DesignSpacing.md, vertical = DesignSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Info,
+                contentDescription = null, // decorative (merged into parent semantics)
+                tint = MaterialTheme.colorScheme.onErrorContainer
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = strings.str(R.string.join_cooldown_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+                Text(
+                    text = strings.str(R.string.join_cooldown_message, durationText),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+        }
+    }
 }

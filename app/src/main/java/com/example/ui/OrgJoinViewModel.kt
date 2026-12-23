@@ -3,25 +3,32 @@ package com.example.ui
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.DataStoreOrgJoinCooldownStore
 import com.example.data.DataStoreOrgSelectionLocalStore
 import com.example.data.DemoAccessSimulation
 import com.example.data.DemoOrgJoinStore
 import com.example.data.FirebaseRuntime
 import com.example.data.FirestoreOrgJoinStore
+import com.example.data.InMemoryOrgJoinCooldownStore
 import com.example.data.InMemoryOrgSelectionLocalStore
 import com.example.data.InviteRedeemOutcome
 import com.example.data.OrgJoinActionOutcome
+import com.example.data.OrgJoinCooldownStore
 import com.example.data.OrgJoinRepository
 import com.example.data.OrgLookupOutcome
 import com.example.data.OrgSelectionLocalStore
 import com.example.domain.BusLinkGateResult
+import com.example.domain.ElapsedRealtimeProvider
 import com.example.domain.InviteCodeResult
+import com.example.domain.OrgJoinCooldownPolicy
+import com.example.domain.OrgJoinCooldownState
 import com.example.domain.OrgJoinErrorCode
 import com.example.domain.OrgJoinErrorMapper
 import com.example.domain.OrgJoinFailure
 import com.example.domain.OrgJoinStatusResolver
 import com.example.domain.SchoolCodeNormalizer
 import com.example.domain.SchoolCodeResult
+import com.example.domain.SystemElapsedRealtimeProvider
 import com.example.domain.SystemTimeProvider
 import com.example.domain.TimeProvider
 import com.example.model.JoinApprovalState
@@ -33,6 +40,7 @@ import com.example.model.TransportJoinRoleChoice
 import com.example.model.UserJoinProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -72,8 +80,13 @@ data class OrgJoinUiState(
     val isCancellingRequest: Boolean = false,
     val waitingFailure: OrgJoinFailure? = null,
     val listenerDiagnostics: OrgJoinListenerDiagnostics = OrgJoinListenerDiagnostics(),
-    val busGateError: OrgJoinFailure? = null
+    val busGateError: OrgJoinFailure? = null,
+    val isSetupIncomplete: Boolean = false,
+    val cooldownRemainingSeconds: Int = 0,
+    val consecutiveWrongCodes: Int = 0
 ) {
+    val isCooldownActive: Boolean
+        get() = cooldownRemainingSeconds > 0
     val activeMemberships: List<OrgMembership>
         get() = userProfile.memberships.filter { it.isActive }
 
@@ -95,13 +108,16 @@ data class OrgJoinUiState(
 
 class OrgJoinViewModel(
     appContext: Context,
-    private val timeProvider: TimeProvider = SystemTimeProvider
+    private val timeProvider: TimeProvider = SystemTimeProvider,
+    private val elapsedProvider: ElapsedRealtimeProvider = SystemElapsedRealtimeProvider
 ) : ViewModel() {
 
     private val context = appContext.applicationContext
     private val demoStore = DemoOrgJoinStore(timeProvider)
     private val selectionStore: OrgSelectionLocalStore = DataStoreOrgSelectionLocalStore(context)
     private val demoSelectionStore: OrgSelectionLocalStore = InMemoryOrgSelectionLocalStore()
+    private val cooldownStore: OrgJoinCooldownStore = DataStoreOrgJoinCooldownStore(context)
+    private val demoCooldownStore: OrgJoinCooldownStore = InMemoryOrgJoinCooldownStore()
 
     private val firestoreRepo = OrgJoinRepository(
         store = FirestoreOrgJoinStore { FirebaseRuntime.firestoreOrNull(context) },
@@ -123,12 +139,15 @@ class OrgJoinViewModel(
 
     private var userDocListenerJob: Job? = null
     private var joinReqListenerJob: Job? = null
+    private var cooldownTickerJob: Job? = null
     private var activeListenerKey: String? = null
+    private var cachedCooldownState: OrgJoinCooldownState = OrgJoinCooldownState()
 
     private var lastSessionUid: String = ""
     private var lastDisplayName: String = ""
     private var lastEmail: String = ""
     private var lastUseFirestore: Boolean = false
+    private var lastIsSetupIncomplete: Boolean = false
     private var isForeground: Boolean = false
     private var isWaitingScreenVisible: Boolean = false
     private var remoteConfigRoleRaw: String = "OTHER"
@@ -141,6 +160,9 @@ class OrgJoinViewModel(
     private fun activeSelectionStore(): OrgSelectionLocalStore =
         if (lastUseFirestore) selectionStore else demoSelectionStore
 
+    private fun activeCooldownStore(): OrgJoinCooldownStore =
+        if (lastUseFirestore) cooldownStore else demoCooldownStore
+
     fun syncEnvironment(
         uid: String,
         displayName: String,
@@ -148,50 +170,136 @@ class OrgJoinViewModel(
         useFirestoreDataSource: Boolean,
         remoteJoinRequestedRole: String,
         foreground: Boolean,
-        remoteJoinRoleMode: String = "single"
+        remoteJoinRoleMode: String = "single",
+        isSetupIncomplete: Boolean = false
     ) {
         val sessionChanged = uid != lastSessionUid || useFirestoreDataSource != lastUseFirestore
         lastSessionUid = uid
         lastDisplayName = displayName
         lastEmail = email
         lastUseFirestore = useFirestoreDataSource
+        lastIsSetupIncomplete = isSetupIncomplete
         remoteConfigRoleRaw = remoteJoinRequestedRole
         remoteConfigRoleModeRaw = remoteJoinRoleMode
         isForeground = foreground
 
         if (uid.isBlank()) {
             stopAllListeners()
+            stopCooldownTicker()
             initialCheckDoneForUid = null
             _shouldOpenInitialJoinOrWaiting.value = null
-            _uiState.value = OrgJoinUiState(isDemoMode = !useFirestoreDataSource)
+            _uiState.value = OrgJoinUiState(
+                isDemoMode = !useFirestoreDataSource,
+                isSetupIncomplete = isSetupIncomplete
+            )
             return
         }
 
         if (sessionChanged) {
             stopAllListeners()
+            stopCooldownTicker()
             val prevName = _uiState.value.fullNameInput
             _uiState.value = OrgJoinUiState(
                 uid = uid,
                 isDemoMode = !useFirestoreDataSource,
                 fullNameInput = prevName.ifBlank { displayName },
-                isInitialCheckRunning = true
+                isInitialCheckRunning = true,
+                isSetupIncomplete = isSetupIncomplete
             )
+            refreshCooldownFromStore()
             runInitialProfileLoad(uid)
         } else {
             _uiState.value = _uiState.value.copy(
                 uid = uid,
                 isDemoMode = !useFirestoreDataSource,
-                fullNameInput = _uiState.value.fullNameInput.ifBlank { displayName }
+                fullNameInput = _uiState.value.fullNameInput.ifBlank { displayName },
+                isSetupIncomplete = isSetupIncomplete
             )
+            applyCooldownCheck(persistIfChanged = false)
         }
 
         syncWaitingListenersIfNeeded()
     }
 
+    private fun refreshCooldownFromStore() {
+        viewModelScope.launch {
+            val loaded = activeCooldownStore().load()
+            cachedCooldownState = loaded
+            applyCooldownCheck(persistIfChanged = true)
+        }
+    }
+
+    private fun applyCooldownCheck(persistIfChanged: Boolean): Boolean {
+        val res = OrgJoinCooldownPolicy.evaluate(cachedCooldownState, elapsedProvider.elapsedRealtimeMs())
+        val changed = res.normalizedState != cachedCooldownState
+        cachedCooldownState = res.normalizedState
+        _uiState.value = _uiState.value.copy(
+            cooldownRemainingSeconds = res.remainingSeconds,
+            consecutiveWrongCodes = res.normalizedState.consecutiveFailures
+        )
+        if (persistIfChanged && changed) {
+            val snapshot = cachedCooldownState
+            viewModelScope.launch { activeCooldownStore().save(snapshot) }
+        }
+        if (res.isActive) {
+            ensureCooldownTickerRunning()
+        } else {
+            stopCooldownTicker()
+        }
+        return res.isActive
+    }
+
+    private fun ensureCooldownTickerRunning() {
+        if (cooldownTickerJob?.isActive == true) return
+        cooldownTickerJob = viewModelScope.launch {
+            while (true) {
+                delay(1_000L)
+                val stillActive = applyCooldownCheck(persistIfChanged = false)
+                if (!stillActive) {
+                    val snapshot = cachedCooldownState
+                    activeCooldownStore().save(snapshot)
+                    break
+                }
+            }
+        }
+    }
+
+    private fun stopCooldownTicker() {
+        cooldownTickerJob?.cancel()
+        cooldownTickerJob = null
+    }
+
+    private fun recordFailureForCooldown(failure: OrgJoinFailure) {
+        if (!OrgJoinCooldownPolicy.isWrongCodeError(failure.code)) return
+        val next = OrgJoinCooldownPolicy.recordWrongAttempt(
+            cachedCooldownState,
+            elapsedProvider.elapsedRealtimeMs()
+        )
+        cachedCooldownState = next
+        viewModelScope.launch { activeCooldownStore().save(next) }
+        applyCooldownCheck(persistIfChanged = false)
+    }
+
+    private fun resetCooldownOnSuccess() {
+        if (cachedCooldownState.consecutiveFailures == 0 && !cachedCooldownState.hasActiveWindow) return
+        val cleared = OrgJoinCooldownPolicy.reset()
+        cachedCooldownState = cleared
+        stopCooldownTicker()
+        _uiState.value = _uiState.value.copy(
+            cooldownRemainingSeconds = 0,
+            consecutiveWrongCodes = 0
+        )
+        viewModelScope.launch { activeCooldownStore().clear() }
+    }
+
     private fun runInitialProfileLoad(uid: String) {
         viewModelScope.launch {
             val savedOrg = activeSelectionStore().loadSelectedOrgId(uid)
-            val res = activeRepo().fetchUserProfileOnce(uid)
+            val res = if (lastIsSetupIncomplete && lastUseFirestore) {
+                Result.failure(IllegalStateException("FIREBASE_NOT_CONFIGURED"))
+            } else {
+                activeRepo().fetchUserProfileOnce(uid)
+            }
             val profile = res.getOrNull() ?: UserJoinProfile(uid = uid)
             val effectiveOrg = OrgJoinStatusResolver.selectEffectiveOrgId(profile.memberships, savedOrg)
             if (effectiveOrg != null && effectiveOrg != savedOrg) {
@@ -395,6 +503,14 @@ class OrgJoinViewModel(
     fun findSchoolByCode() {
         val raw = _uiState.value.lookupCodeInput
         if (_uiState.value.isLookingUpSchool) return
+        if (lastIsSetupIncomplete && lastUseFirestore) {
+            _uiState.value = _uiState.value.copy(
+                lookupFailure = OrgJoinErrorMapper.fromCode(OrgJoinErrorCode.SETUP_INCOMPLETE)
+            )
+            return
+        }
+        if (applyCooldownCheck(persistIfChanged = true)) return
+
         _uiState.value = _uiState.value.copy(
             isLookingUpSchool = true,
             lookupFailure = null,
@@ -403,6 +519,7 @@ class OrgJoinViewModel(
         viewModelScope.launch {
             when (val res = activeRepo().lookupSchoolCode(raw)) {
                 is OrgLookupOutcome.Found -> {
+                    resetCooldownOnSuccess()
                     _uiState.value = _uiState.value.copy(
                         isLookingUpSchool = false,
                         lookedUpOrg = res.org,
@@ -412,6 +529,7 @@ class OrgJoinViewModel(
                     )
                 }
                 is OrgLookupOutcome.Failure -> {
+                    recordFailureForCooldown(res.failure)
                     _uiState.value = _uiState.value.copy(
                         isLookingUpSchool = false,
                         lookedUpOrg = null,
@@ -547,6 +665,13 @@ class OrgJoinViewModel(
     fun redeemInviteCode(onSuccess: (OrgMembership) -> Unit) {
         val current = _uiState.value
         if (current.isRedeemingInvite) return
+        if (lastIsSetupIncomplete && lastUseFirestore) {
+            _uiState.value = current.copy(
+                inviteFailure = OrgJoinErrorMapper.fromCode(OrgJoinErrorCode.SETUP_INCOMPLETE)
+            )
+            return
+        }
+        if (applyCooldownCheck(persistIfChanged = true)) return
 
         val knownOrg = current.lookedUpOrg?.takeIf {
             val normalizedSchool = SchoolCodeNormalizer.normalizeSchoolCode(current.inviteSchoolCodeInput)
@@ -554,9 +679,9 @@ class OrgJoinViewModel(
         }
         val invCheck = SchoolCodeNormalizer.normalizeInviteCode(current.inviteCodeInput)
         if (invCheck is InviteCodeResult.Invalid) {
-            _uiState.value = current.copy(
-                inviteFailure = OrgJoinErrorMapper.fromInviteCodeError(invCheck.reason)
-            )
+            val failure = OrgJoinErrorMapper.fromInviteCodeError(invCheck.reason)
+            recordFailureForCooldown(failure)
+            _uiState.value = _uiState.value.copy(inviteFailure = failure)
             return
         }
 
@@ -573,6 +698,7 @@ class OrgJoinViewModel(
                 )
             ) {
                 is InviteRedeemOutcome.Success -> {
+                    resetCooldownOnSuccess()
                     activeSelectionStore().saveSelectedOrgId(lastSessionUid, res.membership.orgId)
                     val refreshed = activeRepo().fetchUserProfileOnce(lastSessionUid).getOrNull()
                     val fallbackMemberships = (listOf(res.membership) + _uiState.value.userProfile.memberships)
@@ -590,6 +716,7 @@ class OrgJoinViewModel(
                     onSuccess(res.membership)
                 }
                 is InviteRedeemOutcome.Failure -> {
+                    recordFailureForCooldown(res.failure)
                     _uiState.value = _uiState.value.copy(
                         isRedeemingInvite = false,
                         inviteFailure = res.failure,
@@ -766,14 +893,21 @@ class OrgJoinViewModel(
 
     fun wipeOnSignOut() {
         stopAllListeners()
+        stopCooldownTicker()
+        cachedCooldownState = OrgJoinCooldownPolicy.reset()
         viewModelScope.launch {
             selectionStore.clearAll()
             demoSelectionStore.clearAll()
+            cooldownStore.clear()
+            demoCooldownStore.clear()
         }
         demoStore.resetDemoState()
         initialCheckDoneForUid = null
         _shouldOpenInitialJoinOrWaiting.value = null
-        _uiState.value = OrgJoinUiState(isDemoMode = !lastUseFirestore)
+        _uiState.value = OrgJoinUiState(
+            isDemoMode = !lastUseFirestore,
+            isSetupIncomplete = lastIsSetupIncomplete
+        )
     }
 
     suspend fun checkMemberActiveOnce(orgId: String, uid: String): Result<Boolean> {
@@ -790,6 +924,7 @@ class OrgJoinViewModel(
 
     override fun onCleared() {
         stopAllListeners()
+        stopCooldownTicker()
         super.onCleared()
     }
 }

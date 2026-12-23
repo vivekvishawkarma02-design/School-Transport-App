@@ -54,9 +54,15 @@ jobs:
         run: |
           if [ -f debug.keystore ]; then
             echo "mode=existing" >> "$GITHUB_OUTPUT"
+            echo "Debug signing mode: existing"
             echo "Notice: Using existing workspace debug.keystore."
           elif [ -n "${DEBUG_KEYSTORE_BASE64:-}" ]; then
+            # Defense-in-depth masking (alongside GitHub secret masking); never enable set -x.
+            echo "::add-mask::$DEBUG_KEYSTORE_BASE64"
             cleaned_b64="$(printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d ' \t\r\n')"
+            if [ -n "$cleaned_b64" ]; then
+              echo "::add-mask::$cleaned_b64"
+            fi
             if [ -z "$cleaned_b64" ]; then
               echo "::error::DEBUG_KEYSTORE_BASE64 secret contains only whitespace."
               exit 1
@@ -105,6 +111,7 @@ jobs:
             fi
             mv "$RUNNER_TEMP/debug.keystore" debug.keystore
             echo "mode=decoded" >> "$GITHUB_OUTPUT"
+            echo "Debug signing mode: decoded"
             echo "Notice: Restored and validated temporary debug.keystore from DEBUG_KEYSTORE_BASE64 secret."
           else
             cat <<'EOF' > "$RUNNER_TEMP/ci-debug-signing.init.gradle"
@@ -120,6 +127,7 @@ jobs:
           }
           EOF
             echo "mode=default" >> "$GITHUB_OUTPUT"
+            echo "Debug signing mode: default"
             echo "::warning::इस build की signing key स्थायी नहीं है; update-install और Firebase SHA मेल नहीं खाएँगे"
           fi
 
@@ -136,13 +144,15 @@ jobs:
           fi
 
       - name: Print APK signing certificate fingerprints
+        continue-on-error: true
         env:
           DEBUG_SIGNING_MODE: ${{ steps.debug_signing.outputs.mode }}
         run: |
+          echo "Debug signing mode: ${DEBUG_SIGNING_MODE:-unknown}"
           APK="app/build/outputs/apk/debug/app-debug.apk"
           if [ ! -f "$APK" ]; then
-            echo "::error::Debug APK not found at $APK."
-            exit 1
+            echo "::warning::Debug APK not found at $APK; skipping fingerprint print."
+            exit 0
           fi
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           APKSIGNER=""
@@ -153,16 +163,15 @@ jobs:
             APKSIGNER="$(command -v apksigner)"
           fi
           if [ -z "$APKSIGNER" ]; then
-            echo "::error::apksigner not found in ANDROID_SDK_ROOT/ANDROID_HOME or PATH."
-            exit 1
+            echo "::warning::apksigner not found in ANDROID_SDK_ROOT/ANDROID_HOME or PATH; skipping fingerprint print."
+            exit 0
           fi
           certs_out="$("$APKSIGNER" verify --print-certs "$APK")"
           fingerprints="$(printf '%s\n' "$certs_out" | grep -E 'SHA-1 digest:|SHA-256 digest:' || true)"
           if [ -z "$fingerprints" ]; then
-            echo "::error::Could not extract SHA-1/SHA-256 digests from APK."
-            exit 1
+            echo "::warning::Could not extract SHA-1/SHA-256 digests from APK."
+            exit 0
           fi
-          echo "Debug signing mode: ${DEBUG_SIGNING_MODE:-unknown}"
           printf '%s\n' "$fingerprints" | awk -F': ' '{
             hex = toupper($2)
             gsub(/[^0-9A-F]/, "", hex)

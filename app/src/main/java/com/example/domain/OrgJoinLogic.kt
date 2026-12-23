@@ -43,6 +43,14 @@ object SchoolCodeNormalizer {
 
     private val ZERO_WIDTH_REGEX = Regex("""[\u200B-\u200D\uFEFF\u00AD]""")
     private val STRIP_SEPARATORS_REGEX = Regex("""[\s\-–—−‐_]+""")
+    private val HYPHEN_CHARS_REGEX = Regex("""[\-–—−‐]""")
+
+    /**
+     * Returns true when raw input contains any hyphen/dash character.
+     * Hyphenated Main org codes cannot be looked up here because separators are stripped.
+     */
+    fun containsHyphen(raw: String?): Boolean =
+        raw != null && HYPHEN_CHARS_REGEX.containsMatchIn(raw)
 
     fun cleanRawCodeInput(raw: String?): String {
         if (raw == null) return ""

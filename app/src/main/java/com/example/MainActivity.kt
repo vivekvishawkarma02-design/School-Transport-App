@@ -245,6 +245,7 @@ private fun SchoolTransportRoot(
         isDemoSession,
         config.effectiveJoinRequestedRole,
         config.effectiveJoinRoleMode,
+        config.isSetupIncomplete,
         isAppForeground
     ) {
         orgJoinViewModel.syncEnvironment(
@@ -254,7 +255,8 @@ private fun SchoolTransportRoot(
             useFirestoreDataSource = !isDemoSession,
             remoteJoinRequestedRole = config.effectiveJoinRequestedRole,
             foreground = isAppForeground,
-            remoteJoinRoleMode = config.effectiveJoinRoleMode
+            remoteJoinRoleMode = config.effectiveJoinRoleMode,
+            isSetupIncomplete = config.isSetupIncomplete
         )
     }
 
