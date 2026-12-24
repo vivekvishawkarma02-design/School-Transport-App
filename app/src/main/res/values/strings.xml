@@ -161,12 +161,20 @@
     <!-- Location & Notification Permissions -->
     <string name="perm_location_title">Allow Precise Location</string>
     <string name="perm_location_rationale">School Transport needs precise GPS location only while a trip is running so parents see accurate arrival stops.</string>
+    <string name="perm_location_coarse_rationale_title">Turn On Precise Location</string>
+    <string name="perm_location_coarse_rationale_body">Only approximate location is currently allowed. Parents need precise GPS to see accurate bus stops.</string>
     <string name="perm_grant_location_button">Allow Precise Location</string>
     <string name="perm_notification_title">Allow Trip Notification</string>
     <string name="perm_notification_rationale">Android requires a persistent notification bar control while a bus trip is active so you can stop sharing anytime.</string>
     <string name="perm_grant_notification_button">Allow Notification</string>
     <string name="perm_denied_title">Permission Required to Start Trip</string>
     <string name="perm_denied_body">Precise location (and trip notification on Android 13+) was denied. Open App Settings to allow \"While using the app\" location, then return to start your trip.</string>
+    <string name="perm_denied_location_all_title">Location Permission Is Off</string>
+    <string name="perm_denied_location_all_body">Location access was completely denied. Open App Settings -&gt; Permissions -&gt; Location and choose \"While using the app\", then return and tap Retry.</string>
+    <string name="perm_denied_location_coarse_title">Precise Location Is Turned Off</string>
+    <string name="perm_denied_location_coarse_body">Only approximate location is allowed right now. Open App Settings -&gt; Permissions -&gt; Location and turn on \"Use precise location\", then return and tap Retry.</string>
+    <string name="perm_denied_notification_title">Notification Permission Is Off</string>
+    <string name="perm_denied_notification_body">Notifications were denied. Android needs an active notification bar control so you can stop sharing location anytime. Open App Settings -&gt; Notifications and turn them on, then tap Retry.</string>
     <string name="perm_open_settings_button">Open App Settings</string>
     <string name="gps_off_title">Turn On Phone Location (GPS)</string>
     <string name="gps_off_body">Location services are turned off on this phone. Turn them on in Settings, then try again.</string>
@@ -522,4 +530,14 @@
     <string name="boarding_waiting_bus_assignment_message">You are linked to the school, but this bus is not assigned to your account yet. Contact your school office.</string>
     <string name="link_check_empty_title">No diagnostics recorded yet</string>
     <string name="link_check_empty_message">Sync status, trip checks, and recent errors will appear here once you link a bus or run a trip.</string>
+
+    <!-- T17: Offline Queue Bounds & End-Trip Sync Retry -->
+    <string name="queue_trimmed_notice_fmt">%1$d old offline entries removed</string>
+    <string name="trip_end_permanent_error_title">Server sync needed</string>
+    <string name="trip_end_permanent_error_body">Trip ended in the app, but did not reach the server. Contact your school or try again.</string>
+    <string name="trip_end_retry_button">Retry</string>
+    <string name="trip_end_retrying_button">Retrying…</string>
+    <string name="trip_end_retry_attempts_fmt">Retry attempts used: %1$d / 3</string>
+    <string name="trip_end_retry_exhausted">Maximum retry attempts (3/3) reached. Please contact your school.</string>
+    <string name="trip_end_retry_success">Trip end synced with server</string>
 </resources>

@@ -125,3 +125,10 @@ Production release sidha 100% par mat bhejo; har step par kam se kam 24–48 gha
   - [ ] Demo → असली Sign-In: `AuthScreen` से Demo में जाकर वापस असली Google Sign-In करें और confirm करें कि Demo state और `"Demo data"` badge साफ़ हट जाते हैं।
   - [ ] Kill switch (`use_firestore_data_source = false` Remote Config में) और missing `google-services.json` (setup-incomplete संदेश, बिना crash या चुपचाप Demo में जाए) जाँचें।
   - [ ] असली फ़ोन और असली बस पर `docs/QA_REAL_BUS_TEST.md` के सभी चरण (GPS/manual trip, notification Stop, offline queue, battery settings, TalkBack, Hindi font scale, `Delete my account` end-to-end) चलाना।
+
+- **T17 (ईमेल सफ़ाई, ऑफ़लाइन कतार सीमा, `endTrip` स्थायी त्रुटि सुधार और कॉन्ट्रैक्ट doc अद्यतन):**
+  - **Email hygiene & Guard:** निजी ईमेल/हैंडल repo (`docs/`, `app/src/`, `.github/`, `README*`) से पूरी तरह हटाकर `[OWNER-EMAIL]` / `@example.com` किया गया और `EmailHygieneGuardTest` जोड़ा गया।
+  - **Bounded offline queues:** `BusTripRepository` (`200` / `1 MB` UTF-8) और `ChildBusStatusRepository` (`500` / `1 MB` UTF-8) में सक्रिय/नवीनतम ट्रिप सुरक्षा, persisted `trimmedCount`, non-PII Crashlytics लॉग और UI/SupportReport में दृश्यता जोड़ी गई।
+  - **`endTrip` permanent vs transient handling:** स्थायी त्रुटियों पर ट्रिप स्थानीय रूप से समाप्त (`IDLE`), सेवा/लोकेशन बंद, 1-slot `PendingEndWrite(isPermanentFailure=true)` के साथ गैर-तकनीकी EN/HI नोटिस और अधिकतम 3 प्रयासों वाला Retry बटन (`EndOfTripSummaryScreen` व `HomeScreen`); Demo guest में शून्य Firestore लेखन।
+  - **3 अलग permission-denied UI अवस्थाएँ (`TripConsentScreen`):** `LOCATION_ALL_DENIED`, `LOCATION_COARSE_ONLY`, `NOTIFICATION_DENIED` + coarse-only मार्गदर्शन।
+  - **बैटरी व कॉन्ट्रैक्ट docs:** `DRIVER_DATA_CONTRACT_V1.md` (`inviteCodes/{INV}`, legacy teacher compat फ़ील्ड्स, v1.1 `_M`/`_E` व 120-छात्र सीमा) और `DATA_INVENTORY_TRANSPORT.md` अद्यतित। (नोट: `LocationSource.kt` की `15s`/`30s` आवृत्ति व Remote Config defaults अपरिवर्तित हैं।)

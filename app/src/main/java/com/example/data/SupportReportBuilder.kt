@@ -21,6 +21,7 @@ data class SupportReportInput(
     val pendingBoardingCount: Int,
     val failedBoardingCount: Int,
     val pendingTripCount: Int,
+    val trimmedOfflineCount: Int = 0,
     val appCheckState: String,
     val remoteConfigStatus: String,
     val hasFineLocation: Boolean,
@@ -55,7 +56,7 @@ object SupportReportBuilder {
         rawLines += "Network: ${if (input.isNetworkOnline) "ONLINE" else "OFFLINE"}"
         rawLines += "Buses: ${input.busCount} (selected=${input.hasSelectedBus}, status=${input.selectedBusStatus})"
         rawLines += "Trip: phase=${input.tripPhase}, mode=${input.tripMode}, tripPings=${input.tripPingsSent}, dayPings=${input.dailyPingsSent}"
-        rawLines += "Queues: boardingPending=${input.pendingBoardingCount}, boardingFailed=${input.failedBoardingCount}, tripsPending=${input.pendingTripCount}"
+        rawLines += "Queues: boardingPending=${input.pendingBoardingCount}, boardingFailed=${input.failedBoardingCount}, tripsPending=${input.pendingTripCount}, trimmed=${input.trimmedOfflineCount}"
         rawLines += "Config: appCheck=${input.appCheckState}, remoteConfig=${input.remoteConfigStatus}"
         rawLines += "Permissions: fineLocation=${input.hasFineLocation}, notifications=${input.hasNotificationPermission}, batteryUnrestricted=${input.isIgnoringBatteryOptimizations}"
         val accessCode = input.lastAccessErrorCode?.takeIf { it.isNotBlank() } ?: "none"

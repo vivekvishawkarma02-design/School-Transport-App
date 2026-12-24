@@ -14,7 +14,8 @@ class TransportRepoBundle(
     writeExpireAtTimestampProvider: () -> Boolean,
     isUploadPausedProvider: () -> Boolean,
     onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit,
-    contractV11EnabledProvider: () -> Boolean = { false }
+    contractV11EnabledProvider: () -> Boolean = { false },
+    activeTripIdProvider: () -> String? = { null }
 ) {
     val trustedClockGateway: TrustedClockGateway = DataStoreTrustedClockGateway(appContext)
 
@@ -54,7 +55,8 @@ class TransportRepoBundle(
         isOnlineProvider = { FirebaseRuntime.isNetworkConnected(appContext) },
         writeExpireAtTimestampProvider = writeExpireAtTimestampProvider,
         isUploadPausedProvider = isUploadPausedProvider,
-        onWritePermissionDenied = onWritePermissionDenied
+        onWritePermissionDenied = onWritePermissionDenied,
+        activeTripIdProvider = activeTripIdProvider
     )
 
     val demoBoardingRepository = ChildBusStatusRepository(
@@ -64,7 +66,8 @@ class TransportRepoBundle(
         isOnlineProvider = { true },
         writeExpireAtTimestampProvider = writeExpireAtTimestampProvider,
         isUploadPausedProvider = isUploadPausedProvider,
-        onWritePermissionDenied = onWritePermissionDenied
+        onWritePermissionDenied = onWritePermissionDenied,
+        activeTripIdProvider = activeTripIdProvider
     )
 
     val firestoreTripRepository = BusTripRepository(
@@ -75,7 +78,8 @@ class TransportRepoBundle(
         writeExpireAtTimestampProvider = writeExpireAtTimestampProvider,
         isUploadPausedProvider = isUploadPausedProvider,
         onWritePermissionDenied = onWritePermissionDenied,
-        contractV11EnabledProvider = contractV11EnabledProvider
+        contractV11EnabledProvider = contractV11EnabledProvider,
+        activeTripIdProvider = activeTripIdProvider
     )
 
     val demoTripRepository = BusTripRepository(
@@ -86,6 +90,7 @@ class TransportRepoBundle(
         writeExpireAtTimestampProvider = writeExpireAtTimestampProvider,
         isUploadPausedProvider = isUploadPausedProvider,
         onWritePermissionDenied = onWritePermissionDenied,
-        contractV11EnabledProvider = contractV11EnabledProvider
+        contractV11EnabledProvider = contractV11EnabledProvider,
+        activeTripIdProvider = activeTripIdProvider
     )
 }

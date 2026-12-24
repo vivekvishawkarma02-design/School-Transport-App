@@ -134,9 +134,9 @@ class SecurityAndReliabilityTest {
         assertTrue(keyScrubbed.contains("[KEY_REDACTED]"))
 
         val kvScrubbed = LogScrubber.scrub(
-            "uid=abc999 userId:u1 driverUid=d2 childKey=c3 busKey=b4 orgId=o5 tripId=t6 phone=9876543210 email=a@b.com"
+            "uid=abc999 userId:u1 driverUid=d2 childKey=c3 busKey=b4 orgId=o5 tripId=t6 phone=9876543210 email=driver@example.com"
         )
-        for (secret in listOf("abc999", "u1", "d2", "c3", "b4", "o5", "t6", "9876543210", "a@b.com")) {
+        for (secret in listOf("abc999", "u1", "d2", "c3", "b4", "o5", "t6", "9876543210", "driver@example.com")) {
             assertFalse("Expected $secret to be scrubbed in $kvScrubbed", kvScrubbed.contains(secret))
         }
 
@@ -205,7 +205,7 @@ class SecurityAndReliabilityTest {
     @Test
     fun `handleFirestoreError returns sanitized JSON without PII or raw document IDs`() {
         val ex = FirebaseFirestoreException(
-            "PERMISSION_DENIED for driver@school.in uid=AbCdEfGhIjKlMnOpQrSt12345678",
+            "PERMISSION_DENIED for driver@example.com uid=AbCdEfGhIjKlMnOpQrSt12345678",
             FirebaseFirestoreException.Code.PERMISSION_DENIED
         )
         val json = handleFirestoreError(
@@ -218,7 +218,7 @@ class SecurityAndReliabilityTest {
         assertEquals("FIRESTORE_PERMISSION_DENIED", parsed.getString("errorCode"))
         assertEquals("write", parsed.getString("operationType"))
         assertEquals("organisations/{orgId}/childBusStatus", parsed.getString("path"))
-        assertFalse(json.contains("driver@school.in"))
+        assertFalse(json.contains("driver@example.com"))
         assertFalse(json.contains("AbCdEfGhIjKlMnOpQrSt12345678"))
         assertFalse(json.contains("org_alpha_42"))
         assertFalse(json.contains("child_99_20261216"))
@@ -252,7 +252,7 @@ class SecurityAndReliabilityTest {
                 hasNotificationPermission = true,
                 isIgnoringBatteryOptimizations = false,
                 isAccessPaused = false,
-                lastAccessErrorCode = "email=leak@test.com +919876543210",
+                lastAccessErrorCode = "email=leak@example.com +919876543210",
                 isNetworkOnline = true,
                 maskedErrors = listOf(
                     MaskedErrorEntry(
@@ -273,7 +273,7 @@ class SecurityAndReliabilityTest {
         assertTrue(report.contains("organisations/{orgId}/busLive"))
         assertTrue(report.contains("2025-12-16"))
         assertFalse(report.contains("AbCdEfGhIjKlMnOpQrSt12345678"))
-        assertFalse(report.contains("leak@test.com"))
+        assertFalse(report.contains("leak@example.com"))
         assertFalse(report.contains("9876543210"))
     }
 

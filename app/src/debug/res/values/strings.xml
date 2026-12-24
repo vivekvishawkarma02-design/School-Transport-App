@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_crash_dialog_title">Last time the app crashed</string>
+    <string name="debug_crash_dialog_subtitle">Debug crash log saved on this device. No personal details are stored.</string>
+    <string name="debug_crash_share">Share</string>
+    <string name="debug_crash_delete">Delete</string>
+    <string name="debug_crash_icon_cd">Debug crash report</string>
+</resources>

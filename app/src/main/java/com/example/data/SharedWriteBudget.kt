@@ -40,7 +40,10 @@ data class PendingEndWrite(
     val busKey: String,
     val driverUid: String,
     val tripId: String,
-    val updatedAtMs: Long
+    val updatedAtMs: Long,
+    val isPermanentFailure: Boolean = false,
+    val retryAttempts: Int = 0,
+    val nextRetryAllowedAtMs: Long = 0L
 )
 
 data class BudgetSnapshot(
@@ -194,12 +197,18 @@ class DataStoreTripBudgetStore(context: Context) : TripBudgetStore {
         val driverUid = prefs[KEY_PENDING_END_UID].orEmpty()
         val updatedAtMs = prefs[KEY_PENDING_END_TIME_MS] ?: 0L
         if (orgId.isBlank() || busKey.isBlank() || driverUid.isBlank()) return null
+        val isPermanent = (prefs[KEY_PENDING_END_IS_PERMANENT] ?: 0) != 0
+        val retryAttempts = (prefs[KEY_PENDING_END_RETRY_ATTEMPTS] ?: 0).coerceAtLeast(0)
+        val nextRetryAtMs = (prefs[KEY_PENDING_END_NEXT_RETRY_MS] ?: 0L).coerceAtLeast(0L)
         return PendingEndWrite(
             orgId = orgId,
             busKey = busKey,
             driverUid = driverUid,
             tripId = tripId,
-            updatedAtMs = updatedAtMs
+            updatedAtMs = updatedAtMs,
+            isPermanentFailure = isPermanent,
+            retryAttempts = retryAttempts,
+            nextRetryAllowedAtMs = nextRetryAtMs
         )
     }
 
@@ -211,12 +220,18 @@ class DataStoreTripBudgetStore(context: Context) : TripBudgetStore {
                 prefs.remove(KEY_PENDING_END_BUS_KEY)
                 prefs.remove(KEY_PENDING_END_UID)
                 prefs.remove(KEY_PENDING_END_TIME_MS)
+                prefs.remove(KEY_PENDING_END_IS_PERMANENT)
+                prefs.remove(KEY_PENDING_END_RETRY_ATTEMPTS)
+                prefs.remove(KEY_PENDING_END_NEXT_RETRY_MS)
             } else {
                 prefs[KEY_PENDING_END_TRIP_ID] = pending.tripId
                 prefs[KEY_PENDING_END_ORG_ID] = pending.orgId
                 prefs[KEY_PENDING_END_BUS_KEY] = pending.busKey
                 prefs[KEY_PENDING_END_UID] = pending.driverUid
                 prefs[KEY_PENDING_END_TIME_MS] = pending.updatedAtMs
+                prefs[KEY_PENDING_END_IS_PERMANENT] = if (pending.isPermanentFailure) 1 else 0
+                prefs[KEY_PENDING_END_RETRY_ATTEMPTS] = pending.retryAttempts.coerceAtLeast(0)
+                prefs[KEY_PENDING_END_NEXT_RETRY_MS] = pending.nextRetryAllowedAtMs.coerceAtLeast(0L)
             }
         }
     }
@@ -245,6 +260,9 @@ class DataStoreTripBudgetStore(context: Context) : TripBudgetStore {
         private val KEY_PENDING_END_BUS_KEY = stringPreferencesKey("pending_end_bus_key")
         private val KEY_PENDING_END_UID = stringPreferencesKey("pending_end_uid")
         private val KEY_PENDING_END_TIME_MS = longPreferencesKey("pending_end_updated_ms")
+        private val KEY_PENDING_END_IS_PERMANENT = intPreferencesKey("pending_end_is_permanent")
+        private val KEY_PENDING_END_RETRY_ATTEMPTS = intPreferencesKey("pending_end_retry_attempts")
+        private val KEY_PENDING_END_NEXT_RETRY_MS = longPreferencesKey("pending_end_next_retry_ms")
     }
 }
 

@@ -81,6 +81,7 @@ data class TripSessionState(
     val lastErrorMessage: String? = null,
     val unclosedTripRecovery: PersistedActiveTrip? = null,
     val pendingOfflineEnd: PendingEndWrite? = null,
+    val permanentEndSyncFailure: PendingEndWrite? = null,
     val isDemoMode: Boolean = false,
     val tripMode: TripMode = TripMode.GPS,
     val vehicleTier: VehicleTier = VehicleTier.PAID,
@@ -187,11 +188,15 @@ class TripStateMachine(
 
     suspend fun inspectStartupRecovery(uid: String) {
         if (uid.isBlank()) {
-            _state.value = _state.value.copy(unclosedTripRecovery = null, pendingOfflineEnd = null)
+            _state.value = _state.value.copy(
+                unclosedTripRecovery = null,
+                pendingOfflineEnd = null,
+                permanentEndSyncFailure = null
+            )
             return
         }
         val persisted = budget.getPersistedActiveTrip()
-        val pendingEnd = budget.getPendingEndWrite()
+        val pendingEnd = budget.getPendingEndWrite()?.takeIf { it.driverUid == uid }
         val unclosed = if (persisted != null &&
             persisted.driverUid == uid &&
             !_state.value.isTripActiveOrStarting
@@ -207,7 +212,8 @@ class TripStateMachine(
         }
         _state.value = _state.value.copy(
             unclosedTripRecovery = unclosed,
-            pendingOfflineEnd = pendingEnd?.takeIf { it.driverUid == uid },
+            pendingOfflineEnd = pendingEnd?.takeUnless { it.isPermanentFailure },
+            permanentEndSyncFailure = pendingEnd?.takeIf { it.isPermanentFailure },
             budgetSnapshot = if (_state.value.isTripActiveOrStarting) _state.value.budgetSnapshot else budgetSnap
         )
     }
@@ -299,6 +305,7 @@ class TripStateMachine(
                 budgetLimitNotice = false,
                 unclosedTripRecovery = null,
                 pendingOfflineEnd = _state.value.pendingOfflineEnd,
+                permanentEndSyncFailure = _state.value.permanentEndSyncFailure,
                 isDemoMode = isDemoMode,
                 tripMode = TripMode.MANUAL,
                 vehicleTier = vehicleTier,
@@ -375,6 +382,7 @@ class TripStateMachine(
             budgetLimitNotice = false,
             unclosedTripRecovery = null,
             pendingOfflineEnd = _state.value.pendingOfflineEnd,
+            permanentEndSyncFailure = _state.value.permanentEndSyncFailure,
             isDemoMode = isDemoMode,
             tripMode = TripMode.GPS,
             vehicleTier = vehicleTier
@@ -1077,13 +1085,59 @@ class TripStateMachine(
                     Result.success(writeRes)
                 }
                 is BusLiveWriteResult.Failure -> {
-                    _state.value = current.copy(
-                        phase = TripLifecyclePhase.IDLE,
-                        lastErrorCode = writeRes.failure.diagnosticCode,
-                        lastErrorMessage = writeRes.failure.messageEn
-                    )
                     budget.savePersistedActiveTrip(null)
-                    Result.failure(DriverLinkRepository.LinkFailureException(writeRes.failure))
+                    activeBus = null
+                    activeRepository = null
+                    if (finalizedSummary != null) {
+                        _completedTripSummary.value = finalizedSummary
+                    }
+                    if (!BusLiveRepository.isPermanentEndTripFailure(writeRes.failure) && !current.isDemoMode) {
+                        val offlinePending = PendingEndWrite(
+                            orgId = current.orgId,
+                            busKey = current.busKey,
+                            driverUid = current.driverUid,
+                            tripId = current.tripId,
+                            updatedAtMs = endedAtMs,
+                            isPermanentFailure = false
+                        )
+                        budget.savePendingEndWrite(offlinePending)
+                        _state.value = TripSessionState(
+                            phase = TripLifecyclePhase.IDLE,
+                            counters = current.counters,
+                            budgetSnapshot = current.budgetSnapshot,
+                            lastPingAtMs = current.lastPingAtMs,
+                            pendingOfflineEnd = offlinePending,
+                            isDemoMode = current.isDemoMode
+                        )
+                        Result.success(BusLiveWriteResult.QueuedOfflineEnd(offlinePending))
+                    } else {
+                        val permanentPending = if (current.isDemoMode) {
+                            budget.savePendingEndWrite(null)
+                            null
+                        } else {
+                            PendingEndWrite(
+                                orgId = current.orgId,
+                                busKey = current.busKey,
+                                driverUid = current.driverUid,
+                                tripId = current.tripId,
+                                updatedAtMs = endedAtMs,
+                                isPermanentFailure = true,
+                                retryAttempts = 0,
+                                nextRetryAllowedAtMs = endedAtMs
+                            ).also { budget.savePendingEndWrite(it) }
+                        }
+                        _state.value = TripSessionState(
+                            phase = TripLifecyclePhase.IDLE,
+                            counters = current.counters,
+                            budgetSnapshot = current.budgetSnapshot,
+                            lastPingAtMs = current.lastPingAtMs,
+                            lastErrorCode = writeRes.failure.diagnosticCode,
+                            lastErrorMessage = writeRes.failure.messageEn,
+                            permanentEndSyncFailure = permanentPending,
+                            isDemoMode = current.isDemoMode
+                        )
+                        Result.failure(DriverLinkRepository.LinkFailureException(writeRes.failure))
+                    }
                 }
                 else -> {
                     budget.savePersistedActiveTrip(null)
@@ -1166,7 +1220,9 @@ class TripStateMachine(
         buses: List<BusSummary>,
         repository: BusLiveRepository
     ): Boolean {
-        val pending = _state.value.pendingOfflineEnd ?: budget.getPendingEndWrite() ?: return false
+        val pending = _state.value.pendingOfflineEnd
+            ?: budget.getPendingEndWrite()?.takeUnless { it.isPermanentFailure }
+            ?: return false
         if (!isOnlineProvider()) return false
         val bus = buses.firstOrNull { it.busKey == pending.busKey }
         val driverUids = bus?.driverUids ?: listOf(pending.driverUid)
@@ -1178,5 +1234,87 @@ class TripStateMachine(
         } else {
             false
         }
+    }
+
+    /**
+     * Retries a permanently-failed endTrip write up to MAX_PERMANENT_END_RETRIES (3) attempts
+     * with increasing backoff. Demo guests never touch Firestore.
+     */
+    suspend fun retryPermanentEndSync(
+        buses: List<BusSummary>,
+        repository: BusLiveRepository,
+        isDemoGuest: Boolean
+    ): Result<BusLiveWriteResult> = lifecycleMutex.withLock {
+        val current = _state.value
+        if (isDemoGuest || current.isDemoMode) {
+            budget.savePendingEndWrite(null)
+            _state.value = current.copy(permanentEndSyncFailure = null, lastErrorCode = null, lastErrorMessage = null)
+            return@withLock Result.success(BusLiveWriteResult.Success)
+        }
+        val pending = current.permanentEndSyncFailure
+            ?: budget.getPendingEndWrite()?.takeIf { it.isPermanentFailure }
+            ?: return@withLock Result.success(BusLiveWriteResult.Success)
+
+        if (pending.retryAttempts >= MAX_PERMANENT_END_RETRIES) {
+            return@withLock Result.failure(IllegalStateException("MAX_PERMANENT_END_RETRIES_EXCEEDED"))
+        }
+
+        val nowMs = timeProvider.nowMs()
+        val waitMs = (pending.nextRetryAllowedAtMs - nowMs).coerceIn(0L, 10_000L)
+        if (waitMs > 0L) {
+            delay(waitMs)
+        }
+
+        val bus = buses.firstOrNull { it.busKey == pending.busKey }
+        val driverUids = bus?.driverUids ?: listOf(pending.driverUid)
+        val res = repository.flushPendingEndWrite(pending, driverUids)
+
+        return@withLock when (res) {
+            is BusLiveWriteResult.Success -> {
+                budget.savePendingEndWrite(null)
+                _state.value = _state.value.copy(
+                    permanentEndSyncFailure = null,
+                    lastErrorCode = null,
+                    lastErrorMessage = null
+                )
+                Result.success(res)
+            }
+            is BusLiveWriteResult.QueuedOfflineEnd -> {
+                val offlinePending = res.pending.copy(
+                    isPermanentFailure = false,
+                    retryAttempts = pending.retryAttempts,
+                    nextRetryAllowedAtMs = 0L
+                )
+                budget.savePendingEndWrite(offlinePending)
+                _state.value = _state.value.copy(
+                    permanentEndSyncFailure = null,
+                    pendingOfflineEnd = offlinePending
+                )
+                Result.success(res)
+            }
+            is BusLiveWriteResult.Failure -> {
+                val nextAttempts = pending.retryAttempts + 1
+                val backoffMs = PERMANENT_END_RETRY_BACKOFF_MS[
+                    (nextAttempts - 1).coerceIn(0, PERMANENT_END_RETRY_BACKOFF_MS.lastIndex)
+                ]
+                val updated = pending.copy(
+                    retryAttempts = nextAttempts,
+                    nextRetryAllowedAtMs = timeProvider.nowMs() + backoffMs
+                )
+                budget.savePendingEndWrite(updated)
+                _state.value = _state.value.copy(
+                    permanentEndSyncFailure = updated,
+                    lastErrorCode = res.failure.diagnosticCode,
+                    lastErrorMessage = res.failure.messageEn
+                )
+                Result.failure(DriverLinkRepository.LinkFailureException(res.failure))
+            }
+            else -> Result.success(res)
+        }
+    }
+
+    companion object {
+        const val MAX_PERMANENT_END_RETRIES = 3
+        val PERMANENT_END_RETRY_BACKOFF_MS = longArrayOf(1_000L, 2_000L, 4_000L)
     }
 }

@@ -55,6 +55,9 @@ import com.example.ui.theme.LocalMotionPolicy
 import com.example.ui.theme.LocalTransportColors
 import java.util.Locale
 
+import com.example.data.PendingEndWrite
+import com.example.ui.components.PermanentEndSyncErrorCard
+
 @Composable
 fun EndOfTripSummaryScreen(
     summary: BusTripSummary,
@@ -62,6 +65,9 @@ fun EndOfTripSummaryScreen(
     routeStops: List<BusStop>,
     onDone: () -> Unit,
     isDemoMode: Boolean = false,
+    permanentEndSyncFailure: PendingEndWrite? = null,
+    isRetryingEndSync: Boolean = false,
+    onRetryPermanentEndSync: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onDone)
@@ -116,6 +122,16 @@ fun EndOfTripSummaryScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
         ) {
+            if (permanentEndSyncFailure != null) {
+                item {
+                    PermanentEndSyncErrorCard(
+                        pending = permanentEndSyncFailure,
+                        isRetrying = isRetryingEndSync,
+                        onRetry = onRetryPermanentEndSync
+                    )
+                }
+            }
+
             item {
                 InfoCard(modifier = Modifier.appTestTag("trip_summary_overview_card")) {
                     Row(
@@ -138,16 +154,15 @@ fun EndOfTripSummaryScreen(
                                 modifier = Modifier.semantics { heading() }
                             )
                             Text(
-                                text = if (summary.isPendingUpload) {
-                                    strings.str(R.string.feedback_offline_queued)
-                                } else {
-                                    strings.str(R.string.feedback_trip_saved)
+                                text = when {
+                                    permanentEndSyncFailure != null -> strings.str(R.string.trip_end_permanent_error_title)
+                                    summary.isPendingUpload -> strings.str(R.string.feedback_offline_queued)
+                                    else -> strings.str(R.string.feedback_trip_saved)
                                 },
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (summary.isPendingUpload) {
-                                    transportColors.warning
-                                } else {
-                                    transportColors.success
+                                color = when {
+                                    permanentEndSyncFailure != null || summary.isPendingUpload -> transportColors.warning
+                                    else -> transportColors.success
                                 }
                             )
                         }

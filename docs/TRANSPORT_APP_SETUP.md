@@ -1,6 +1,6 @@
 # School Transport App Setup Guide (Owner Steps — Hinglish)
 
-Yeh guide owner (`vivekvishwakarma0050@gmail.com`) ke liye step-by-step checklist hai taaki **School Transport** (`com.vivek.schooltransport`) existing Firebase project aur named Firestore database ke saath cleanly kaam kare.
+Yeh guide owner (`[OWNER-EMAIL]`) ke liye step-by-step checklist hai taaki **School Transport** (`com.vivek.schooltransport`) existing Firebase project aur named Firestore database ke saath cleanly kaam kare.
 
 > **Important:** Koi naya Firebase project mat banana. Yahi project aur database use karna hai jo baaki do apps use kar rahe hain.
 
@@ -281,6 +281,21 @@ Unified screen states (`ScreenStateModel.kt` / `ScreenStateMappers.kt`) are mapp
 4. **Trip History when `selectedBus == null`:** There is no dedicated "no bus linked" state separate from `EmptyReason.NO_TRIPS`; when no bus is linked, Trip History displays the empty trips state (`अभी कोई ट्रिप पूरी नहीं हुई`).
 5. **Link Check (`LinkCheckScreen`):** `LinkCheckScreen` does not receive a dedicated `isNetworkOnline` flag or `onRetry` callback; offline status reflects `dataState.diagnostics.isFromCache` only, without an inline retry action.
 6. **Home cached buses on a later error:** When `dataState.buses` is non-empty and a subsequent sync error occurs, `mapHomeAndBusesState` keeps showing the cached buses (with `Offline(cached = true)` when offline/from cache) instead of replacing the screen with a full-screen error state.
+
+---
+
+## 15. डीबग APK खुलते ही crash हो तो क्या करें
+
+1. **फ़ोन पर क्रैश कारण देखें और शेयर करें (Debug APK में ही):**
+   - अब debug build में अपने-आप एक स्थानीय क्रैश लॉग सेवर लगा है (`app/src/debug/` में; release APK/AAB में इसका कोई कोड नहीं जाता)।
+   - अगर debug APK किसी कारण से बंद (crash) होता है, तो **ऐप को एक बार फिर से खोलें** — स्क्रीन पर **"पिछली बार ऐप बंद हुआ था" / "Last time the app crashed"** बॉक्स दिखेगा।
+   - इसमें केवल समय, ऐप वर्ज़न, Android वर्ज़न, exception और stack trace होता है (कोई email, UID, या school code नहीं)।
+   - **"शेयर करें" / "Share"** बटन दबाकर WhatsApp/Email/Copy से पूरा लॉग भेजें, फिर **"हटाएँ" / "Delete"** दबाकर फ़ाइल साफ़ करें।
+2. **`GOOGLE_SERVICES_JSON` से जुड़ा असर और Crashlytics Build ID नोट:**
+   - GitHub Actions (`build-apk.yml`) में `GOOGLE_SERVICES_JSON` secret **optional** है: secret न होने पर APK Demo fallback (`FirebaseApp` बिना `google-services.json`) के साथ बनता है; secret सेट होने पर APK में `google-services.json` शामिल होता है और `FirebaseInitProvider` ऐप खुलते ही Firebase शुरू कर देता है।
+   - T16 में पता चला कि पहले `firebase-crashlytics` SDK होने पर भी Crashlytics Gradle plugin न लगे होने से `com.google.firebase.crashlytics.mapping_file_id` missing रह जाता था और `google-services.json` वाले APK के खुलते ही `CrashlyticsCore.onPreExecute()` से `IllegalStateException` (बिल्कुल `"School Transport has stopped"`) आ रहा था। अब `com.google.firebase.crashlytics.RequireBuildId=false` (`app/src/main/res/values/crashlytics.xml`) से यह क्रैश रोका गया है।
+   - अगर क्रैश `FirebaseInitProvider` में ही (Activity खुलने से भी पहले) हो तो स्थानीय क्रैश स्क्रीन भी नहीं खुल पाती — उस स्थिति में डेवलपर को `adb logcat -d -s AndroidRuntime:E FirebaseCrashlytics:E` भेजें या पहले बिना `GOOGLE_SERVICES_JSON` के debug APK जाँचें।
+
 
 
 

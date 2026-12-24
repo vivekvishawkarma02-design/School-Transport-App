@@ -432,6 +432,7 @@ fun buildSupportReportFromApp(
             pendingBoardingCount = boardingDiagnostics.pendingCount,
             failedBoardingCount = boardingDiagnostics.failedCount,
             pendingTripCount = tripHistoryDiagnostics.pendingTripsCount,
+            trimmedOfflineCount = boardingDiagnostics.trimmedCount + tripHistoryDiagnostics.trimmedCount,
             appCheckState = config.appCheckState.name,
             remoteConfigStatus = config.remoteConfigStatus.name,
             hasFineLocation = hasFine,

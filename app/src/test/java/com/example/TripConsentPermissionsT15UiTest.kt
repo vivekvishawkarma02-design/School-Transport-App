@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
@@ -175,5 +176,119 @@ class TripConsentPermissionsT15UiTest {
         }
         tapAgreeButton()
         assertTrue(started)
+    }
+
+    @Test
+    fun coarseOnlyLocationShowsCoarseSpecificRationaleCopy() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).grantPermissions(
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.POST_NOTIFICATIONS
+        )
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+
+        composeRule.setContent {
+            SchoolTransportTheme(themeMode = AppThemeMode.LIGHT) {
+                ProvideAppLanguage(language = AppLanguage.ENGLISH) {
+                    TripConsentFlowScreen(
+                        bus = bus,
+                        shift = RouteShift.MORNING,
+                        locationNoticeUrl = "",
+                        isDemoMode = false,
+                        tripMode = TripMode.GPS,
+                        onAllReadyStartTrip = {},
+                        onBack = {}
+                    )
+                }
+            }
+        }
+        tapAgreeButton()
+        composeRule.onNodeWithTag("trip_permission_rationale_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("trip_permission_rationale_coarse").assertIsDisplayed()
+        composeRule.onNodeWithText("Turn On Precise Location").assertIsDisplayed()
+    }
+
+    @Test
+    fun launcherDenialRoutesToDistinctAllDeniedCoarseDeniedAndNotificationDeniedStates() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).denyPermissions(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.POST_NOTIFICATIONS
+        )
+        var nextResultMap: Map<String, Boolean> = emptyMap()
+        var nextBoolResult = false
+        val fakeRegistryOwner = object : androidx.activity.result.ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : androidx.activity.result.ActivityResultRegistry() {
+                @Suppress("UNCHECKED_CAST")
+                override fun <I, O> onLaunch(
+                    requestCode: Int,
+                    contract: androidx.activity.result.contract.ActivityResultContract<I, O>,
+                    input: I,
+                    options: androidx.core.app.ActivityOptionsCompat?
+                ) {
+                    when (contract) {
+                        is androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions ->
+                            dispatchResult(requestCode, nextResultMap)
+                        is androidx.activity.result.contract.ActivityResultContracts.RequestPermission ->
+                            dispatchResult(requestCode, nextBoolResult)
+                    }
+                }
+            }
+        }
+
+        // Case 1: Both fine & coarse denied -> LOCATION_ALL_DENIED
+        nextResultMap = mapOf(
+            Manifest.permission.ACCESS_FINE_LOCATION to false,
+            Manifest.permission.ACCESS_COARSE_LOCATION to false
+        )
+        composeRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.activity.compose.LocalActivityResultRegistryOwner provides fakeRegistryOwner
+            ) {
+                SchoolTransportTheme(themeMode = AppThemeMode.LIGHT) {
+                    ProvideAppLanguage(language = AppLanguage.ENGLISH) {
+                        TripConsentFlowScreen(
+                            bus = bus,
+                            shift = RouteShift.MORNING,
+                            locationNoticeUrl = "",
+                            isDemoMode = false,
+                            tripMode = TripMode.GPS,
+                            onAllReadyStartTrip = {},
+                            onBack = {}
+                        )
+                    }
+                }
+            }
+        }
+        tapAgreeButton()
+        composeRule.onNodeWithTag("grant_permission_button").performClick()
+        composeRule.onNodeWithTag("trip_permission_denied_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("perm_denied_reason_location_all").assertIsDisplayed()
+        composeRule.onNodeWithText("Location Permission Is Off").assertIsDisplayed()
+        composeRule.onNodeWithTag("open_app_settings_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("perm_denied_retry_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("perm_denied_back_button").assertIsDisplayed()
+
+        // Case 2: Grant coarse, deny fine -> LOCATION_COARSE_ONLY
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        nextResultMap = mapOf(
+            Manifest.permission.ACCESS_FINE_LOCATION to false,
+            Manifest.permission.ACCESS_COARSE_LOCATION to true
+        )
+        composeRule.onNodeWithTag("perm_denied_retry_button").performClick()
+        composeRule.onNodeWithTag("trip_permission_rationale_coarse").assertIsDisplayed()
+        composeRule.onNodeWithTag("grant_permission_button").performClick()
+        composeRule.onNodeWithTag("perm_denied_reason_location_coarse").assertIsDisplayed()
+        composeRule.onNodeWithText("Precise Location Is Turned Off").assertIsDisplayed()
+
+        // Case 3: Grant fine, deny notification -> NOTIFICATION_DENIED
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        nextBoolResult = false
+        composeRule.onNodeWithTag("perm_denied_retry_button").performClick()
+        composeRule.onNodeWithTag("trip_permission_rationale_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("grant_permission_button").performClick()
+        composeRule.onNodeWithTag("perm_denied_reason_notification").assertIsDisplayed()
+        composeRule.onNodeWithText("Notification Permission Is Off").assertIsDisplayed()
     }
 }

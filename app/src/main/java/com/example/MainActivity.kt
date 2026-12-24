@@ -47,6 +47,7 @@ import com.example.data.AccountDeletionState
 import com.example.data.AppLanguage
 import com.example.data.DataSourceKind
 import com.example.data.DataSourcePolicy
+import com.example.data.DebugCrashBridgeHost
 import com.example.data.DriverPreferences
 import com.example.data.FirebaseRuntime
 import com.example.data.GoogleAuthHelper
@@ -133,6 +134,7 @@ object AppRoutes {
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        DebugCrashBridgeHost.installIfDebug(applicationContext)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
@@ -184,6 +186,7 @@ private fun SchoolTransportRoot(
     val selectedHistoryTrip by viewModel.selectedHistoryTrip.collectAsStateWithLifecycle()
     val endSummaryToDisplay by viewModel.endSummaryToDisplay.collectAsStateWithLifecycle()
     val isFinishingTripFromScreen by viewModel.isFinishingTripFromScreen.collectAsStateWithLifecycle()
+    val isRetryingEndSync by viewModel.isRetryingEndSync.collectAsStateWithLifecycle()
     val accessState by viewModel.accessState.collectAsStateWithLifecycle()
     val planAndAdsState by viewModel.planCoordinator.uiState.collectAsStateWithLifecycle()
     val orgJoinState by orgJoinViewModel.uiState.collectAsStateWithLifecycle()
@@ -561,6 +564,15 @@ private fun SchoolTransportRoot(
                                                 }
                                             }
                                         } else null,
+                                        isRetryingEndSync = isRetryingEndSync,
+                                        onRetryPermanentEndSync = {
+                                            viewModel.retryPermanentEndTripSync(
+                                                successMessage = strings.str(R.string.trip_end_retry_success),
+                                                offlineQueuedMessage = strings.str(R.string.trip_ended_offline_banner),
+                                                exhaustedMessage = strings.str(R.string.trip_end_retry_exhausted),
+                                                failedMessage = strings.str(R.string.trip_end_permanent_error_title)
+                                            )
+                                        },
                                         showBatteryOptGuide = showBatteryGuide,
                                         onOpenBatterySettings = {
                                             batteryGuideSeen = true; UiPreferencesStore.setBatteryOptGuideSeen(context, true)
@@ -1007,6 +1019,7 @@ private fun SchoolTransportRoot(
                                             viewModel.endRunningTrip(
                                                 onlineMessage = strings.str(R.string.trip_ended_banner),
                                                 offlineQueuedMessage = strings.str(R.string.trip_ended_offline_banner),
+                                                permanentFailureMessage = strings.str(R.string.trip_end_permanent_error_title),
                                                 onFinished = { producedSummary ->
                                                     if (producedSummary) {
                                                         navController.navigate(AppRoutes.TRIP_SUMMARY) {
@@ -1080,10 +1093,14 @@ private fun SchoolTransportRoot(
                                             BoardingStateMachine.resolveStopsForShift(bus, summary.shift).map { it.stop }
                                         }.orEmpty()
                                         LaunchedEffect(summary.tripId) {
-                                            if (summary.isPendingUpload) {
-                                                feedbackController.showInfo(strings.str(R.string.feedback_offline_queued), isCritical = true)
-                                            } else {
-                                                feedbackController.showSuccess(strings.str(R.string.feedback_trip_saved), isCritical = true)
+                                            when {
+                                                tripState.permanentEndSyncFailure != null -> Unit
+                                                summary.isPendingUpload -> {
+                                                    feedbackController.showInfo(strings.str(R.string.feedback_offline_queued), isCritical = true)
+                                                }
+                                                else -> {
+                                                    feedbackController.showSuccess(strings.str(R.string.feedback_trip_saved), isCritical = true)
+                                                }
                                             }
                                         }
                                         EndOfTripSummaryScreen(
@@ -1096,7 +1113,17 @@ private fun SchoolTransportRoot(
                                                     navController.popBackStack()
                                                 }
                                             },
-                                            isDemoMode = isDemoActive
+                                            isDemoMode = isDemoActive,
+                                            permanentEndSyncFailure = tripState.permanentEndSyncFailure,
+                                            isRetryingEndSync = isRetryingEndSync,
+                                            onRetryPermanentEndSync = {
+                                                viewModel.retryPermanentEndTripSync(
+                                                    successMessage = strings.str(R.string.trip_end_retry_success),
+                                                    offlineQueuedMessage = strings.str(R.string.trip_ended_offline_banner),
+                                                    exhaustedMessage = strings.str(R.string.trip_end_retry_exhausted),
+                                                    failedMessage = strings.str(R.string.trip_end_permanent_error_title)
+                                                )
+                                            }
                                         )
                                     }
                                 }
@@ -1167,6 +1194,7 @@ private fun SchoolTransportRoot(
                 isNetworkOnline = isNetworkOnline,
                 onDismiss = { showGlobalReportDialog = false }
             )
+            DebugCrashBridgeHost.CrashRecoveryHost()
         }
     }
 }

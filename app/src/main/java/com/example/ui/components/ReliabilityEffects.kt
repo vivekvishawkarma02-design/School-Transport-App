@@ -101,7 +101,9 @@ fun classifyBannerFeedback(
         lower.contains("offline") || lower.contains("queued") || lower.contains("automatically") ->
             FeedbackKind.INFO
         lower.contains("error") || lower.contains("failed") || lower.contains("unable") ||
-            lower.contains("denied") || lower.contains("invalid") || lower.contains("not found") ->
+            lower.contains("denied") || lower.contains("invalid") || lower.contains("not found") ||
+            lower.contains("server sync needed") || lower.contains("3/3") ||
+            lower.contains("सर्वर सिंक") ->
             FeedbackKind.ERROR
         else -> FeedbackKind.SUCCESS
     }

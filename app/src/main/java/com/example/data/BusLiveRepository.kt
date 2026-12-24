@@ -318,14 +318,18 @@ class BusLiveRepository(
                         onWritePermissionDenied(orgId, "organisations/{orgId}/busLive")
                         return@withLock BusLiveWriteResult.Failure(immediate)
                     }
+                    if (isPermanentEndTripFailure(immediate)) {
+                        return@withLock BusLiveWriteResult.Failure(immediate)
+                    }
                 }
             }
 
-            // Network flaky after retries -> queue single pending end write
+            // Network/transient failure after retries -> queue single pending end write;
+            // permanent error -> surface Failure immediately without offline queuing.
             val err = lastError
             val mapped = err?.let { FirestoreThrowableMapper.fromWriteThrowable(it) }
                 ?: LinkErrorMapper.fromLinkStatus(LinkErrorCode.UNKNOWN)
-            if (mapped.code == LinkErrorCode.OFFLINE || mapped.code == LinkErrorCode.TIMEOUT) {
+            if (!isPermanentEndTripFailure(mapped)) {
                 BusLiveWriteResult.QueuedOfflineEnd(
                     PendingEndWrite(orgId, busKey, driverUid, tripId, nowMs)
                 )
@@ -471,6 +475,35 @@ class BusLiveRepository(
         private val END_BACKOFF_MS = longArrayOf(0L, 400L, 1_200L)
         private const val TRIP_ID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         private val RANDOM = SecureRandom()
+
+        fun isPermanentEndTripFailure(failure: LinkFailure): Boolean {
+            return when (failure.code) {
+                LinkErrorCode.OFFLINE,
+                LinkErrorCode.TIMEOUT -> false
+                LinkErrorCode.PERMISSION_DENIED,
+                LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP,
+                LinkErrorCode.UNAUTHENTICATED,
+                LinkErrorCode.DRIVER_LIMIT_REACHED,
+                LinkErrorCode.BUS_NOT_FOUND,
+                LinkErrorCode.INVALID_TOKEN,
+                LinkErrorCode.WRONG_ORG,
+                LinkErrorCode.CODE_NOT_FOUND,
+                LinkErrorCode.CODE_EXPIRED,
+                LinkErrorCode.CODE_USED_UP,
+                LinkErrorCode.CODE_REVOKED,
+                LinkErrorCode.ALREADY_LINKED,
+                LinkErrorCode.BARE_CODE_NO_ORG -> true
+                LinkErrorCode.UNKNOWN -> {
+                    val diag = failure.diagnosticCode.uppercase()
+                    diag.startsWith("FIRESTORE_INVALID_ARGUMENT") ||
+                        diag.startsWith("FIRESTORE_UNIMPLEMENTED") ||
+                        diag.startsWith("FIRESTORE_OUT_OF_RANGE") ||
+                        diag.startsWith("FIRESTORE_DATA_LOSS") ||
+                        diag == "DRIVER_NOT_LINKED" ||
+                        diag == "FIREBASE_NOT_CONFIGURED"
+                }
+            }
+        }
 
         fun generateTripId(): String {
             val sb = StringBuilder(12)

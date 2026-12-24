@@ -139,7 +139,7 @@ class OrgJoinRepositoryTest {
     fun `lookupSchoolCode returns found or friendly not found or offline error`() = runTest {
         val store = FakeOrgJoinStore()
         store.orgCodes["sch01"] = mapOf("orgId" to "org_1", "name" to "Sunrise Public School")
-        store.orgCodes["vivekvishwakarma0050gmailcom"] = mapOf("orgId" to "org_28", "name" to "Long Code School")
+        store.orgCodes["sunrisepublicschooldemo00028"] = mapOf("orgId" to "org_28", "name" to "Long Code School")
 
         val offlineRepo = OrgJoinRepository(store, TimeProvider { 1_000L }, { false }) { "TS" }
         val offlineRes = offlineRepo.lookupSchoolCode("SCH01") as OrgLookupOutcome.Failure
@@ -152,9 +152,9 @@ class OrgJoinRepositoryTest {
         assertEquals("org_1", found.org.orgId)
         assertEquals("Sunrise Public School", found.org.orgName)
 
-        val found28 = repo.lookupSchoolCode("VIVEKVISHWAKARMA0050GMAILCOM") as OrgLookupOutcome.Found
-        assertEquals("vivekvishwakarma0050gmailcom", store.lastOrgCodeDocId)
-        assertEquals("VIVEKVISHWAKARMA0050GMAILCOM", found28.org.orgCode)
+        val found28 = repo.lookupSchoolCode("SUNRISEPUBLICSCHOOLDEMO00028") as OrgLookupOutcome.Found
+        assertEquals("sunrisepublicschooldemo00028", store.lastOrgCodeDocId)
+        assertEquals("SUNRISEPUBLICSCHOOLDEMO00028", found28.org.orgCode)
         assertEquals("org_28", found28.org.orgId)
 
         val notFound = repo.lookupSchoolCode("UNKNOWN9") as OrgLookupOutcome.Failure
@@ -178,7 +178,7 @@ class OrgJoinRepositoryTest {
         // First submission: creates joinRequests/{uid}
         val r1 = repo.submitJoinRequest(
             uid = "uid_1",
-            email = "driver@school.org",
+            email = "driver@example.org",
             org = org,
             fullName = "Ramesh Kumar",
             phone = "9876543210",
@@ -202,7 +202,7 @@ class OrgJoinRepositoryTest {
         store.joinRequests["org_target/uid_1"]?.put("rejectionReason", "Check phone")
         val r2 = repo.submitJoinRequest(
             uid = "uid_1",
-            email = "driver@school.org",
+            email = "driver@example.org",
             org = org,
             fullName = "Ramesh Kumar",
             phone = "9876500000",
@@ -223,8 +223,8 @@ class OrgJoinRepositoryTest {
         val orgA = OrgCodeLookupResult("org_a", "School A", "SCHA")
         val orgB = OrgCodeLookupResult("org_b", "School B", "SCHB")
 
-        repo.submitJoinRequest("u1", "a@b.com", orgA, "A", "111", TransportJoinRoleChoice.DRIVER, "", "OTHER")
-        repo.submitJoinRequest("u1", "a@b.com", orgB, "A", "111", TransportJoinRoleChoice.DRIVER, "", "OTHER")
+        repo.submitJoinRequest("u1", "driver@example.com", orgA, "A", "111", TransportJoinRoleChoice.DRIVER, "", "OTHER")
+        repo.submitJoinRequest("u1", "driver@example.com", orgB, "A", "111", TransportJoinRoleChoice.DRIVER, "", "OTHER")
 
         val cancelRes = repo.cancelJoinRequest("org_a", "u1")
         assertEquals(OrgJoinActionOutcome.Success, cancelRes)
@@ -242,22 +242,22 @@ class OrgJoinRepositoryTest {
         val repo = OrgJoinRepository(store, TimeProvider { nowMs }, { true }) { "TS" }
 
         // Missing invite
-        val missing = repo.redeemInviteCode("SCH1", "NOPE999", "u1", "Driver", "d@s.com") as InviteRedeemOutcome.Failure
+        val missing = repo.redeemInviteCode("SCH1", "NOPE999", "u1", "Driver", "driver@example.com") as InviteRedeemOutcome.Failure
         assertEquals(OrgJoinErrorCode.INVITE_NOT_FOUND, missing.failure.code)
 
         // Used invite
         store.invites["org_1/USED01"] = linkedMapOf("usedByUid" to "other_uid", "expiresAt" to 1_700_000_099_000L)
-        val used = repo.redeemInviteCode("SCH1", "USED01", "u1", "Driver", "d@s.com") as InviteRedeemOutcome.Failure
+        val used = repo.redeemInviteCode("SCH1", "USED01", "u1", "Driver", "driver@example.com") as InviteRedeemOutcome.Failure
         assertEquals(OrgJoinErrorCode.INVITE_ALREADY_USED, used.failure.code)
 
         // Expired invite (epoch ms)
         store.invites["org_1/EXPD01"] = linkedMapOf("usedByUid" to "", "expiresAt" to 1_700_000_005_000L)
-        val expired = repo.redeemInviteCode("SCH1", "EXPD01", "u1", "Driver", "d@s.com") as InviteRedeemOutcome.Failure
+        val expired = repo.redeemInviteCode("SCH1", "EXPD01", "u1", "Driver", "driver@example.com") as InviteRedeemOutcome.Failure
         assertEquals(OrgJoinErrorCode.INVITE_EXPIRED, expired.failure.code)
 
         // Expired invite (epoch seconds)
         store.invites["org_1/EXPD02"] = linkedMapOf("usedByUid" to "", "expiresAt" to 1_700_000_005L)
-        val expiredSec = repo.redeemInviteCode("SCH1", "EXPD02", "u1", "Driver", "d@s.com") as InviteRedeemOutcome.Failure
+        val expiredSec = repo.redeemInviteCode("SCH1", "EXPD02", "u1", "Driver", "driver@example.com") as InviteRedeemOutcome.Failure
         assertEquals(OrgJoinErrorCode.INVITE_EXPIRED, expiredSec.failure.code)
 
         // Valid invite
@@ -269,7 +269,7 @@ class OrgJoinRepositoryTest {
             "schools" to listOf("s_main"),
             "permissions" to mapOf("transport" to true)
         )
-        val success = repo.redeemInviteCode("SCH1", "good-01", "u1", "Driver One", "d@s.com") as InviteRedeemOutcome.Success
+        val success = repo.redeemInviteCode("SCH1", "good-01", "u1", "Driver One", "driver@example.com") as InviteRedeemOutcome.Success
         assertEquals("org_1", success.membership.orgId)
         assertEquals("u1", store.invites["org_1/GOOD01"]?.get("usedByUid"))
         assertEquals(true, store.members["org_1/u1"]?.get("teacherProfileCompleted"))
@@ -296,7 +296,7 @@ class OrgJoinRepositoryTest {
 
         assertEquals(
             OrgJoinActionOutcome.Success,
-            repo.submitJoinRequest("demo_u1", "d@demo.app", org, "Demo Driver", "9999999999", TransportJoinRoleChoice.DRIVER, "", "OTHER")
+            repo.submitJoinRequest("demo_u1", "demo@example.com", org, "Demo Driver", "9999999999", TransportJoinRoleChoice.DRIVER, "", "OTHER")
         )
         // Before 5s: still pending
         now += 3_000L
@@ -310,7 +310,7 @@ class OrgJoinRepositoryTest {
 
         // Reset and redeem DEMOINV1 immediately
         demoStore.resetDemoState()
-        val inviteRes = repo.redeemInviteCode("DEMO01", "demoinv1", "demo_u2", "Demo Two", "d2@demo.app")
+        val inviteRes = repo.redeemInviteCode("DEMO01", "demoinv1", "demo_u2", "Demo Two", "demo2@example.com")
         assertTrue(inviteRes is InviteRedeemOutcome.Success)
     }
 
@@ -320,7 +320,7 @@ class OrgJoinRepositoryTest {
         val repo = OrgJoinRepository(store, TimeProvider { 5_000L }, { true }) { "TS" }
         val org = OrgCodeLookupResult("org_1", "School One", "SCH1")
 
-        repo.submitJoinRequest("u_del", "d@s.com", org, "Driver", "999", TransportJoinRoleChoice.DRIVER, "", "OTHER")
+        repo.submitJoinRequest("u_del", "driver@example.com", org, "Driver", "999", TransportJoinRoleChoice.DRIVER, "", "OTHER")
         store.members["org_2/u_del"] = linkedMapOf("uid" to "u_del", "status" to "active")
 
         repo.cleanupPendingRequestsForAccountDeletion("u_del")

@@ -192,6 +192,7 @@ fun HomeBoardingAndHistoryCard(
     isLinkedDriver: Boolean,
     onOpenBoarding: () -> Unit,
     onOpenHistory: () -> Unit,
+    trimmedOfflineCount: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -207,6 +208,15 @@ fun HomeBoardingAndHistoryCard(
                 diagnostics = diagnostics,
                 isNetworkOnline = isNetworkOnline,
                 pendingTripsCount = pendingTripsCount
+            )
+        }
+
+        if (trimmedOfflineCount > 0) {
+            Text(
+                text = strings.str(R.string.queue_trimmed_notice_fmt, trimmedOfflineCount),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.appTestTag("home_trimmed_offline_notice")
             )
         }
 
@@ -255,6 +265,74 @@ fun HomeBoardingAndHistoryCard(
                         .appTestTag("home_open_history_button")
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun PermanentEndSyncErrorCard(
+    pending: com.example.data.PendingEndWrite?,
+    isRetrying: Boolean,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (pending == null || !pending.isPermanentFailure) return
+    val strings = LocalAppStrings.current
+    val transportColors = com.example.ui.theme.LocalTransportColors.current
+    val exhausted = pending.retryAttempts >= com.example.data.TripStateMachine.MAX_PERMANENT_END_RETRIES
+
+    InfoCard(modifier = modifier.appTestTag("permanent_end_sync_error_card")) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.WarningAmber,
+                contentDescription = strings.str(R.string.cd_warning_icon),
+                tint = transportColors.warning
+            )
+            Text(
+                text = strings.str(R.string.trip_end_permanent_error_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
+            )
+        }
+        Text(
+            text = strings.str(R.string.trip_end_permanent_error_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (exhausted) {
+            Text(
+                text = strings.str(R.string.trip_end_retry_exhausted),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.appTestTag("retry_end_sync_exhausted_text")
+            )
+        } else {
+            if (pending.retryAttempts > 0) {
+                Text(
+                    text = strings.str(R.string.trip_end_retry_attempts_fmt, pending.retryAttempts),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            PrimaryButton(
+                text = if (isRetrying) {
+                    strings.str(R.string.trip_end_retrying_button)
+                } else {
+                    strings.str(R.string.trip_end_retry_button)
+                },
+                onClick = onRetry,
+                enabled = !isRetrying,
+                isLoading = isRetrying,
+                leadingIcon = Icons.Rounded.Refresh,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .appTestTag("retry_end_sync_button")
+            )
         }
     }
 }

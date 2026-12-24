@@ -74,6 +74,21 @@ enum class TripGateStep {
     LOCATION_SERVICES_OFF
 }
 
+enum class PermissionDeniedReason {
+    LOCATION_ALL_DENIED,
+    LOCATION_COARSE_ONLY,
+    NOTIFICATION_DENIED
+}
+
+fun classifyLocationDeniedReason(
+    coarseGranted: Boolean,
+    fineGranted: Boolean
+): PermissionDeniedReason? = when {
+    fineGranted -> null
+    coarseGranted -> PermissionDeniedReason.LOCATION_COARSE_ONLY
+    else -> PermissionDeniedReason.LOCATION_ALL_DENIED
+}
+
 @Composable
 fun TripConsentFlowScreen(
     bus: BusSummary,
@@ -83,17 +98,29 @@ fun TripConsentFlowScreen(
     onAllReadyStartTrip: () -> Unit,
     onBack: () -> Unit,
     tripMode: TripMode = TripMode.GPS,
+    initialStep: TripGateStep = TripGateStep.CONSENT,
+    initialDeniedReason: PermissionDeniedReason? = null,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
     val strings = LocalAppStrings.current
-    var step by remember { mutableStateOf(TripGateStep.CONSENT) }
+    var step by remember { mutableStateOf(initialStep) }
+    var deniedReason by remember { mutableStateOf(initialDeniedReason) }
+    var isCoarseOnlyRationale by remember {
+        mutableStateOf(
+            !hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) &&
+                hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+        )
+    }
 
     fun evaluatePostConsentStep(): TripGateStep {
         val hasFine = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-        if (!hasFine) return TripGateStep.LOCATION_RATIONALE
+        if (!hasFine) {
+            isCoarseOnlyRationale = hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+            return TripGateStep.LOCATION_RATIONALE
+        }
         val needsNotif = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !hasPermission(context, Manifest.permission.POST_NOTIFICATIONS)
         if (needsNotif) return TripGateStep.NOTIFICATION_RATIONALE
@@ -113,6 +140,7 @@ fun TripConsentFlowScreen(
                 onAllReadyStartTrip()
             }
         } else {
+            deniedReason = PermissionDeniedReason.NOTIFICATION_DENIED
             step = TripGateStep.PERMISSION_DENIED
         }
     }
@@ -122,7 +150,14 @@ fun TripConsentFlowScreen(
     ) { results ->
         val fineGranted = results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-        if (!fineGranted) {
+        val coarseGranted = results[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+        val failureReason = classifyLocationDeniedReason(
+            coarseGranted = coarseGranted,
+            fineGranted = fineGranted
+        )
+        if (failureReason != null) {
+            deniedReason = failureReason
             step = TripGateStep.PERMISSION_DENIED
             return@rememberLauncherForActivityResult
         }
@@ -180,6 +215,7 @@ fun TripConsentFlowScreen(
             TripGateStep.LOCATION_RATIONALE -> {
                 TripPermissionRationaleContent(
                     isNotificationStep = false,
+                    isCoarseOnly = isCoarseOnlyRationale,
                     onGrantClick = {
                         locationLauncher.launch(
                             arrayOf(
@@ -196,6 +232,7 @@ fun TripConsentFlowScreen(
             TripGateStep.NOTIFICATION_RATIONALE -> {
                 TripPermissionRationaleContent(
                     isNotificationStep = true,
+                    isCoarseOnly = false,
                     onGrantClick = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -209,14 +246,26 @@ fun TripConsentFlowScreen(
             }
 
             TripGateStep.PERMISSION_DENIED -> {
+                val resolvedReason = deniedReason ?: when {
+                    !hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) &&
+                        hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ->
+                        PermissionDeniedReason.LOCATION_COARSE_ONLY
+                    !hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ->
+                        PermissionDeniedReason.LOCATION_ALL_DENIED
+                    else -> PermissionDeniedReason.NOTIFICATION_DENIED
+                }
                 TripPermissionDeniedContent(
+                    deniedReason = resolvedReason,
                     onOpenAppSettings = { openAppDetailsSettings(context) },
                     onRetryCheck = {
                         val fineReady = hasPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
                         val notifReady = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                             hasPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                         when {
-                            !fineReady -> step = TripGateStep.LOCATION_RATIONALE
+                            !fineReady -> {
+                                isCoarseOnlyRationale = hasPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+                                step = TripGateStep.LOCATION_RATIONALE
+                            }
                             !notifReady -> step = TripGateStep.NOTIFICATION_RATIONALE
                             !isDemoMode && !DeviceLocationHelpers.isLocationEnabled(context) ->
                                 step = TripGateStep.LOCATION_SERVICES_OFF
@@ -412,11 +461,22 @@ private fun DisclosureBlock(heading: String, body: String) {
 @Composable
 fun TripPermissionRationaleContent(
     isNotificationStep: Boolean,
+    isCoarseOnly: Boolean = false,
     onGrantClick: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val titleRes = when {
+        isNotificationStep -> R.string.perm_notification_title
+        isCoarseOnly -> R.string.perm_location_coarse_rationale_title
+        else -> R.string.perm_location_title
+    }
+    val bodyRes = when {
+        isNotificationStep -> R.string.perm_notification_rationale
+        isCoarseOnly -> R.string.perm_location_coarse_rationale_body
+        else -> R.string.perm_location_rationale
+    }
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -426,7 +486,13 @@ fun TripPermissionRationaleContent(
         verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
     ) {
         item {
-            InfoCard {
+            InfoCard(
+                modifier = if (!isNotificationStep && isCoarseOnly) {
+                    Modifier.appTestTag("trip_permission_rationale_coarse")
+                } else {
+                    Modifier
+                }
+            ) {
                 Icon(
                     imageVector = if (isNotificationStep) {
                         Icons.Rounded.NotificationsActive
@@ -440,20 +506,12 @@ fun TripPermissionRationaleContent(
                     modifier = Modifier.size(40.dp)
                 )
                 Text(
-                    text = if (isNotificationStep) {
-                        strings.str(R.string.perm_notification_title)
-                    } else {
-                        strings.str(R.string.perm_location_title)
-                    },
+                    text = strings.str(titleRes),
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.semantics { headingSemantics() }
                 )
                 Text(
-                    text = if (isNotificationStep) {
-                        strings.str(R.string.perm_notification_rationale)
-                    } else {
-                        strings.str(R.string.perm_location_rationale)
-                    },
+                    text = strings.str(bodyRes),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -481,12 +539,30 @@ fun TripPermissionRationaleContent(
 
 @Composable
 fun TripPermissionDeniedContent(
+    deniedReason: PermissionDeniedReason = PermissionDeniedReason.LOCATION_ALL_DENIED,
     onOpenAppSettings: () -> Unit,
     onRetryCheck: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val (titleRes, bodyRes, reasonTag) = when (deniedReason) {
+        PermissionDeniedReason.LOCATION_ALL_DENIED -> Triple(
+            R.string.perm_denied_location_all_title,
+            R.string.perm_denied_location_all_body,
+            "perm_denied_reason_location_all"
+        )
+        PermissionDeniedReason.LOCATION_COARSE_ONLY -> Triple(
+            R.string.perm_denied_location_coarse_title,
+            R.string.perm_denied_location_coarse_body,
+            "perm_denied_reason_location_coarse"
+        )
+        PermissionDeniedReason.NOTIFICATION_DENIED -> Triple(
+            R.string.perm_denied_notification_title,
+            R.string.perm_denied_notification_body,
+            "perm_denied_reason_notification"
+        )
+    }
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -496,21 +572,25 @@ fun TripPermissionDeniedContent(
         verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
     ) {
         item {
-            InfoCard {
+            InfoCard(modifier = Modifier.appTestTag(reasonTag)) {
                 Icon(
-                    imageVector = Icons.Rounded.Shield,
+                    imageVector = if (deniedReason == PermissionDeniedReason.NOTIFICATION_DENIED) {
+                        Icons.Rounded.NotificationsActive
+                    } else {
+                        Icons.Rounded.Shield
+                    },
                     contentDescription = strings.str(R.string.cd_warning_icon),
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(40.dp)
                 )
                 Text(
-                    text = strings.str(R.string.perm_denied_title),
+                    text = strings.str(titleRes),
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.semantics { headingSemantics() }
                 )
                 Text(
-                    text = strings.str(R.string.perm_denied_body),
+                    text = strings.str(bodyRes),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -532,7 +612,9 @@ fun TripPermissionDeniedContent(
                 SecondaryButton(
                     text = strings.str(R.string.action_back),
                     onClick = onBack,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .appTestTag("perm_denied_back_button")
                 )
             }
         }

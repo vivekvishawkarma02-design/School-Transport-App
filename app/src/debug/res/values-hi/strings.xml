@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debug_crash_dialog_title">पिछली बार ऐप बंद हुआ था</string>
+    <string name="debug_crash_dialog_subtitle">इस फ़ोन पर डीबग क्रैश लॉग सहेजा गया है। इसमें कोई निजी जानकारी नहीं है।</string>
+    <string name="debug_crash_share">शेयर करें</string>
+    <string name="debug_crash_delete">हटाएँ</string>
+    <string name="debug_crash_icon_cd">डीबग क्रैश रिपोर्ट</string>
+</resources>

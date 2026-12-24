@@ -51,7 +51,8 @@ data class BoardingSyncDiagnostics(
     val writtenDateIst: String = "",
     val hasExpireAtMsField: Boolean = true,
     val hasExpireAtTimestampField: Boolean = false,
-    val isPausedForAccess: Boolean = false
+    val isPausedForAccess: Boolean = false,
+    val trimmedCount: Int = 0
 )
 
 interface ChildBusStatusStore {
@@ -126,6 +127,8 @@ interface PendingMarkQueueStore {
         writtenDateIso: String,
         marksWrittenToday: Int
     )
+    suspend fun loadTrimmedCount(): Int = 0
+    suspend fun saveTrimmedCount(count: Int) {}
     suspend fun clearAll()
 }
 
@@ -136,6 +139,7 @@ class InMemoryPendingMarkQueueStore : PendingMarkQueueStore {
     private var lastErrorCode: String? = null
     private var writtenDateIso: String = ""
     private var marksWrittenToday: Int = 0
+    private var trimmedCount: Int = 0
 
     override suspend fun loadPendingOps(): List<PendingMarkOp> = ops
 
@@ -169,6 +173,12 @@ class InMemoryPendingMarkQueueStore : PendingMarkQueueStore {
         this.marksWrittenToday = marksWrittenToday
     }
 
+    override suspend fun loadTrimmedCount(): Int = trimmedCount
+
+    override suspend fun saveTrimmedCount(count: Int) {
+        this.trimmedCount = count.coerceAtLeast(0)
+    }
+
     override suspend fun clearAll() {
         ops = emptyList()
         cached.clear()
@@ -176,6 +186,7 @@ class InMemoryPendingMarkQueueStore : PendingMarkQueueStore {
         lastErrorCode = null
         writtenDateIso = ""
         marksWrittenToday = 0
+        trimmedCount = 0
     }
 }
 
@@ -227,34 +238,8 @@ class DataStorePendingMarkQueueStore(context: Context) : PendingMarkQueueStore {
     }
 
     override suspend fun savePendingOps(ops: List<PendingMarkOp>) {
-        val arr = JSONArray()
-        for (op in ops) {
-            arr.put(
-                JSONObject().apply {
-                    put("docId", op.docId)
-                    put("orgId", op.orgId)
-                    put("busKey", op.busKey)
-                    put("childKey", op.childKey)
-                    put("date", op.date)
-                    put("shift", op.shift.name)
-                    put("tripId", op.tripId)
-                    put("driverUid", op.driverUid)
-                    put("opType", op.opType.name)
-                    put("status", op.status.name)
-                    op.boardedAtMs?.let { put("boardedAtMs", it) }
-                    op.boardedStopOrder?.let { put("boardedStopOrder", it) }
-                    op.droppedAtMs?.let { put("droppedAtMs", it) }
-                    op.droppedStopOrder?.let { put("droppedStopOrder", it) }
-                    put("updatedAtMs", op.updatedAtMs)
-                    put("expireAtMs", op.expireAtMs)
-                    put("attempts", op.attempts)
-                    put("nextRetryAtMs", op.nextRetryAtMs)
-                    op.lastError?.let { put("lastError", it) }
-                    put("includeExpireAtTimestamp", op.includeExpireAtTimestamp)
-                }
-            )
-        }
-        store.edit { prefs -> prefs[KEY_PENDING_OPS] = arr.toString() }
+        val encoded = encodePendingOpsJson(ops)
+        store.edit { prefs -> prefs[KEY_PENDING_OPS] = encoded }
     }
 
     override suspend fun loadCachedRecords(busKey: String, dateIso: String): List<ChildBusStatusRecord> {
@@ -359,6 +344,13 @@ class DataStorePendingMarkQueueStore(context: Context) : PendingMarkQueueStore {
         }
     }
 
+    override suspend fun loadTrimmedCount(): Int =
+        (store.data.first()[KEY_TRIMMED_COUNT] ?: 0).coerceAtLeast(0)
+
+    override suspend fun saveTrimmedCount(count: Int) {
+        store.edit { prefs -> prefs[KEY_TRIMMED_COUNT] = count.coerceAtLeast(0) }
+    }
+
     override suspend fun clearAll() {
         store.edit { prefs -> prefs.clear() }
     }
@@ -371,13 +363,46 @@ class DataStorePendingMarkQueueStore(context: Context) : PendingMarkQueueStore {
         private val KEY_LAST_ERROR = stringPreferencesKey("last_error")
         private val KEY_WRITTEN_DATE = stringPreferencesKey("written_date")
         private val KEY_MARKS_WRITTEN_TODAY = intPreferencesKey("marks_written_today")
+        private val KEY_TRIMMED_COUNT = intPreferencesKey("boarding_trimmed_count")
+
+        internal fun encodePendingOpJsonObject(op: PendingMarkOp): JSONObject =
+            JSONObject().apply {
+                put("docId", op.docId)
+                put("orgId", op.orgId)
+                put("busKey", op.busKey)
+                put("childKey", op.childKey)
+                put("date", op.date)
+                put("shift", op.shift.name)
+                put("tripId", op.tripId)
+                put("driverUid", op.driverUid)
+                put("opType", op.opType.name)
+                put("status", op.status.name)
+                op.boardedAtMs?.let { put("boardedAtMs", it) }
+                op.boardedStopOrder?.let { put("boardedStopOrder", it) }
+                op.droppedAtMs?.let { put("droppedAtMs", it) }
+                op.droppedStopOrder?.let { put("droppedStopOrder", it) }
+                put("updatedAtMs", op.updatedAtMs)
+                put("expireAtMs", op.expireAtMs)
+                put("attempts", op.attempts)
+                put("nextRetryAtMs", op.nextRetryAtMs)
+                op.lastError?.let { put("lastError", it) }
+                put("includeExpireAtTimestamp", op.includeExpireAtTimestamp)
+            }
+
+        internal fun encodePendingOpsJson(ops: List<PendingMarkOp>): String {
+            val arr = JSONArray()
+            for (op in ops) {
+                arr.put(encodePendingOpJsonObject(op))
+            }
+            return arr.toString()
+        }
     }
 }
 
 /**
  * Whitelisted Firestore writer #3 for childBusStatus/{childKey}_{yyyyMMdd}.
- * Handles single-get daily reads, local DataStore offline queue, coalescing by docId,
- * backoff retries, and strict CREATE vs UPDATE field sets per contract.
+ * Handles single-get daily reads, local DataStore offline queue (with entry + 1 MB UTF-8 bounds),
+ * coalescing by docId, backoff retries, and strict CREATE vs UPDATE field sets per contract.
  */
 class ChildBusStatusRepository(
     private val store: ChildBusStatusStore,
@@ -389,7 +414,10 @@ class ChildBusStatusRepository(
     private val writeExpireAtTimestampProvider: () -> Boolean = { false },
     private val timestampFactory: (Long) -> Any = { ms -> Timestamp(Date(ms)) },
     private val isUploadPausedProvider: () -> Boolean = { false },
-    private val onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit = { _, _ -> }
+    private val onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit = { _, _ -> },
+    private val activeTripIdProvider: () -> String? = { null },
+    private val maxPendingOps: Int = DEFAULT_MAX_PENDING_OPS,
+    private val maxPendingBytes: Int = DEFAULT_MAX_PENDING_BYTES
 ) {
     private val mutex = Mutex()
 
@@ -398,8 +426,13 @@ class ChildBusStatusRepository(
 
     suspend fun initializeDiagnostics() {
         mutex.withLock {
-            val ops = queueStore.loadPendingOps()
+            val loaded = queueStore.loadPendingOps()
+            val ops = applyQueueBoundsLocked(loaded)
+            if (ops.size != loaded.size) {
+                queueStore.savePendingOps(ops)
+            }
             val (lastSync, lastErr, written) = queueStore.loadDiagnosticsMeta()
+            val trimmed = queueStore.loadTrimmedCount()
             val todayIso = IstDateClassifier.todayIst(timeProvider.nowMs()).toIsoString()
             _diagnostics.value = BoardingSyncDiagnostics(
                 pendingCount = ops.size,
@@ -410,7 +443,8 @@ class ChildBusStatusRepository(
                 writtenDateIst = todayIso,
                 hasExpireAtMsField = true,
                 hasExpireAtTimestampField = writeExpireAtTimestampProvider(),
-                isPausedForAccess = isUploadPausedProvider()
+                isPausedForAccess = isUploadPausedProvider(),
+                trimmedCount = trimmed
             )
         }
     }
@@ -520,8 +554,9 @@ class ChildBusStatusRepository(
             )
         }
 
-        val updatedOpsList = existingOps.values.toList()
+        val updatedOpsList = applyQueueBoundsLocked(existingOps.values.toList())
         queueStore.savePendingOps(updatedOpsList)
+        val trimmedTotal = queueStore.loadTrimmedCount()
 
         val updatedRecords = applyOpsToRecords(
             base = currentRecords,
@@ -530,7 +565,11 @@ class ChildBusStatusRepository(
             dateIso = dateIso
         )
         saveCachedRecordsLocked(bus.busKey, dateIso, updatedRecords, activeShift)
-        refreshDiagnosticsLocked(updatedOpsList, lastErrorOverride = _diagnostics.value.lastErrorCode)
+        refreshDiagnosticsLocked(
+            ops = updatedOpsList,
+            lastErrorOverride = _diagnostics.value.lastErrorCode,
+            trimmedCountOverride = trimmedTotal
+        )
 
         if (isOnlineProvider() && !isUploadPausedProvider() && updatedOpsList.isNotEmpty()) {
             return@withLock flushQueueInternalLocked(bus.busKey, dateIso, updatedRecords, forceRetry = true, activeShift = activeShift)
@@ -726,6 +765,7 @@ class ChildBusStatusRepository(
         val errorToStore = if (remainingOps.isEmpty()) null else latestError ?: _diagnostics.value.lastErrorCode
         queueStore.saveDiagnosticsMeta(syncStamp, errorToStore, todayIso, newWrittenTotal)
 
+        val trimmedCount = queueStore.loadTrimmedCount()
         _diagnostics.value = BoardingSyncDiagnostics(
             pendingCount = remainingOps.size,
             failedCount = remainingOps.count { !it.lastError.isNullOrBlank() && it.attempts > 0 },
@@ -736,7 +776,8 @@ class ChildBusStatusRepository(
             writtenDateIst = todayIso,
             hasExpireAtMsField = true,
             hasExpireAtTimestampField = writeExpireAtTimestampProvider(),
-            isPausedForAccess = pausedByPermission || isUploadPausedProvider()
+            isPausedForAccess = pausedByPermission || isUploadPausedProvider(),
+            trimmedCount = trimmedCount
         )
         return updatedRecords
     }
@@ -755,14 +796,39 @@ class ChildBusStatusRepository(
         }
     }
 
-    private fun refreshDiagnosticsLocked(ops: List<PendingMarkOp>, lastErrorOverride: String?) {
+    private fun refreshDiagnosticsLocked(
+        ops: List<PendingMarkOp>,
+        lastErrorOverride: String?,
+        trimmedCountOverride: Int = _diagnostics.value.trimmedCount
+    ) {
         _diagnostics.value = _diagnostics.value.copy(
             pendingCount = ops.size,
             failedCount = ops.count { !it.lastError.isNullOrBlank() && it.attempts > 0 },
             lastErrorCode = if (ops.isEmpty()) null else lastErrorOverride,
             hasExpireAtTimestampField = writeExpireAtTimestampProvider(),
-            isPausedForAccess = isUploadPausedProvider()
+            isPausedForAccess = isUploadPausedProvider(),
+            trimmedCount = trimmedCountOverride
         )
+    }
+
+    private suspend fun applyQueueBoundsLocked(input: List<PendingMarkOp>): List<PendingMarkOp> {
+        val result = boundPendingOps(
+            ops = input,
+            activeTripId = activeTripIdProvider(),
+            maxEntries = maxPendingOps,
+            maxBytes = maxPendingBytes
+        )
+        if (result.evictedCount > 0) {
+            val updatedTrimmed = queueStore.loadTrimmedCount() + result.evictedCount
+            queueStore.saveTrimmedCount(updatedTrimmed)
+            CrashReporter.recordNonFatal(
+                tag = "BoardingQueue",
+                errorCode = "OFFLINE_QUEUE_TRIMMED_${result.reason}_${result.evictedCount}",
+                operation = "queue_trim",
+                rawPathOrHint = "boarding_pending_queue"
+            )
+        }
+        return result.kept
     }
 
     private fun matchesOpRecord(rec: ChildBusStatusRecord, op: PendingMarkOp): Boolean {
@@ -922,5 +988,95 @@ class ChildBusStatusRepository(
 
     companion object {
         private const val OPERATION_TIMEOUT_MS = 10_000L
+        const val DEFAULT_MAX_PENDING_OPS = 500
+        const val DEFAULT_MAX_PENDING_BYTES = 1_048_576
+
+        internal data class BoardingQueueTrimResult(
+            val kept: List<PendingMarkOp>,
+            val evictedCount: Int,
+            val reason: String
+        )
+
+        internal fun boundPendingOps(
+            ops: List<PendingMarkOp>,
+            activeTripId: String? = null,
+            maxEntries: Int = DEFAULT_MAX_PENDING_OPS,
+            maxBytes: Int = DEFAULT_MAX_PENDING_BYTES
+        ): BoardingQueueTrimResult {
+            if (ops.isEmpty()) return BoardingQueueTrimResult(emptyList(), 0, "NONE")
+            val effectiveMaxEntries = maxEntries.coerceAtLeast(1)
+            val effectiveMaxBytes = maxBytes.coerceAtLeast(256)
+            val initialBytes = DataStorePendingMarkQueueStore.encodePendingOpsJson(ops).toByteArray(Charsets.UTF_8).size
+            val overCount = ops.size > effectiveMaxEntries
+            val overBytes = initialBytes > effectiveMaxBytes
+            if (!overCount && !overBytes) {
+                return BoardingQueueTrimResult(ops, 0, "NONE")
+            }
+
+            val reason = when {
+                overCount && overBytes -> "COUNT_AND_BYTES"
+                overCount -> "COUNT_CAP"
+                else -> "BYTE_CAP"
+            }
+
+            val activeId = activeTripId?.takeIf { it.isNotBlank() }
+            val newestTripId = ops.filter { it.tripId.isNotBlank() }
+                .maxWithOrNull(compareBy<PendingMarkOp> { it.updatedAtMs }.thenBy { it.docId })
+                ?.tripId
+            val newestDocId = ops.maxWithOrNull(
+                compareBy<PendingMarkOp> { it.updatedAtMs }.thenBy { it.docId }
+            )?.docId
+
+            fun isProtected(op: PendingMarkOp): Boolean =
+                (activeId != null && op.tripId == activeId) ||
+                    (newestTripId != null && op.tripId == newestTripId) ||
+                    (op.docId == newestDocId)
+
+            val nonProtectedSorted = ops.filterNot { isProtected(it) }.sortedWith(
+                compareBy<PendingMarkOp> { it.updatedAtMs }.thenBy { it.docId }
+            )
+            val protectedNonNewestSorted = ops.filter { isProtected(it) && it.docId != newestDocId }.sortedWith(
+                compareBy<PendingMarkOp> { it.updatedAtMs }.thenBy { it.docId }
+            )
+
+            // Evict oldest non-protected entries first; only evict protected (never newest) if still over bounds
+            val evictionOrder = nonProtectedSorted + protectedNonNewestSorted
+            val remaining = ops.toMutableList()
+            var evicted = 0
+
+            if (remaining.size > effectiveMaxEntries) {
+                val needToDrop = (remaining.size - effectiveMaxEntries).coerceAtMost(evictionOrder.size)
+                val toDropIds = evictionOrder.take(needToDrop).mapTo(HashSet()) { it.docId }
+                val before = remaining.size
+                remaining.removeAll { it.docId in toDropIds }
+                evicted += (before - remaining.size)
+            }
+
+            var currentBytes = DataStorePendingMarkQueueStore.encodePendingOpsJson(remaining).toByteArray(Charsets.UTF_8).size
+            if (currentBytes > effectiveMaxBytes && remaining.size > 1) {
+                val stillRemainingIds = remaining.mapTo(HashSet()) { it.docId }
+                val byteCandidates = evictionOrder.filter { it.docId in stillRemainingIds }
+                val itemBytes = remaining.associate { op ->
+                    op.docId to (DataStorePendingMarkQueueStore.encodePendingOpJsonObject(op).toString().toByteArray(Charsets.UTF_8).size + 1)
+                }
+                var idx = 0
+                while (currentBytes > effectiveMaxBytes && remaining.size > 1 && idx < byteCandidates.size) {
+                    val dropBatchIds = HashSet<String>()
+                    var estimatedReduction = 0
+                    while (idx < byteCandidates.size && remaining.size - dropBatchIds.size > 1 && (currentBytes - estimatedReduction) > effectiveMaxBytes) {
+                        val candidate = byteCandidates[idx++]
+                        dropBatchIds.add(candidate.docId)
+                        estimatedReduction += (itemBytes[candidate.docId] ?: 256)
+                    }
+                    if (dropBatchIds.isEmpty()) break
+                    val before = remaining.size
+                    remaining.removeAll { it.docId in dropBatchIds }
+                    evicted += (before - remaining.size)
+                    currentBytes = DataStorePendingMarkQueueStore.encodePendingOpsJson(remaining).toByteArray(Charsets.UTF_8).size
+                }
+            }
+
+            return BoardingQueueTrimResult(remaining, evicted, reason)
+        }
     }
 }

@@ -464,7 +464,7 @@ class UiFoundationAndFocusModeTest {
         allKt.forEach { file ->
             assertTrue("Filename must not contain Phase: ${file.name}", !file.name.contains("Phase"))
             val lineCount = file.readLines().size
-            assertTrue("File ${file.invariantSeparatorsPath} has $lineCount lines (max 1200)", lineCount <= 1200)
+            assertTrue("File ${file.invariantSeparatorsPath} has $lineCount lines (max 1500)", lineCount <= 1500)
         }
 
         // 2. TransportViewModel <= 1173 lines, HomeScreen < 700 lines

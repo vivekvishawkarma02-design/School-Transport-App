@@ -133,7 +133,8 @@ class TransportViewModel(
         writeExpireAtTimestampProvider = { configState.value.writeExpireAtTimestamp },
         isUploadPausedProvider = { accessMonitor.state.value.isPausedForAccess },
         onWritePermissionDenied = { orgId, path -> accessMonitor.onWritePermissionDenied(orgId, path) },
-        contractV11EnabledProvider = { configState.value.busContractV11Enabled }
+        contractV11EnabledProvider = { configState.value.busContractV11Enabled },
+        activeTripIdProvider = { tripStateMachine.state.value.takeIf { it.isTripActiveOrStarting }?.tripId }
     )
     private val linkRepository get() = repos.linkRepository
     private val firestoreLiveRepository get() = repos.firestoreLiveRepository
@@ -228,6 +229,9 @@ class TransportViewModel(
 
     private val _isFinishingTripFromScreen = MutableStateFlow(false)
     val isFinishingTripFromScreen: StateFlow<Boolean> = _isFinishingTripFromScreen.asStateFlow()
+
+    private val _isRetryingEndSync = MutableStateFlow(false)
+    val isRetryingEndSync: StateFlow<Boolean> = _isRetryingEndSync.asStateFlow()
 
     private val completedSummaryMutex = Mutex()
     private var lastHandledCompletedTripKey: String? = null
@@ -552,7 +556,12 @@ class TransportViewModel(
         saved
     }
 
-    fun endRunningTrip(onlineMessage: String, offlineQueuedMessage: String, onFinished: (Boolean) -> Unit = {}) {
+    fun endRunningTrip(
+        onlineMessage: String,
+        offlineQueuedMessage: String,
+        permanentFailureMessage: String = "",
+        onFinished: (Boolean) -> Unit = {}
+    ) {
         viewModelScope.launch {
             _isFinishingTripFromScreen.value = true
             try {
@@ -566,6 +575,8 @@ class TransportViewModel(
                 val writeResult = res.getOrNull()
                 if (writeResult is BusLiveWriteResult.QueuedOfflineEnd) {
                     showBanner(offlineQueuedMessage)
+                } else if (res.isFailure && permanentFailureMessage.isNotBlank()) {
+                    showBanner(permanentFailureMessage)
                 } else if (res.isSuccess) {
                     showBanner(onlineMessage)
                 }
@@ -579,6 +590,41 @@ class TransportViewModel(
                 onFinished(producedSummary)
             } finally {
                 _isFinishingTripFromScreen.value = false
+            }
+        }
+    }
+
+    fun retryPermanentEndTripSync(
+        successMessage: String,
+        offlineQueuedMessage: String,
+        exhaustedMessage: String,
+        failedMessage: String
+    ) {
+        if (_isRetryingEndSync.value) return
+        viewModelScope.launch {
+            _isRetryingEndSync.value = true
+            try {
+                val isDemo = !isUsingFirestoreForCurrentSession()
+                val res = tripStateMachine.retryPermanentEndSync(
+                    buses = dataState.value.buses,
+                    repository = if (isDemo) demoLiveRepository else activeLiveRepository(),
+                    isDemoGuest = isDemo
+                )
+                val writeResult = res.getOrNull()
+                when {
+                    writeResult is BusLiveWriteResult.QueuedOfflineEnd -> showBanner(offlineQueuedMessage)
+                    res.isSuccess -> showBanner(successMessage)
+                    else -> {
+                        val pending = tripStateMachine.state.value.permanentEndSyncFailure
+                        if (pending != null && pending.retryAttempts >= com.example.data.TripStateMachine.MAX_PERMANENT_END_RETRIES) {
+                            showBanner(exhaustedMessage)
+                        } else {
+                            showBanner(failedMessage)
+                        }
+                    }
+                }
+            } finally {
+                _isRetryingEndSync.value = false
             }
         }
     }

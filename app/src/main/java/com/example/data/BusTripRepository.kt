@@ -46,7 +46,8 @@ data class TripHistoryDiagnostics(
     val totalTripsWritten: Int = 0,
     val lastSyncTimeMs: Long? = null,
     val lastErrorCode: String? = null,
-    val isPausedForAccess: Boolean = false
+    val isPausedForAccess: Boolean = false,
+    val trimmedCount: Int = 0
 )
 
 interface BusTripStore {
@@ -104,6 +105,8 @@ interface TripHistoryLocalStore {
     suspend fun saveCachedHistory(busKey: String, trips: List<BusTripSummary>)
     suspend fun loadMeta(): Triple<Int, Long?, String?>
     suspend fun saveMeta(totalWritten: Int, lastSyncMs: Long?, lastError: String?)
+    suspend fun loadTrimmedCount(): Int = 0
+    suspend fun saveTrimmedCount(count: Int) {}
     suspend fun clearAll()
 }
 
@@ -113,6 +116,7 @@ class InMemoryTripHistoryLocalStore : TripHistoryLocalStore {
     private var totalWritten: Int = 0
     private var lastSyncMs: Long? = null
     private var lastError: String? = null
+    private var trimmedCount: Int = 0
 
     override suspend fun loadPendingTrips(): List<BusTripSummary> = pending
 
@@ -136,12 +140,19 @@ class InMemoryTripHistoryLocalStore : TripHistoryLocalStore {
         this.lastError = lastError
     }
 
+    override suspend fun loadTrimmedCount(): Int = trimmedCount
+
+    override suspend fun saveTrimmedCount(count: Int) {
+        this.trimmedCount = count.coerceAtLeast(0)
+    }
+
     override suspend fun clearAll() {
         pending = emptyList()
         cachedByBus.clear()
         totalWritten = 0
         lastSyncMs = null
         lastError = null
+        trimmedCount = 0
     }
 }
 
@@ -190,49 +201,18 @@ class DataStoreTripHistoryLocalStore(context: Context) : TripHistoryLocalStore {
         }
     }
 
+    override suspend fun loadTrimmedCount(): Int =
+        (store.data.first()[KEY_TRIMMED_COUNT] ?: 0).coerceAtLeast(0)
+
+    override suspend fun saveTrimmedCount(count: Int) {
+        store.edit { prefs -> prefs[KEY_TRIMMED_COUNT] = count.coerceAtLeast(0) }
+    }
+
     override suspend fun clearAll() {
         store.edit { prefs -> prefs.clear() }
     }
 
-    private fun encodeTripList(trips: List<BusTripSummary>): String {
-        val arr = JSONArray()
-        for (trip in trips) {
-            arr.put(
-                JSONObject().apply {
-                    put("orgId", trip.orgId)
-                    put("busKey", trip.busKey)
-                    put("tripId", trip.tripId)
-                    put("driverUid", trip.driverUid)
-                    put("shift", trip.shift.name)
-                    put("date", trip.date)
-                    put("startedAtMs", trip.startedAtMs)
-                    put("endedAtMs", trip.endedAtMs)
-                    put("endedBy", trip.endedBy.name)
-                    put("distanceKm", trip.distanceKm)
-                    put("pingsSent", trip.pingsSent)
-                    put("boardedCount", trip.boardedCount)
-                    put("droppedCount", trip.droppedCount)
-                    put("absentCount", trip.absentCount)
-                    put("expireAtMs", trip.expireAtMs)
-                    put("isPendingUpload", trip.isPendingUpload)
-                    put("hasStopCoordinates", trip.hasStopCoordinates)
-                    put("includeExpireAtTimestamp", trip.includeExpireAtTimestamp)
-                    val stopsArr = JSONArray()
-                    for (stop in trip.stopsReached) {
-                        stopsArr.put(
-                            JSONObject().apply {
-                                put("order", stop.order)
-                                put("arrivedAtMs", stop.arrivedAtMs)
-                                stop.departedAtMs?.let { put("departedAtMs", it) }
-                            }
-                        )
-                    }
-                    put("stopsReached", stopsArr)
-                }
-            )
-        }
-        return arr.toString()
-    }
+    private fun encodeTripList(trips: List<BusTripSummary>): String = encodeTripListJson(trips)
 
     private fun decodeTripList(raw: String): List<BusTripSummary> = try {
         val arr = JSONArray(raw)
@@ -295,13 +275,55 @@ class DataStoreTripHistoryLocalStore(context: Context) : TripHistoryLocalStore {
         private val KEY_TOTAL_WRITTEN = intPreferencesKey("total_trips_written")
         private val KEY_LAST_SYNC_MS = longPreferencesKey("trips_last_sync_ms")
         private val KEY_LAST_ERROR = stringPreferencesKey("trips_last_error")
+        private val KEY_TRIMMED_COUNT = intPreferencesKey("trips_trimmed_count")
+
+        internal fun encodeTripJsonObject(trip: BusTripSummary): JSONObject =
+            JSONObject().apply {
+                put("orgId", trip.orgId)
+                put("busKey", trip.busKey)
+                put("tripId", trip.tripId)
+                put("driverUid", trip.driverUid)
+                put("shift", trip.shift.name)
+                put("date", trip.date)
+                put("startedAtMs", trip.startedAtMs)
+                put("endedAtMs", trip.endedAtMs)
+                put("endedBy", trip.endedBy.name)
+                put("distanceKm", trip.distanceKm)
+                put("pingsSent", trip.pingsSent)
+                put("boardedCount", trip.boardedCount)
+                put("droppedCount", trip.droppedCount)
+                put("absentCount", trip.absentCount)
+                put("expireAtMs", trip.expireAtMs)
+                put("isPendingUpload", trip.isPendingUpload)
+                put("hasStopCoordinates", trip.hasStopCoordinates)
+                put("includeExpireAtTimestamp", trip.includeExpireAtTimestamp)
+                val stopsArr = JSONArray()
+                for (stop in trip.stopsReached) {
+                    stopsArr.put(
+                        JSONObject().apply {
+                            put("order", stop.order)
+                            put("arrivedAtMs", stop.arrivedAtMs)
+                            stop.departedAtMs?.let { put("departedAtMs", it) }
+                        }
+                    )
+                }
+                put("stopsReached", stopsArr)
+            }
+
+        internal fun encodeTripListJson(trips: List<BusTripSummary>): String {
+            val arr = JSONArray()
+            for (trip in trips) {
+                arr.put(encodeTripJsonObject(trip))
+            }
+            return arr.toString()
+        }
     }
 }
 
 /**
  * Whitelisted Firestore writer #4 for organisations/{orgId}/busTrips/{busKey}_{tripId}.
  * CREATE-only once per trip (idempotent by deterministic docId {busKey}_{tripId}),
- * offline-queued via DataStore, and single-get 7-day history query (no snapshot listener).
+ * offline-queued via DataStore with entry + 1 MB UTF-8 size bounds, and single-get 7-day history query.
  */
 class BusTripRepository(
     private val store: BusTripStore,
@@ -313,7 +335,10 @@ class BusTripRepository(
     private val timestampFactory: (Long) -> Any = { ms -> Timestamp(Date(ms)) },
     private val isUploadPausedProvider: () -> Boolean = { false },
     private val onWritePermissionDenied: (orgId: String, collectionPath: String) -> Unit = { _, _ -> },
-    private val contractV11EnabledProvider: () -> Boolean = { false }
+    private val contractV11EnabledProvider: () -> Boolean = { false },
+    private val activeTripIdProvider: () -> String? = { null },
+    private val maxPendingTrips: Int = DEFAULT_MAX_PENDING_TRIPS,
+    private val maxPendingBytes: Int = DEFAULT_MAX_PENDING_BYTES
 ) {
     private val mutex = Mutex()
 
@@ -322,14 +347,20 @@ class BusTripRepository(
 
     suspend fun initializeDiagnostics() {
         mutex.withLock {
-            val pending = localStore.loadPendingTrips()
+            val loaded = localStore.loadPendingTrips()
+            val bounded = applyQueueBoundsLocked(loaded)
+            if (bounded.size != loaded.size) {
+                localStore.savePendingTrips(bounded)
+            }
             val (total, lastSync, lastErr) = localStore.loadMeta()
+            val trimmed = localStore.loadTrimmedCount()
             _diagnostics.value = TripHistoryDiagnostics(
-                pendingTripsCount = pending.size,
+                pendingTripsCount = bounded.size,
                 totalTripsWritten = total,
                 lastSyncTimeMs = lastSync,
                 lastErrorCode = lastErr,
-                isPausedForAccess = isUploadPausedProvider()
+                isPausedForAccess = isUploadPausedProvider(),
+                trimmedCount = trimmed
             )
         }
     }
@@ -346,11 +377,13 @@ class BusTripRepository(
             includeExpireAtTimestamp = prev?.includeExpireAtTimestamp ?: writeExpireAtTimestampProvider()
         )
         pendingList[withPendingFlag.docId] = withPendingFlag
-        localStore.savePendingTrips(pendingList.values.toList())
+        val bounded = applyQueueBoundsLocked(pendingList.values.toList())
+        localStore.savePendingTrips(bounded)
         prependToLocalCacheLocked(withPendingFlag)
         _diagnostics.value = _diagnostics.value.copy(
-            pendingTripsCount = pendingList.size,
-            isPausedForAccess = isUploadPausedProvider()
+            pendingTripsCount = bounded.size,
+            isPausedForAccess = isUploadPausedProvider(),
+            trimmedCount = localStore.loadTrimmedCount()
         )
 
         if (isOnlineProvider() && !isUploadPausedProvider()) {
@@ -489,9 +522,31 @@ class BusTripRepository(
             totalTripsWritten = totalWritten,
             lastSyncTimeMs = lastSyncMs,
             lastErrorCode = if (remaining.isEmpty()) null else lastErr,
-            isPausedForAccess = pausedByPermission || isUploadPausedProvider()
+            isPausedForAccess = pausedByPermission || isUploadPausedProvider(),
+            trimmedCount = localStore.loadTrimmedCount()
         )
         return uploadedAny || remaining.isEmpty()
+    }
+
+    private suspend fun applyQueueBoundsLocked(input: List<BusTripSummary>): List<BusTripSummary> {
+        val result = boundPendingTrips(
+            trips = input,
+            activeTripId = activeTripIdProvider(),
+            maxEntries = maxPendingTrips,
+            maxBytes = maxPendingBytes
+        )
+        if (result.evictedCount > 0) {
+            val prevTrimmed = localStore.loadTrimmedCount()
+            val updatedTrimmed = prevTrimmed + result.evictedCount
+            localStore.saveTrimmedCount(updatedTrimmed)
+            CrashReporter.recordNonFatal(
+                tag = "BusTripQueue",
+                errorCode = "OFFLINE_QUEUE_TRIMMED_${result.reason}_${result.evictedCount}",
+                operation = "queue_trim",
+                rawPathOrHint = "bus_trips_pending_queue"
+            )
+        }
+        return result.kept
     }
 
     private suspend fun prependToLocalCacheLocked(trip: BusTripSummary) {
@@ -563,5 +618,98 @@ class BusTripRepository(
 
     companion object {
         private const val OPERATION_TIMEOUT_MS = 10_000L
+        const val DEFAULT_MAX_PENDING_TRIPS = 200
+        const val DEFAULT_MAX_PENDING_BYTES = 1_048_576
+
+        internal data class TripQueueTrimResult(
+            val kept: List<BusTripSummary>,
+            val evictedCount: Int,
+            val reason: String
+        )
+
+        internal fun boundPendingTrips(
+            trips: List<BusTripSummary>,
+            activeTripId: String? = null,
+            maxEntries: Int = DEFAULT_MAX_PENDING_TRIPS,
+            maxBytes: Int = DEFAULT_MAX_PENDING_BYTES
+        ): TripQueueTrimResult {
+            if (trips.isEmpty()) return TripQueueTrimResult(emptyList(), 0, "NONE")
+            val effectiveMaxEntries = maxEntries.coerceAtLeast(1)
+            val effectiveMaxBytes = maxBytes.coerceAtLeast(256)
+            val initialBytes = DataStoreTripHistoryLocalStore.encodeTripListJson(trips).toByteArray(Charsets.UTF_8).size
+            val overCount = trips.size > effectiveMaxEntries
+            val overBytes = initialBytes > effectiveMaxBytes
+            if (!overCount && !overBytes) {
+                return TripQueueTrimResult(trips, 0, "NONE")
+            }
+
+            val reason = when {
+                overCount && overBytes -> "COUNT_AND_BYTES"
+                overCount -> "COUNT_CAP"
+                else -> "BYTE_CAP"
+            }
+
+            val activeId = activeTripId?.takeIf { it.isNotBlank() }
+            val newestDocId = trips.maxWithOrNull(
+                compareBy<BusTripSummary> { maxOf(it.endedAtMs, it.startedAtMs) }
+                    .thenBy { it.startedAtMs }
+                    .thenBy { it.docId }
+            )?.docId
+
+            fun isProtected(t: BusTripSummary): Boolean =
+                (activeId != null && t.tripId == activeId) || (t.docId == newestDocId)
+
+            val nonProtectedSorted = trips.filterNot { isProtected(it) }.sortedWith(
+                compareBy<BusTripSummary> { it.endedAtMs }
+                    .thenBy { it.startedAtMs }
+                    .thenBy { it.docId }
+            )
+            val protectedNonNewestSorted = trips.filter { isProtected(it) && it.docId != newestDocId }.sortedWith(
+                compareBy<BusTripSummary> { it.endedAtMs }
+                    .thenBy { it.startedAtMs }
+                    .thenBy { it.docId }
+            )
+
+            // Evict oldest non-protected entries first; only evict protected (never newest) if still over bounds
+            val evictionOrder = nonProtectedSorted + protectedNonNewestSorted
+            val remaining = trips.toMutableList()
+            var evicted = 0
+
+            // Fast batch eviction for count cap
+            if (remaining.size > effectiveMaxEntries) {
+                val needToDrop = (remaining.size - effectiveMaxEntries).coerceAtMost(evictionOrder.size)
+                val toDropIds = evictionOrder.take(needToDrop).mapTo(HashSet()) { it.docId }
+                val before = remaining.size
+                remaining.removeAll { it.docId in toDropIds }
+                evicted += (before - remaining.size)
+            }
+
+            // Byte-cap eviction loop (runs on at most effectiveMaxEntries items, dropping fastest by item size)
+            var currentBytes = DataStoreTripHistoryLocalStore.encodeTripListJson(remaining).toByteArray(Charsets.UTF_8).size
+            if (currentBytes > effectiveMaxBytes && remaining.size > 1) {
+                val stillRemainingIds = remaining.mapTo(HashSet()) { it.docId }
+                val byteCandidates = evictionOrder.filter { it.docId in stillRemainingIds }
+                val itemBytes = remaining.associate { t ->
+                    t.docId to (DataStoreTripHistoryLocalStore.encodeTripJsonObject(t).toString().toByteArray(Charsets.UTF_8).size + 1)
+                }
+                var idx = 0
+                while (currentBytes > effectiveMaxBytes && remaining.size > 1 && idx < byteCandidates.size) {
+                    val dropBatchIds = HashSet<String>()
+                    var estimatedReduction = 0
+                    while (idx < byteCandidates.size && remaining.size - dropBatchIds.size > 1 && (currentBytes - estimatedReduction) > effectiveMaxBytes) {
+                        val candidate = byteCandidates[idx++]
+                        dropBatchIds.add(candidate.docId)
+                        estimatedReduction += (itemBytes[candidate.docId] ?: 256)
+                    }
+                    if (dropBatchIds.isEmpty()) break
+                    val before = remaining.size
+                    remaining.removeAll { it.docId in dropBatchIds }
+                    evicted += (before - remaining.size)
+                    currentBytes = DataStoreTripHistoryLocalStore.encodeTripListJson(remaining).toByteArray(Charsets.UTF_8).size
+                }
+            }
+
+            return TripQueueTrimResult(remaining, evicted, reason)
+        }
     }
 }

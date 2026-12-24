@@ -22,9 +22,9 @@
 | `organisations/{orgId}/busTrips/{busKey}_{tripId}` | Read (`get` 7-day, limit 30), Write (`set` once) | `BusTripRepository.kt:64-98,530-562` | `schemaVersion`, `orgId`, `busKey`, `tripId`, `driverUid`, `shift`, `date`, `startedAtMs`, `endedAtMs`, `endedBy`, `distanceKm`, `pingsSent`, `stopsReached[]` (cap 40; `order`, `arrivedAtMs`, `departedAtMs?`), `boardedCount`, `droppedCount`, `absentCount`, `expireAtMs`, optional `expireAt`, `serverTime` | `driverUid`, ट्रिप समय व कुल दूरी/गिनती (**कोई raw GPS पॉइंट्स नहीं**) | `expireAtMs` = `endedAtMs` + 8 दिन (`expireAt` TTL flag default `false`)। Delete my account पर नहीं हटाए जाते। | `[OWNER TO CONFIRM — firestore.rules Main repo में हैं]` |
 
 ### लोकल स्टोरेज (केवल डिवाइस पर; `allowBackup="false"`)
-- **DataStore (`bus_trip_budget`):** `SharedWriteBudget.kt:20-22` — दैनिक पिंग काउंट, **1** `PersistedActiveTrip`, **1** `PendingEndWrite`।
-- **DataStore (`boarding_marks_cache`):** `ChildBusStatusRepository.kt:40-42` — पेंडिंग बोर्डिंग ops और दिन की कैश की गई सूची।
-- **DataStore (`bus_trip_history_cache`):** `BusTripRepository.kt:40-42` — पेंडिंग ट्रिप सारांश और अधिकतम 30 ट्रिप कैश।
+- **DataStore (`bus_trip_budget`):** `SharedWriteBudget.kt:20-24` — दैनिक पिंग काउंट, **1** `PersistedActiveTrip`, **1** `PendingEndWrite` (`isPermanentFailure`, `retryAttempts <= 3`).
+- **DataStore (`boarding_marks_cache`):** `ChildBusStatusRepository.kt` — पेंडिंग बोर्डिंग ops (**सीमा: 500 entries / 1 MB UTF-8**, सक्रिय ट्रिप सुरक्षित, `trimmed_count` सहित) और दिन की कैश की गई सूची।
+- **DataStore (`bus_trip_history_cache`):** `BusTripRepository.kt` — पेंडिंग ट्रिप सारांश (**सीमा: 200 entries / 1 MB UTF-8**, सक्रिय ट्रिप सुरक्षित, `trimmed_count` सहित) और अधिकतम 30 ट्रिप कैश।
 - **SharedPreferences (`school_transport_driver_prefs`, `MODE_PRIVATE`):** `DriverPreferences.kt:31,94` — भाषा, थीम, चुनी हुई बस, app lock, vibration, Crashlytics opt-in, FLAG_SECURE।
 - **Masked error ring buffer:** `MaskedErrorDiagnosticsStore` — अधिकतम 20 scrubbed त्रुटि कोड (कोई PII नहीं)।
 - **Crashlytics (`CrashReporter.kt:21-70`):** डिफ़ॉल्ट opt-in (Settings में बंद किया जा सकता है; Debug में हमेशा बंद)। केवल scrubbed त्रुटि कोड व संग्रह पैटर्न लॉग होता है; `setUserId` या raw coordinates नहीं।
@@ -86,20 +86,22 @@
 ## 5. लोकेशन, बैटरी और ऑफ़लाइन Queue ऑडिट (भाग 3)
 
 1. **ट्रिप समाप्त/रद्द होने के बाद लोकेशन लेखन नहीं:** `TripStateMachine.endTrip` (`TripStateMachine.kt:988-997`) पहले `locationJob` रद्द करता है और `onStopPlatformService()` बुलाता है, फिर `BusLiveRepository.endTrip` (`BusLiveRepository.kt:281-283`) तुरंत `activeTripGeneration++` और `activeTripId = null` करता है। इसके बाद कोई भी इन-फ़्लाइट पिंग `StaleDiscarded` होकर खारिज हो जाता है। *(Regression test: `LocationBatteryAndEdgeCasesT15Test`)*
-2. **Coarse-only, Location Denied, और `POST_NOTIFICATIONS` Denied:** क्रैश नहीं होता। सभी स्थितियाँ `TripConsentScreen.kt:115-138,211-228` में `TripGateStep.PERMISSION_DENIED` पर जाती हैं और **Open App Settings / Retry / Back** दिखाती हैं। *(सुझाव: भविष्य में Coarse-only और Notification-denied के लिए अलग स्पष्ट संदेश दिखाया जा सकता है।)*
+2. **Coarse-only, Location Denied, और `POST_NOTIFICATIONS` Denied (`T17` अद्यतन):** क्रैश नहीं होता। `TripConsentScreen.kt` अब 3 स्पष्ट, अलग UI स्थितियाँ (`PermissionDeniedReason`: `LOCATION_ALL_DENIED`, `LOCATION_COARSE_ONLY`, `NOTIFICATION_DENIED`) और coarse-only के लिए अलग "Use precise location" मार्गदर्शन दिखाता है, जिनमें **Open App Settings / Retry / Back** बटन हैं।
 3. **Location Request अंतराल व बैटरी सुझाव (`LocationSource.kt:131-138`):**
    - `HIGH_ACCURACY`: `intervalMs = 15_000L` (15 सेकंड), `minUpdateIntervalMillis = 10_000L`, `maxUpdateDelayMillis = 15_000L`
    - `BALANCED`: `intervalMs = 30_000L` (30 सेकंड), `minUpdateIntervalMillis = 10_000L`, `maxUpdateDelayMillis = 30_000L`
-   - **महत्वपूर्ण अवलोकन:** `setMinUpdateDistanceMillis(...)` **सेट नहीं है**, जबकि `PingPolicy` वैसे भी 20s hard floor और 60s (`ping_near_seconds`) / 120s (`ping_far_seconds` / PAID) अंतराल लागू करता है। **सुझाव (कोड नहीं बदला गया):** बैटरी बचाने के लिए भविष्य में `setMinUpdateDistanceMillis(15f)` या अंतराल को 30–60s तक बढ़ाने पर विचार करें।
-4. **Force-stop / Reboot और "अटकी हुई ट्रिप" जोखिम:**
+   - **महत्वपूर्ण अवलोकन:** `setMinUpdateDistanceMillis(...)` सेट नहीं है (`LocationSource.kt` अपरिवर्तित), जबकि `PingPolicy` 20s hard floor और 60s (`ping_near_seconds`) / 120s (`ping_far_seconds` / PAID) अंतराल लागू करता है। बैटरी ऑप्टिमाइज़ेशन (Doze / OEM killer) के लिए ऐप `BatteryOptimizationGuideCard` और Settings में विकल्प देता है (`RELEASE_CHECKLIST_TRANSPORT.md` व `QA_REAL_BUS_TEST.md` देखें)।
+4. **Force-stop / Reboot और स्थायी `endTrip` त्रुटि का समाधान (`T17`):**
    - `BusTripForegroundService` `START_NOT_STICKY` है (`BusTripForegroundService.kt:100,127`) — रीबूट के बाद सेवा अपने-आप चालू नहीं होती।
    - ऐप खुलने पर `TripRecoveryCard` दिखता है। यदि ट्रिप `trip_max_minutes` (डिफ़ॉल्ट 240 मिनट) से अधिक चल चुकी है, तो Resume पर वह अपने-आप `recoverEndLocked` से समाप्त हो जाती है (`TripStateMachine.kt:425-465`)।
-   - **असली गड़बड़ी / जोखिम (`TripStateMachine.kt:1079-1086`):** यदि `repo.endTrip(...)` को `OFFLINE`/`TIMEOUT` के अलावा कोई अन्य त्रुटि (जैसे `PERMISSION_DENIED`) मिले और वह `BusLiveWriteResult.Failure` लौटाए, तब भी स्थानीय राज्य `IDLE` पर चला जाता है और `budget.savePersistedActiveTrip(null)` साफ हो जाता है — जिससे Firestore का `busLive/{busKey}` दस्तावेज़ 10-मिनट stale नियम पूरा होने तक `"RUNNING"` दिख सकता है।
-5. **ऑफ़लाइन Queue की सीमा (क्या अनंत बढ़ सकती है?):**
-   - `BusLiveRepository` (GPS पिंग): **सुरक्षित** — कभी ऑफ़लाइन queue नहीं करता (`OfflineSkipped`, `BusLiveRepository.kt:222-224`)।
-   - `SharedWriteBudget` (`bus_trip_budget`): **सीमित** — केवल **1** `PersistedActiveTrip` और **1** `PendingEndWrite`।
-   - **`ChildBusStatusRepository` (`pending_ops_json`, `ChildBusStatusRepository.kt:523-524`):** एक ही दिन व बच्चे के लिए `docId` से coalesce होता है, **पर अलग-अलग दिनों के लिए कोई अधिकतम सीमा (cap) या eviction नहीं है**। हफ़्तों ऑफ़लाइन रहने या स्थायी `PERMISSION_DENIED` पर सूची बढ़ती रहती है।
-   - **`BusTripRepository` (`pending_trips_json`, `BusTripRepository.kt:348-349`):** **`cached_trips_json` 30 पर सीमित है (`.take(30)`), लेकिन `pending_trips_json` पर कोई सीमा या eviction नहीं है!** लंबे समय तक ऑफ़लाइन/permission-denied रहने पर यह अनंत बढ़ सकती है।
+   - **`endTrip` वर्गीकरण (`BusLiveRepository` & `TripStateMachine`):**
+     - अस्थायी नेटवर्क त्रुटि (`OFFLINE`, `TIMEOUT`, `UNAVAILABLE`): ट्रिप स्थानीय रूप से समाप्त (`IDLE`), सेवा बंद, और 1-slot `PendingEndWrite(isPermanentFailure = false)` ऑनलाइन होने पर auto-flush के लिए सहेजा जाता है।
+     - स्थायी त्रुटि (`PERMISSION_DENIED`, `NO_ACTIVE_DRIVER_MEMBERSHIP`, `UNAUTHENTICATED`, `BUS_NOT_FOUND`, invalid argument आदि): ट्रिप फिर भी **स्थानीय रूप से समाप्त (`IDLE`)** होती है, लोकेशन/सेवा तुरंत बंद होती है, सारांश दिखाया जाता है, और 1-slot `PendingEndWrite(isPermanentFailure = true)` के साथ सरल गैर-तकनीकी संदेश व **Retry (अधिकतम 3 प्रयास backoff सहित)** दिखता है; 3 प्रयास पूरे होने पर Retry रुक जाता है और अनंत लूप नहीं बनता। Demo guest कभी Firestore को नहीं छूता।
+5. **ऑफ़लाइन Queue की सीमा (`T17` में सीमित व सुरक्षित):**
+   - `BusLiveRepository` (GPS पिंग): कभी ऑफ़लाइन queue नहीं करता (`OfflineSkipped`)।
+   - `SharedWriteBudget` (`bus_trip_budget`): **1** `PersistedActiveTrip` और **1** `PendingEndWrite`।
+   - **`ChildBusStatusRepository` (`pending_ops_json`):** `docId` के आधार पर coalesce होता है, और अधिकतम **`500` entries / `1 MB` UTF-8** सीमा लागू है। सीमा पार होने पर सक्रिय (या सबसे नई) ट्रिप के मार्क्स बचाकर सबसे पुराने entries हटाए जाते हैं, `trimmedCount` सहेजकर UI (`Home` / `Link check` / Support Report) में दिखाया जाता है और non-PII `CrashReporter.recordNonFatal` लॉग होता है।
+   - **`BusTripRepository` (`pending_trips_json`):** अधिकतम **`200` entries / `1 MB` UTF-8** सीमा लागू है (और `cached_trips_json` 30 पर सीमित)। सक्रिय (या सबसे नई) ट्रिप को बचाकर पुराने entries हटाए जाते हैं, `trimmedCount` व non-PII non-fatal लॉग रिकॉर्ड होता है।
 
 ---
 
@@ -108,12 +110,12 @@
 | क्षेत्र | `bus_contract_v11_enabled = false` | `bus_contract_v11_enabled = true` | स्थिति |
 |---|---|---|---|
 | `busLive` START / PING / END | 10 legacy keys on END; `lat`/`lng`/`accuracyM`/`speedKmh`/`headingDeg`/`nextStopOrder`/`atStop` `FieldValue.delete()`; `statusCode`/`statusNoteCode` अनुपस्थित (`BusLiveRepository.kt:355-437`) | START/PING में `statusCode` व वैध `statusNoteCode`; END में `statusCode="ENDED"` और `statusNoteCode` delete (**11 keys कुल**) | **मेल खाता है** (`BUS_CONTRACT_V1_1_ADOPTION.md` से) |
-| `childBusStatus` docId | `{childKey}_{yyyyMMdd}` | `{childKey}_{yyyyMMdd}_M` या `_E` (`BoardingStateMachine`) | **मेल खाता है** (v1.1 adoption से); V1 doc अभी पुराना docId ही बताता है |
+| `childBusStatus` docId | `{childKey}_{yyyyMMdd}` | `{childKey}_{yyyyMMdd}_M` या `_E` (`BoardingStateMachine`) | **मेल खाता है** (`DRIVER_DATA_CONTRACT_V1.md` व `BUS_CONTRACT_V1_1_ADOPTION.md` दोनों अद्यतित) |
 | `childBusStatus` UPDATE keys | ठीक 7 keys (`status`, `boardedAtMs`, `boardedStopOrder`, `droppedAtMs`, `droppedStopOrder`, `updatedAtMs`, `serverTime`) (`ChildBusStatusRepository.kt:850-861`) | ठीक 7 keys (अपरिवर्तनीय फ़ील्ड्स कभी नहीं लिखे जाते) | **मेल खाता है** |
-| `childKeys` व `busTrips` count cap | `60` (`BusContractCaps.maxStudentsPerBus(false)`) | `120` (`BusContractCaps.maxStudentsPerBus(true)`) (`BusTripRepository.kt:552`) | **मेल खाता है** (`BUS_CONTRACT_V1_1_ADOPTION.md` से); V1 doc में केवल 60 लिखा है |
+| `childKeys` व `busTrips` count cap | `60` (`BusContractCaps.maxStudentsPerBus(false)`) | `120` (`BusContractCaps.maxStudentsPerBus(true)`) (`BusTripRepository.kt:552`) | **मेल खाता है** (V1 व v1.1 दोनों docs में स्पष्ट) |
 | `busTrips` fields | `schemaVersion`, `orgId`, `busKey`, `tripId`, `driverUid`, `shift`, `date`, `startedAtMs`, `endedAtMs`, `endedBy`, `distanceKm`, `pingsSent`, `stopsReached[]` (cap 40), `boardedCount`, `droppedCount`, `absentCount`, `expireAtMs`, optional `expireAt`, `serverTime` | वही (counts 0..120) | **मेल खाता है** |
-| `OrgJoinRepository` invite collection path | `organisations/{orgId}/inviteCodes/{INV}` (`OrgJoinRepository.kt:77-79`) | वही | **असमानता (Doc):** `DRIVER_DATA_CONTRACT_V1.md:87` में `invites/{CODE}` लिखा है, जबकि असल कोड `inviteCodes/{INV}` लिखता/पढ़ता है |
-| `OrgJoinLogic.buildMemberSetFields` | legacy teacher fields (`teacherProfileCompleted`, `teacherPhotoBase64`, `requestedSubjects`, `requestedClasses`, `assignedClassSubjects`) (`OrgJoinLogic.kt:295-299`) | वही | **अतिरिक्त फ़ील्ड्स (legacy Main schema compat):** V1 transport contract में वर्णित नहीं |
+| `OrgJoinRepository` invite collection path | `organisations/{orgId}/inviteCodes/{INV}` (`OrgJoinRepository.kt:77-79`) | वही | **मेल खाता है** (`DRIVER_DATA_CONTRACT_V1.md` में `inviteCodes/{INV}` ठीक किया गया) |
+| `OrgJoinLogic.buildMemberSetFields` | legacy teacher fields (`teacherProfileCompleted`, `teacherPhotoBase64`, `requestedSubjects`, `requestedClasses`, `assignedClassSubjects`) (`OrgJoinLogic.kt:295-299`) | वही | **मेल खाता है** (`DRIVER_DATA_CONTRACT_V1.md` में legacy compat फ़ील्ड्स दर्ज) |
 | `busSummaries` read-only plan fields | `planTier`/`planValidUntilMs`/`planGraceUntilMs` आदि read-only; कभी नहीं लिखे जाते | वही | **मेल खाता है** |
 
 > कोई भी Firestore फ़ील्ड या नियम इस task में नहीं बदला गया है।

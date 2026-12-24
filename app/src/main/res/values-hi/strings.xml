@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">School Transport</string>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-cpirepor-c096c7ab-e70c-4a6e-a857-45480b7c6954</string>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-cpirepor-c096c7ab-e70c-4a6e-a857-45480b7c6954</string>
 
     <!-- Auth & Splash -->
     <string name="loading_routes">रूट लोड हो रहे हैं…</string>
@@ -160,12 +162,20 @@
     <!-- Location & Notification Permissions -->
     <string name="perm_location_title">सटीक लोकेशन की अनुमति दें</string>
     <string name="perm_location_rationale">अभिभावकों को सही स्टॉप समय दिखाने के लिए स्कूल ट्रांसपोर्ट को केवल ट्रिप चलते समय सटीक GPS लोकेशन चाहिए।</string>
+    <string name="perm_location_coarse_rationale_title">सटीक लोकेशन चालू करें</string>
+    <string name="perm_location_coarse_rationale_body">अभी केवल अनुमानित लोकेशन चालू है। अभिभावकों को सही बस स्टॉप दिखाने के लिए सटीक GPS आवश्यक है।</string>
     <string name="perm_grant_location_button">सटीक लोकेशन अनुमति दें</string>
     <string name="perm_notification_title">ट्रिप नोटिफिकेशन की अनुमति दें</string>
     <string name="perm_notification_rationale">ट्रिप चलते समय एक स्थायी नोटिफिकेशन दिखाना जरूरी है ताकि आप कभी भी लोकेशन रोक सकें।</string>
     <string name="perm_grant_notification_button">नोटिफिकेशन अनुमति दें</string>
     <string name="perm_denied_title">ट्रिप शुरू करने के लिए अनुमति आवश्यक है</string>
     <string name="perm_denied_body">सटीक लोकेशन (या Android 13+ नोटिफिकेशन) की अनुमति नहीं मिली। ऐप सेटिंग्स खोलकर \"ऐप उपयोग के दौरान\" लोकेशन अनुमति दें और वापस आएं।</string>
+    <string name="perm_denied_location_all_title">लोकेशन अनुमति बंद है</string>
+    <string name="perm_denied_location_all_body">लोकेशन अनुमति पूरी तरह बंद है। ऐप सेटिंग्स -&gt; अनुमतियाँ -&gt; लोकेशन में जाकर \"ऐप इस्तेमाल करते समय\" चुनें, फिर वापस आकर पुनः प्रयास करें।</string>
+    <string name="perm_denied_location_coarse_title">सटीक (Precise) लोकेशन बंद है</string>
+    <string name="perm_denied_location_coarse_body">अभी केवल अनुमानित लोकेशन चालू है। ऐप सेटिंग्स -&gt; अनुमतियाँ -&gt; लोकेशन में \"सटीक लोकेशन इस्तेमाल करें\" चालू करें, फिर वापस आकर पुनः प्रयास करें।</string>
+    <string name="perm_denied_notification_title">नोटिफ़िकेशन अनुमति बंद है</string>
+    <string name="perm_denied_notification_body">नोटिफ़िकेशन अनुमति बंद है। ट्रिप के दौरान ऊपर नोटिफ़िकेशन बार पर \"रोकें\" नियंत्रण दिखाने के लिए यह ज़रूरी है। ऐप सेटिंग्स -&gt; नोटिफ़िकेशन चालू करें और पुनः प्रयास करें।</string>
     <string name="perm_open_settings_button">ऐप सेटिंग्स खोलें</string>
     <string name="gps_off_title">फ़ोन की लोकेशन (GPS) चालू करें</string>
     <string name="gps_off_body">इस फ़ोन में लोकेशन सेवा बंद है। सेटिंग्स से GPS चालू करें और दोबारा प्रयास करें।</string>
@@ -521,4 +531,14 @@
     <string name="boarding_waiting_bus_assignment_message">आप स्कूल से जुड़ चुके हैं, लेकिन यह बस अभी आपके खाते से नहीं जुड़ी है। स्कूल कार्यालय से संपर्क करें।</string>
     <string name="link_check_empty_title">अभी कोई जांच डेटा उपलब्ध नहीं है</string>
     <string name="link_check_empty_message">बस जोड़ने या ट्रिप चलाने के बाद सिंक स्थिति, ट्रिप जांच और हाल की त्रुटियाँ यहाँ दिखेंगी।</string>
+
+    <!-- T17: ऑफ़लाइन कतार सीमा और ट्रिप समाप्ति पुनः प्रयास -->
+    <string name="queue_trimmed_notice_fmt">%1$d पुरानी ऑफ़लाइन प्रविष्टियाँ हटाई गईं</string>
+    <string name="trip_end_permanent_error_title">सर्वर सिंक बाकी है</string>
+    <string name="trip_end_permanent_error_body">ट्रिप ऐप में बंद हो गई, पर सर्वर तक नहीं पहुँची। स्कूल को बताएँ या दोबारा कोशिश करें</string>
+    <string name="trip_end_retry_button">दोबारा कोशिश करें</string>
+    <string name="trip_end_retrying_button">कोशिश जारी है…</string>
+    <string name="trip_end_retry_attempts_fmt">प्रयास उपयोग: %1$d / 3</string>
+    <string name="trip_end_retry_exhausted">दोबारा कोशिश की अधिकतम सीमा (3/3) पूरी हो गई। कृपया स्कूल को बताएं।</string>
+    <string name="trip_end_retry_success">ट्रिप समाप्ति सर्वर पर सिंक हो गई</string>
 </resources>

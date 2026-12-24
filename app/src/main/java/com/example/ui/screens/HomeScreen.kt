@@ -65,6 +65,8 @@ import com.example.ui.design.ScreenState
 import com.example.ui.design.SecondaryButton
 import com.example.ui.mapHomeAndBusesState
 
+import com.example.ui.components.PermanentEndSyncErrorCard
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
@@ -86,6 +88,8 @@ fun HomeScreen(
     onViewRunningTrip: () -> Unit = {},
     onRecoverInterruptedTrip: () -> Unit = {},
     onResumeInterruptedTrip: (() -> Unit)? = null,
+    isRetryingEndSync: Boolean = false,
+    onRetryPermanentEndSync: () -> Unit = {},
     showBatteryOptGuide: Boolean = false,
     onOpenBatterySettings: () -> Unit = {},
     onDismissBatteryOptGuide: () -> Unit = {},
@@ -194,6 +198,16 @@ fun HomeScreen(
                             onRecoverInterruptedTrip = onRecoverInterruptedTrip,
                             onResumeInterruptedTrip = onResumeInterruptedTrip,
                             busName = recoveryBusName
+                        )
+                    }
+                }
+
+                tripState.permanentEndSyncFailure?.let { pendingFailure ->
+                    item {
+                        PermanentEndSyncErrorCard(
+                            pending = pendingFailure,
+                            isRetrying = isRetryingEndSync,
+                            onRetry = onRetryPermanentEndSync
                         )
                     }
                 }
@@ -371,7 +385,8 @@ fun HomeScreen(
                                 isNetworkOnline = isNetworkOnline || isDemoSource,
                                 isLinkedDriver = true,
                                 onOpenBoarding = onOpenBoarding,
-                                onOpenHistory = onOpenTripHistory
+                                onOpenHistory = onOpenTripHistory,
+                                trimmedOfflineCount = boardingDiagnostics.trimmedCount + tripHistoryDiagnostics.trimmedCount
                             )
                         }
                     }

@@ -173,7 +173,7 @@ class T6AccessAndConfigTest {
 
         val singleRes = repo.submitJoinRequest(
             uid = "u_single",
-            email = "driver@test.com",
+            email = "driver@example.com",
             org = org,
             fullName = "Suresh",
             phone = "9876543210",
@@ -189,7 +189,7 @@ class T6AccessAndConfigTest {
 
         val byChoiceRes = repo.submitJoinRequest(
             uid = "u_choice",
-            email = "helper@test.com",
+            email = "helper@example.com",
             org = org,
             fullName = "Mahesh",
             phone = "9876543211",

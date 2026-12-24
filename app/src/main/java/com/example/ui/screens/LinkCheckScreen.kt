@@ -386,13 +386,24 @@ fun LinkCheckScreen(
                     } ?: "—"
                     DiagRow("Pending boarding marks", boardingDiagnostics.pendingCount.toString())
                     DiagRow("Failed boarding marks", boardingDiagnostics.failedCount.toString())
+                    DiagRow("Trimmed offline boarding ops", boardingDiagnostics.trimmedCount.toString())
                     DiagRow("Boarding marks written today", boardingDiagnostics.marksWrittenToday.toString())
                     DiagRow("Last boarding sync (IST)", lastBoardingSyncText)
                     DiagRow("Last boarding error", boardingDiagnostics.lastErrorCode ?: "None")
                     DiagRow("Trip summaries written", tripHistoryDiagnostics.totalTripsWritten.toString())
                     DiagRow("Pending trip summaries", tripHistoryDiagnostics.pendingTripsCount.toString())
+                    DiagRow("Trimmed offline trip summaries", tripHistoryDiagnostics.trimmedCount.toString())
                     DiagRow("Last trip history sync (IST)", lastHistorySyncText)
                     DiagRow("Last trip history error", tripHistoryDiagnostics.lastErrorCode ?: "None")
+                    val totalTrimmed = boardingDiagnostics.trimmedCount + tripHistoryDiagnostics.trimmedCount
+                    if (totalTrimmed > 0) {
+                        Text(
+                            text = strings.str(R.string.queue_trimmed_notice_fmt, totalTrimmed),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.appTestTag("link_check_trimmed_notice")
+                        )
+                    }
                     DiagRow(
                         "TTL expireAtMs field",
                         if (boardingDiagnostics.hasExpireAtMsField) "Yes (8-day TTL)" else "No"
@@ -651,6 +662,7 @@ fun LinkCheckScreen(
                     pendingBoardingCount = boardingDiagnostics.pendingCount,
                     failedBoardingCount = boardingDiagnostics.failedCount,
                     pendingTripCount = tripHistoryDiagnostics.pendingTripsCount,
+                    trimmedOfflineCount = boardingDiagnostics.trimmedCount + tripHistoryDiagnostics.trimmedCount,
                     appCheckState = config.appCheckState.name,
                     remoteConfigStatus = config.remoteConfigStatus.name,
                     hasFineLocation = hasFineLoc,

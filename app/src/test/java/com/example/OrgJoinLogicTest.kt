@@ -71,11 +71,11 @@ class OrgJoinLogicTest {
         assertEquals("sch1234", SchoolCodeNormalizer.orgCodeDocId(devanagari.code))
         assertTrue(mainN2Regex.matches(SchoolCodeNormalizer.orgCodeDocId(devanagari.code)))
 
-        // 28-char real-world example (test-only)
-        val example28 = SchoolCodeNormalizer.normalizeSchoolCode("VIVEKVISHWAKARMA0050GMAILCOM") as SchoolCodeResult.Valid
+        // 28-char synthetic example (test-only)
+        val example28 = SchoolCodeNormalizer.normalizeSchoolCode("SUNRISEPUBLICSCHOOLDEMO00028") as SchoolCodeResult.Valid
         assertEquals(28, example28.code.length)
-        assertEquals("VIVEKVISHWAKARMA0050GMAILCOM", example28.code)
-        assertEquals("vivekvishwakarma0050gmailcom", SchoolCodeNormalizer.orgCodeDocId(example28.code))
+        assertEquals("SUNRISEPUBLICSCHOOLDEMO00028", example28.code)
+        assertEquals("sunrisepublicschooldemo00028", SchoolCodeNormalizer.orgCodeDocId(example28.code))
         assertTrue(mainN2Regex.matches(SchoolCodeNormalizer.orgCodeDocId(example28.code)))
 
         // Every valid normalized length 4..30 must satisfy Main's n2 regex once lowercased
@@ -182,7 +182,7 @@ class OrgJoinLogicTest {
         val nonTeacher = OrgJoinPayloadBuilder.buildMemberSetFields(
             uid = "u1",
             name = "Driver A",
-            email = "a@b.com",
+            email = "driver@example.com",
             presetRole = "OTHER",
             allSchools = false,
             schools = listOf("s1"),
@@ -196,7 +196,7 @@ class OrgJoinLogicTest {
         val teacher = OrgJoinPayloadBuilder.buildMemberSetFields(
             uid = "u1",
             name = "Teacher",
-            email = "t@b.com",
+            email = "teacher@example.com",
             presetRole = "TEACHER",
             allSchools = true,
             schools = emptyList(),
