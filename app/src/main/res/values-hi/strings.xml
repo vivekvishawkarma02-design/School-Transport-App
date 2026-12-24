@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">School Transport</string>
     <string name="firestore_database_id" translatable="false">ai-studio-android-cpirepor-c096c7ab-e70c-4a6e-a857-45480b7c6954</string>
-    <string name="firestore_database_id" translatable="false">ai-studio-android-cpirepor-c096c7ab-e70c-4a6e-a857-45480b7c6954</string>
 
     <!-- Auth & Splash -->
     <string name="loading_routes">रूट लोड हो रहे हैं…</string>
