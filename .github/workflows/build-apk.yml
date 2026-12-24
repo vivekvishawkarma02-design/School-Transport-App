@@ -42,11 +42,6 @@ jobs:
             echo "Notice: GOOGLE_SERVICES_JSON not set; building debug APK with Demo Mode fallback."
           fi
 
-      - name: Run unit tests
-        env:
-          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
-        run: ./gradlew :app:testDebugUnitTest
-
       - name: Prepare debug signing
         id: debug_signing
         env:
@@ -188,6 +183,65 @@ jobs:
           name: school-transport-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Run unit tests
+        env:
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Show failing unit tests
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+
+          files = sorted(glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"))
+          if not files:
+              print("No unit test XML files found.")
+              raise SystemExit(0)
+
+          def escape_annotation(text):
+              return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+          total_fail = 0
+          for path in files:
+              try:
+                  root = ET.parse(path).getroot()
+              except ET.ParseError as exc:
+                  print(f"::warning::Could not parse {os.path.basename(path)}: {exc}")
+                  continue
+              for tc in root.findall("testcase"):
+                  for tag in ("failure", "error"):
+                      el = tc.find(tag)
+                      if el is None:
+                          continue
+                      total_fail += 1
+                      cls = tc.attrib.get("classname", root.attrib.get("name", "unknown"))
+                      name = tc.attrib.get("name", "unknown")
+                      msg = (el.attrib.get("message") or "").strip()
+                      body = (el.text or "").strip()
+                      excerpt = (f"{msg}\n{body}" if msg and msg not in body else (body or msg))[:2500]
+                      print(f"=== {tag.upper()}: {cls} > {name} ===")
+                      print(excerpt)
+                      print("")
+                      ann = escape_annotation(f"{cls} > {name}: {excerpt}")
+                      print(f"::error title={escape_annotation(tag.upper() + ': ' + cls)}::{ann}")
+
+          if total_fail == 0:
+              print(f"All unit tests passed across {len(files)} suites.")
+          else:
+              print(f"Total failing/errored unit tests: {total_fail}")
+          PY
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
 
       - name: Clean temporary build files
         if: always()

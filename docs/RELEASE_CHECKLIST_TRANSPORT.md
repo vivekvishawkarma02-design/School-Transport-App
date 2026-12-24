@@ -138,3 +138,5 @@ Production release sidha 100% par mat bhejo; har step par kam se kam 24–48 gha
   - अस्थायी `app/src/main/res/values/crashlytics.xml` (`RequireBuildId = false`) हटाया गया।
   - [ ] **असली फ़ोन जाँच:** release build पर Crashlytics में पहली crash रिपोर्ट **deobfuscate** होकर आती है (असली Kotlin/Java class/method/line दिखें, `a.b.c()` obfuscated नाम नहीं) और Android 16 पर नया CI debug APK बिना crash खुलता है।
 
+- **T19 (CI क्रम और unit tests):**
+  - [ ] **Actions पूरी तरह हरा तभी release माना जाए** (`build-apk.yml` में debug APK अब tests से पहले बन/अपलोड हो जाता है ताकि जाँच न रुके, लेकिन कोई भी test लाल होने पर workflow लाल रहता है; फ़ेल test की जाँच **`Show failing unit tests`** step और **`unit-test-reports`** artifact में देखें)।

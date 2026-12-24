@@ -31,7 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.runTest
@@ -223,7 +223,8 @@ class ManualTripAndPingIntervalTest {
     @Test
     fun `DataStoreRewardedCreditsGateway grants expires validates checksum and resets tampered state`() = runTest {
         val tempDir = Files.createTempDirectory("rewarded_credits_test_").toFile()
-        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val dataStoreJob = SupervisorJob()
+        val dataStoreScope = CoroutineScope(dataStoreJob + Dispatchers.IO)
         try {
             val isolatedStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
@@ -259,7 +260,7 @@ class ManualTripAndPingIntervalTest {
             val checksumTampered = DataStoreRewardedCreditsGateway.computeChecksum("salt_a", 5, 999999L)
             assertTrue(checksumValid != checksumTampered)
         } finally {
-            dataStoreScope.cancel()
+            dataStoreJob.cancelAndJoin()
             tempDir.deleteRecursively()
         }
     }
@@ -267,7 +268,8 @@ class ManualTripAndPingIntervalTest {
     @Test
     fun `DataStoreTrustedClockGateway persists monotonic server floor and detects cache rollback`() = runTest {
         val tempDir = Files.createTempDirectory("trusted_clock_test_").toFile()
-        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val dataStoreJob = SupervisorJob()
+        val dataStoreScope = CoroutineScope(dataStoreJob + Dispatchers.IO)
         try {
             val isolatedStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
@@ -295,7 +297,7 @@ class ManualTripAndPingIntervalTest {
             assertFalse(afterRollback.confirmedByFreshServerRead)
             clockStore.clearAll()
         } finally {
-            dataStoreScope.cancel()
+            dataStoreJob.cancelAndJoin()
             tempDir.deleteRecursively()
         }
     }

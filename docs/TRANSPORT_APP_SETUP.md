@@ -310,6 +310,18 @@ Unified screen states (`ScreenStateModel.kt` / `ScreenStateMappers.kt`) are mapp
    - स्थानीय क्रैश स्क्रीन नहीं खुल पाती — उस स्थिति में `adb logcat -d -s AndroidRuntime:E FirebaseCrashlytics:E` भेजें।
    - सबसे पहले जाँचें कि build में `app/google-services.json` के साथ `:app:injectCrashlyticsMappingFileIdDebug` चला था या नहीं; त्वरित अलगाव (isolation) के लिए बिना `GOOGLE_SERVICES_JSON` के debug APK चलाकर तुलना करें।
 
+---
+
+## 16. CI और tests (T19)
+- **क्रम:** `.github/workflows/build-apk.yml` में `Run unit tests` अब debug APK बनाने और `school-transport-debug-apk` artifact upload होने **के बाद** चलता है। `continue-on-error` का उपयोग नहीं किया गया है — इसलिए अगर कोई unit test फ़ेल हो, तो **APK फिर भी artifact में डाउनलोड के लिए मिलता है**, और पूरा workflow आख़िर में **लाल (failed)** दिखता है। `Clean temporary build files` (`if: always()`) सबसे अंत में चलता है।
+- **फ़ेल test का कारण कहाँ दिखेगा:**
+  - Actions run log में **`Show failing unit tests`** step (`if: always()`) हर फ़ेल/error test का नाम, संदेश और stack trace का पहला हिस्सा (≤ 2,500 अक्षर प्रति test) सीधे log और **`::error::`** annotation में दिखाता है।
+  - पूरा HTML और XML report **`unit-test-reports`** artifact (`app/build/reports/tests/testDebugUnitTest/` और `app/build/test-results/testDebugUnitTest/`) के रूप में अपलोड होता है।
+- **Sandbox और CI के फ़र्क़:**
+  - CI में असली `GOOGLE_SERVICES_JSON` (जिससे Crashlytics Gradle plugin सक्रिय होता है और `default_web_client_id` बनता है), `GOOGLE_WEB_CLIENT_ID` secret और **JDK 21** सेट रहते हैं।
+  - लोकल/AI Studio sandbox में `app/google-services.json` और `GOOGLE_WEB_CLIENT_ID` आमतौर पर खाली होते हैं — इसीलिए कुछ tests (जैसे `CredentialManager` को छूने वाला startup auto sign-in) सिर्फ़ CI वातावरण में अलग व्यवहार दिखा सकते हैं।
+- **रिलीज़ नियम:** जब तक Actions पूरी तरह हरा (tests सहित पास) न हो, उसे release न मानें।
+
 
 
 

@@ -103,6 +103,7 @@ import com.example.ui.screens.WaitingApprovalScreen
 import com.example.ui.theme.LocalMotionPolicy
 import com.example.ui.theme.SchoolTransportTheme
 import java.util.Locale
+import kotlinx.coroutines.withTimeoutOrNull
 
 object AppRoutes {
     const val HOME = "home"
@@ -230,7 +231,9 @@ private fun SchoolTransportRoot(
     var isCheckingAutoSignIn by remember { mutableStateOf(firebaseAuth != null && firebaseAuth.currentUser == null) }
     LaunchedEffect(Unit) {
         if (firebaseAuth != null && firebaseAuth.currentUser == null) {
-            GoogleAuthHelper.attemptAutoSignIn(context)
+            withTimeoutOrNull(4_000L) {
+                GoogleAuthHelper.attemptAutoSignIn(context)
+            }
         }
         isCheckingAutoSignIn = false
     }
