@@ -132,3 +132,9 @@ Production release sidha 100% par mat bhejo; har step par kam se kam 24–48 gha
   - **`endTrip` permanent vs transient handling:** स्थायी त्रुटियों पर ट्रिप स्थानीय रूप से समाप्त (`IDLE`), सेवा/लोकेशन बंद, 1-slot `PendingEndWrite(isPermanentFailure=true)` के साथ गैर-तकनीकी EN/HI नोटिस और अधिकतम 3 प्रयासों वाला Retry बटन (`EndOfTripSummaryScreen` व `HomeScreen`); Demo guest में शून्य Firestore लेखन।
   - **3 अलग permission-denied UI अवस्थाएँ (`TripConsentScreen`):** `LOCATION_ALL_DENIED`, `LOCATION_COARSE_ONLY`, `NOTIFICATION_DENIED` + coarse-only मार्गदर्शन।
   - **बैटरी व कॉन्ट्रैक्ट docs:** `DRIVER_DATA_CONTRACT_V1.md` (`inviteCodes/{INV}`, legacy teacher compat फ़ील्ड्स, v1.1 `_M`/`_E` व 120-छात्र सीमा) और `DATA_INVENTORY_TRANSPORT.md` अद्यतित। (नोट: `LocationSource.kt` की `15s`/`30s` आवृत्ति व Remote Config defaults अपरिवर्तित हैं।)
+
+- **T18 (Crashlytics स्थायी हल):**
+  - `com.google.firebase.crashlytics` plugin (`3.0.8`, `[OWNER TO CONFIRM]` Parent संस्करण से मिलान) `google-services.json` मौजूद होने पर ही लगता है; न होने पर `com.crashlytics.android.build_id` का deterministic placeholder `resValue` बनता है।
+  - अस्थायी `app/src/main/res/values/crashlytics.xml` (`RequireBuildId = false`) हटाया गया।
+  - [ ] **असली फ़ोन जाँच:** release build पर Crashlytics में पहली crash रिपोर्ट **deobfuscate** होकर आती है (असली Kotlin/Java class/method/line दिखें, `a.b.c()` obfuscated नाम नहीं) और Android 16 पर नया CI debug APK बिना crash खुलता है।
+

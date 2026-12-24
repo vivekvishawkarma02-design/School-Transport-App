@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Crashlytics Gradle plugin is not applied in CI builds; disable build ID requirement so FirebaseInitProvider does not throw IllegalStateException when google-services.json is bundled. -->
-    <bool name="com.google.firebase.crashlytics.RequireBuildId">false</bool>
-</resources>

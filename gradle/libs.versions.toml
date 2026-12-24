@@ -38,6 +38,7 @@ robolectric = "4.16.1"
 firebaseBom = "35.1.0"
 secretsGradlePlugin = "2.0.1"
 googleServices = "4.5.0"
+firebaseCrashlyticsPlugin = "3.0.8"
 credentials = "1.5.0"
 googleid = "1.1.1"
 biometric = "1.1.0"
@@ -113,3 +114,4 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 google-devtools-ksp = { id = "com.google.devtools.ksp", version.ref = "googleDevtoolsKsp" }
 secrets = { id = "com.google.android.libraries.mapsplatform.secrets-gradle-plugin", version.ref = "secretsGradlePlugin" }
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
+firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebaseCrashlyticsPlugin" }

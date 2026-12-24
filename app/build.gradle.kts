@@ -54,6 +54,10 @@ android {
 
     if (!file("google-services.json").exists()) {
       resValue("string", "default_web_client_id", googleWebClientId)
+      // When google-services.json is absent (local/CI builds without Firebase), Crashlytics
+      // Gradle plugin is not applied; provide a deterministic placeholder build ID so
+      // Crashlytics does not throw IllegalStateException if initialized.
+      resValue("string", "com.crashlytics.android.build_id", "00000000-0000-0000-0000-000000000000")
     }
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -143,6 +147,13 @@ secrets {
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
+
+// Apply the Firebase Crashlytics Gradle plugin only when google-services.json is present.
+// google-services itself stays applied above with MissingGoogleServicesStrategy.WARN +
+// googleServices.missing.passthrough=true so non-Firebase builds remain intact.
+if (file("google-services.json").exists()) {
+  apply(plugin = "com.google.firebase.crashlytics")
+}
 
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.

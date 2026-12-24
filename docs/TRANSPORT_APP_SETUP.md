@@ -284,17 +284,32 @@ Unified screen states (`ScreenStateModel.kt` / `ScreenStateMappers.kt`) are mapp
 
 ---
 
-## 15. डीबग APK खुलते ही crash हो तो क्या करें
+## 15. Crashlytics कैसे काम करता है और डीबग APK खुलते ही crash हो तो क्या करें
 
+### Crashlytics कैसे काम करता है (T18 — स्थायी हल)
+1. **Plugin कब लगता है:**
+   - रूट `build.gradle.kts` में `alias(libs.plugins.firebase.crashlytics) apply false` और `gradle/libs.versions.toml` में `firebaseCrashlyticsPlugin = "3.0.8"` (`[OWNER TO CONFIRM]` Parent के सटीक वर्ज़न से मिलान करें)।
+   - `app/build.gradle.kts` में `if (file("google-services.json").exists()) { apply(plugin = "com.google.firebase.crashlytics") }` — यानी Crashlytics Gradle plugin **सिर्फ़ तभी** लगता है जब `app/google-services.json` मौजूद हो। (`google-services` plugin मौजूदा `MissingGoogleServicesStrategy.WARN` + `googleServices.missing.passthrough=true` कॉन्फ़िगरेशन के साथ वैसा ही रहता है।)
+   - जब `google-services.json` मौजूद होता है, तो plugin अपने-आप `com.google.firebase.crashlytics.mapping_file_id` resource बनाता है (debug में 32-शून्य प्लेसहोल्डर, release में यूनिक hex ID) और release में `uploadCrashlyticsMappingFileRelease` टास्क उपलब्ध कराता है ताकि R8/ProGuard stack traces deobfuscate हो सकें।
+   - इसलिए T16 का अस्थायी patch (`app/src/main/res/values/crashlytics.xml` में `com.google.firebase.crashlytics.RequireBuildId=false`) हटा दिया गया है।
+2. **बिना `google-services.json` वाले build में क्या होता है:**
+   - जब `app/google-services.json` नहीं होता (लोकल/AI Studio/CI बिना Firebase secret), Crashlytics plugin नहीं लगता।
+   - `app/build.gradle.kts` का `defaultConfig` उस स्थिति में `resValue("string", "com.crashlytics.android.build_id", "00000000-0000-0000-0000-000000000000")` जोड़ता है, जिसे `CommonUtils.getMappingFileId()` fallback के रूप में पढ़ता है और `CrashlyticsCore` `IllegalStateException` नहीं फेंकता।
+3. **CI में क्या देखना है:**
+   - `GOOGLE_SERVICES_JSON` सेट होने पर CI build log में `:app:processDebugGoogleServices` और `:app:injectCrashlyticsMappingFileIdDebug` (debug) या `:app:injectCrashlyticsMappingFileIdRelease` (release) के `OK` / executed होने की पुष्टि करें।
+   - Release (`release-aab.yml`) में R8 `mapping.txt` और `uploadCrashlyticsMappingFileRelease` के सफल होने (या बिना नेटवर्क के Play Console पर `mapping.txt` अपलोड करने) की जाँच करें।
+   - सुनिश्चित करें कि `releaseRuntimeClasspath` में `firebase-appcheck-debug` नहीं है और debug crash capture कोड (`app/src/debug/`) release में नहीं है।
+
+### अगर कभी फिर खुलते ही crash हो तो क्या करें
 1. **फ़ोन पर क्रैश कारण देखें और शेयर करें (Debug APK में ही):**
-   - अब debug build में अपने-आप एक स्थानीय क्रैश लॉग सेवर लगा है (`app/src/debug/` में; release APK/AAB में इसका कोई कोड नहीं जाता)।
+   - debug build में स्थानीय क्रैश लॉग सेवर लगा है (`app/src/debug/` में; release APK/AAB में इसका कोई कोड नहीं जाता)।
    - अगर debug APK किसी कारण से बंद (crash) होता है, तो **ऐप को एक बार फिर से खोलें** — स्क्रीन पर **"पिछली बार ऐप बंद हुआ था" / "Last time the app crashed"** बॉक्स दिखेगा।
    - इसमें केवल समय, ऐप वर्ज़न, Android वर्ज़न, exception और stack trace होता है (कोई email, UID, या school code नहीं)।
    - **"शेयर करें" / "Share"** बटन दबाकर WhatsApp/Email/Copy से पूरा लॉग भेजें, फिर **"हटाएँ" / "Delete"** दबाकर फ़ाइल साफ़ करें।
-2. **`GOOGLE_SERVICES_JSON` से जुड़ा असर और Crashlytics Build ID नोट:**
-   - GitHub Actions (`build-apk.yml`) में `GOOGLE_SERVICES_JSON` secret **optional** है: secret न होने पर APK Demo fallback (`FirebaseApp` बिना `google-services.json`) के साथ बनता है; secret सेट होने पर APK में `google-services.json` शामिल होता है और `FirebaseInitProvider` ऐप खुलते ही Firebase शुरू कर देता है।
-   - T16 में पता चला कि पहले `firebase-crashlytics` SDK होने पर भी Crashlytics Gradle plugin न लगे होने से `com.google.firebase.crashlytics.mapping_file_id` missing रह जाता था और `google-services.json` वाले APK के खुलते ही `CrashlyticsCore.onPreExecute()` से `IllegalStateException` (बिल्कुल `"School Transport has stopped"`) आ रहा था। अब `com.google.firebase.crashlytics.RequireBuildId=false` (`app/src/main/res/values/crashlytics.xml`) से यह क्रैश रोका गया है।
-   - अगर क्रैश `FirebaseInitProvider` में ही (Activity खुलने से भी पहले) हो तो स्थानीय क्रैश स्क्रीन भी नहीं खुल पाती — उस स्थिति में डेवलपर को `adb logcat -d -s AndroidRuntime:E FirebaseCrashlytics:E` भेजें या पहले बिना `GOOGLE_SERVICES_JSON` के debug APK जाँचें।
+2. **अगर `FirebaseInitProvider` में (Activity खुलने से पहले) crash हो:**
+   - स्थानीय क्रैश स्क्रीन नहीं खुल पाती — उस स्थिति में `adb logcat -d -s AndroidRuntime:E FirebaseCrashlytics:E` भेजें।
+   - सबसे पहले जाँचें कि build में `app/google-services.json` के साथ `:app:injectCrashlyticsMappingFileIdDebug` चला था या नहीं; त्वरित अलगाव (isolation) के लिए बिना `GOOGLE_SERVICES_JSON` के debug APK चलाकर तुलना करें।
+
 
 
 
