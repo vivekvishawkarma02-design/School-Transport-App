@@ -13,7 +13,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Sync
@@ -228,7 +228,7 @@ fun HomeBoardingAndHistoryCard(
                 PrimaryButton(
                     text = strings.str(R.string.boarding_action_button),
                     onClick = onOpenBoarding,
-                    leadingIcon = Icons.Rounded.FactCheck,
+                    leadingIcon = Icons.AutoMirrored.Rounded.FactCheck,
                     modifier = Modifier
                         .fillMaxWidth()
                         .appTestTag("home_open_boarding_button")
@@ -251,7 +251,7 @@ fun HomeBoardingAndHistoryCard(
                 PrimaryButton(
                     text = strings.str(R.string.boarding_action_button),
                     onClick = onOpenBoarding,
-                    leadingIcon = Icons.Rounded.FactCheck,
+                    leadingIcon = Icons.AutoMirrored.Rounded.FactCheck,
                     modifier = Modifier
                         .weight(1f)
                         .appTestTag("home_open_boarding_button")

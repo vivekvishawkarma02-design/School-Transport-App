@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
@@ -89,7 +89,7 @@ fun StopDetailScreen(
                     PrimaryButton(
                         text = strings.str(R.string.stop_detail_open_boarding),
                         onClick = onOpenBoardingAtStop,
-                        leadingIcon = Icons.Rounded.FactCheck,
+                        leadingIcon = Icons.AutoMirrored.Rounded.FactCheck,
                         modifier = Modifier
                             .fillMaxWidth()
                             .appTestTag("stop_detail_open_boarding_button")

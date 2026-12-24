@@ -83,11 +83,14 @@ class InMemoryRewardedCreditsGateway : RewardedCreditsGateway {
  * Stores credits, expiry (60-minute TTL), a per-device random salt, and a salted SHA-256 checksum.
  * Any integrity mismatch resets credits safely to 0.
  */
-class DataStoreRewardedCreditsGateway(
-    context: Context,
+class DataStoreRewardedCreditsGateway internal constructor(
+    private val store: DataStore<Preferences>,
     private val timeProvider: TimeProvider
 ) : RewardedCreditsGateway {
-    private val store = context.applicationContext.rewardedCreditsDataStore
+    constructor(
+        context: Context,
+        timeProvider: TimeProvider
+    ) : this(context.applicationContext.rewardedCreditsDataStore, timeProvider)
     private val mutex = Mutex()
     private val _state = MutableStateFlow(RewardedCreditsSnapshot())
     override val state: StateFlow<RewardedCreditsSnapshot> = _state.asStateFlow()

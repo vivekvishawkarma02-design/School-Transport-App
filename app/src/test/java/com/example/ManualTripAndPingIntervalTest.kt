@@ -1,8 +1,6 @@
 package com.example
 
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.test.core.app.ApplicationProvider
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.example.ads.DataStoreRewardedCreditsGateway
 import com.example.data.AppConfigState
 import com.example.data.BusLiveRepository
@@ -27,7 +25,13 @@ import com.example.model.BusSummary
 import com.example.model.RouteShift
 import com.example.model.TripMode
 import com.example.model.VehicleTier
+import java.io.File
+import java.nio.file.Files
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.runTest
@@ -218,61 +222,81 @@ class ManualTripAndPingIntervalTest {
 
     @Test
     fun `DataStoreRewardedCreditsGateway grants expires validates checksum and resets tampered state`() = runTest {
-        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        var now = 5_000_000L
-        val gateway = DataStoreRewardedCreditsGateway(ctx, TimeProvider { now })
-        gateway.resetAll()
+        val tempDir = Files.createTempDirectory("rewarded_credits_test_").toFile()
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val isolatedStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(tempDir, "transport_rewarded_credits.preferences_pb") }
+            )
+            var now = 5_000_000L
+            val gateway = DataStoreRewardedCreditsGateway(isolatedStore, TimeProvider { now })
+            gateway.resetAll()
 
-        val c1 = gateway.grantEarnedCredit(now)
-        assertEquals(1, c1.credits)
-        assertFalse(c1.wasTamperReset)
+            val c1 = gateway.grantEarnedCredit(now)
+            assertEquals(1, c1.credits)
+            assertFalse(c1.wasTamperReset)
 
-        val c2 = gateway.grantEarnedCredit(now + 10_000L)
-        assertEquals(2, c2.credits)
+            val c2 = gateway.grantEarnedCredit(now + 10_000L)
+            assertEquals(2, c2.credits)
 
-        // Verify loadCredits before TTL preserves count
-        val loaded = gateway.loadCredits(now + 30_000L)
-        assertEquals(2, loaded.credits)
+            // Verify loadCredits before TTL preserves count
+            val loaded = gateway.loadCredits(now + 30_000L)
+            assertEquals(2, loaded.credits)
 
-        // Verify loadCredits after 60m TTL expires to 0
-        val expired = gateway.loadCredits(now + 61L * 60_000L)
-        assertEquals(0, expired.credits)
-        assertFalse(expired.wasTamperReset)
+            // Verify loadCredits after 60m TTL expires to 0
+            val expired = gateway.loadCredits(now + 61L * 60_000L)
+            assertEquals(0, expired.credits)
+            assertFalse(expired.wasTamperReset)
 
-        // Re-grant, verify consume resets to 0
-        gateway.grantEarnedCredit(now + 70L * 60_000L)
-        val consumed = gateway.consumeCreditsForTripStart(now + 70L * 60_000L + 1_000L)
-        assertEquals(0, consumed.credits)
+            // Re-grant, verify consume resets to 0
+            gateway.grantEarnedCredit(now + 70L * 60_000L)
+            val consumed = gateway.consumeCreditsForTripStart(now + 70L * 60_000L + 1_000L)
+            assertEquals(0, consumed.credits)
 
-        // Verify checksum directly detects tampering
-        val checksumValid = DataStoreRewardedCreditsGateway.computeChecksum("salt_a", 2, 999999L)
-        val checksumTampered = DataStoreRewardedCreditsGateway.computeChecksum("salt_a", 5, 999999L)
-        assertTrue(checksumValid != checksumTampered)
+            // Verify checksum directly detects tampering
+            val checksumValid = DataStoreRewardedCreditsGateway.computeChecksum("salt_a", 2, 999999L)
+            val checksumTampered = DataStoreRewardedCreditsGateway.computeChecksum("salt_a", 5, 999999L)
+            assertTrue(checksumValid != checksumTampered)
+        } finally {
+            dataStoreScope.cancel()
+            tempDir.deleteRecursively()
+        }
     }
 
     @Test
     fun `DataStoreTrustedClockGateway persists monotonic server floor and detects cache rollback`() = runTest {
-        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val clockStore = DataStoreTrustedClockGateway(ctx)
-        clockStore.clearAll()
+        val tempDir = Files.createTempDirectory("trusted_clock_test_").toFile()
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val isolatedStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(tempDir, "transport_trusted_clock_plan.preferences_pb") }
+            )
+            val clockStore = DataStoreTrustedClockGateway(isolatedStore)
+            clockStore.clearAll()
 
-        val initialNow = 10_000_000_000L
-        val fresh = clockStore.recordServerReadObservation(
-            isFromCache = false,
-            serverDocTimestampMs = initialNow,
-            deviceWallNowMs = initialNow
-        )
-        assertEquals(initialNow, fresh.lastTrustedServerMs)
-        assertTrue(fresh.confirmedByFreshServerRead)
+            val initialNow = 10_000_000_000L
+            val fresh = clockStore.recordServerReadObservation(
+                isFromCache = false,
+                serverDocTimestampMs = initialNow,
+                deviceWallNowMs = initialNow
+            )
+            assertEquals(initialNow, fresh.lastTrustedServerMs)
+            assertTrue(fresh.confirmedByFreshServerRead)
 
-        // Simulate device clock rolled back 30 minutes offline (cache read)
-        val afterRollback = clockStore.recordServerReadObservation(
-            isFromCache = true,
-            serverDocTimestampMs = initialNow,
-            deviceWallNowMs = initialNow - 30L * 60_000L
-        )
-        assertEquals(initialNow, afterRollback.lastTrustedServerMs)
-        assertFalse(afterRollback.confirmedByFreshServerRead)
-        clockStore.clearAll()
+            // Simulate device clock rolled back 30 minutes offline (cache read)
+            val afterRollback = clockStore.recordServerReadObservation(
+                isFromCache = true,
+                serverDocTimestampMs = initialNow,
+                deviceWallNowMs = initialNow - 30L * 60_000L
+            )
+            assertEquals(initialNow, afterRollback.lastTrustedServerMs)
+            assertFalse(afterRollback.confirmedByFreshServerRead)
+            clockStore.clearAll()
+        } finally {
+            dataStoreScope.cancel()
+            tempDir.deleteRecursively()
+        }
     }
 }

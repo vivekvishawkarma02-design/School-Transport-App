@@ -34,8 +34,8 @@ fun ProvideAppLanguage(
     val baseContext = LocalContext.current
     val localized = remember(baseContext, language) {
         val targetLocale = when (language) {
-            AppLanguage.ENGLISH -> Locale("en")
-            AppLanguage.HINDI -> Locale("hi")
+            AppLanguage.ENGLISH -> Locale.ENGLISH
+            AppLanguage.HINDI -> Locale.forLanguageTag("hi")
             AppLanguage.SYSTEM -> baseContext.resources.configuration.locales[0] ?: Locale.getDefault()
         }
         val config = Configuration(baseContext.resources.configuration).apply {

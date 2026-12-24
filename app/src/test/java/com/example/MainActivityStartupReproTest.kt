@@ -8,8 +8,10 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.After
 import org.junit.Assert.fail
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,19 +23,30 @@ import org.robolectric.shadows.ShadowLooper
 @Config(sdk = [36])
 class MainActivityStartupReproTest {
 
+    @Before
+    fun setUp() {
+        resetFirebaseApps()
+        ShadowLooper.idleMainLooper()
+    }
+
     @After
     fun tearDown() {
+        runCatching { ShadowLooper.idleMainLooper() }
+        resetFirebaseApps()
+    }
+
+    private fun resetFirebaseApps() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         runCatching {
             FirebaseApp.getApps(ctx).toList().forEach { app ->
                 runCatching { app.delete() }
             }
         }
-        FirebaseApp.clearInstancesForTest()
+        runCatching { FirebaseApp.clearInstancesForTest() }
     }
 
     private fun launchAndPumpMainActivity(label: String) {
-        val uncaught = mutableListOf<Throwable>()
+        val uncaught = CopyOnWriteArrayList<Throwable>()
         val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
             uncaught.add(throwable)
@@ -46,6 +59,7 @@ class MainActivityStartupReproTest {
                     java.time.Duration.ofMillis(500)
                 )
             }
+            ShadowLooper.idleMainLooper()
         } catch (t: Throwable) {
             val out = ByteArrayOutputStream()
             t.printStackTrace(PrintStream(out))
@@ -63,17 +77,14 @@ class MainActivityStartupReproTest {
 
     @Test
     fun `Part1A launch MainActivity on API 36 without FirebaseApp`() {
-        val ctx = ApplicationProvider.getApplicationContext<Context>()
-        FirebaseApp.getApps(ctx).toList().forEach { runCatching { it.delete() } }
-        FirebaseApp.clearInstancesForTest()
+        resetFirebaseApps()
         launchAndPumpMainActivity("NoFirebaseApp")
     }
 
     @Test
     fun `Part1B launch MainActivity on API 36 with fake FirebaseOptions`() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
-        FirebaseApp.getApps(ctx).toList().forEach { runCatching { it.delete() } }
-        FirebaseApp.clearInstancesForTest()
+        resetFirebaseApps()
         val options = FirebaseOptions.Builder()
             .setProjectId("fake-test-project")
             .setApplicationId("1:123456789012:android:abcdef1234567890")
@@ -83,3 +94,4 @@ class MainActivityStartupReproTest {
         launchAndPumpMainActivity("FakeFirebaseOptions")
     }
 }
+

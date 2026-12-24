@@ -166,7 +166,7 @@ class TransportViewModel(
             GoogleAuthHelper.signOutSafely(appContext)
         },
         connectivityChecker = ConnectivityChecker { FirebaseRuntime.isNetworkConnected(appContext) },
-        activeTripEnder = ActiveTripEnder { tripStateMachine.endTrip(TripEndReason.ACCOUNT_DELETE).map { Unit } },
+        activeTripEnder = ActiveTripEnder { tripStateMachine.endTrip(TripEndReason.ACCOUNT_DELETE).map { } },
         pendingJoinCleanupRunner = com.example.data.PendingJoinCleanupRunner { uid -> pendingJoinCleanupHook(uid) }
     )
 

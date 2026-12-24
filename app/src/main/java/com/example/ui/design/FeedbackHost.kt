@@ -21,11 +21,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -380,7 +380,7 @@ fun FeedbackHost(
                                 modifier = Modifier.appTestTag("feedback_undo_action_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Undo,
+                                    imageVector = Icons.AutoMirrored.Rounded.Undo,
                                     contentDescription = null, // decorative
                                     tint = MaterialTheme.colorScheme.inversePrimary,
                                     modifier = Modifier.size(18.dp)

@@ -80,8 +80,10 @@ class InMemoryTrustedClockGateway : TrustedClockGateway {
     }
 }
 
-class DataStoreTrustedClockGateway(context: Context) : TrustedClockGateway {
-    private val store = context.applicationContext.trustedClockDataStore
+class DataStoreTrustedClockGateway internal constructor(
+    private val store: DataStore<Preferences>
+) : TrustedClockGateway {
+    constructor(context: Context) : this(context.applicationContext.trustedClockDataStore)
     private val mutex = Mutex()
     private val _snapshotFlow = MutableStateFlow(TrustedClockSnapshot())
     override val snapshotFlow: StateFlow<TrustedClockSnapshot> = _snapshotFlow.asStateFlow()
@@ -132,7 +134,6 @@ class DataStoreTrustedClockGateway(context: Context) : TrustedClockGateway {
                 prefs[planKeyForBus(bus.busKey)] = encodePlan(bus.vehiclePlan)
             }
         }
-        Unit
     }
 
     override suspend fun loadCachedVehiclePlan(busKey: String): VehiclePlan? = mutex.withLock {

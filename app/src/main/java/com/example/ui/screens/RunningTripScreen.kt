@@ -26,10 +26,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DirectionsBus
-import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.GpsNotFixed
 import androidx.compose.material.icons.rounded.Info
@@ -229,7 +229,7 @@ fun RunningTripScreen(
                                         onOpenBoarding()
                                     },
                                     isGiant = true,
-                                    leadingIcon = Icons.Rounded.FactCheck,
+                                    leadingIcon = Icons.AutoMirrored.Rounded.FactCheck,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .appTestTag("running_focus_boarded_button")
@@ -257,7 +257,7 @@ fun RunningTripScreen(
                                         onOpenBoarding()
                                     },
                                     isGiant = true,
-                                    leadingIcon = Icons.Rounded.FactCheck,
+                                    leadingIcon = Icons.AutoMirrored.Rounded.FactCheck,
                                     modifier = Modifier
                                         .weight(1f)
                                         .appTestTag("running_focus_boarded_button")
@@ -651,7 +651,7 @@ fun RunningTripScreen(
                             .heightIn(min = DesignTouch.minTarget)
                             .appTestTag("running_open_boarding_button")
                     ) {
-                        Icon(Icons.Rounded.FactCheck, contentDescription = null /* decorative */)
+                        Icon(Icons.AutoMirrored.Rounded.FactCheck, contentDescription = null /* decorative */)
                         Spacer(modifier = Modifier.width(DesignSpacing.sm))
                         Text(
                             text = strings.str(R.string.running_trip_boarding_button),
@@ -663,7 +663,7 @@ fun RunningTripScreen(
                 val undoOrder = tripState.manualStopUndoOrder
                 val undoValid = isManualMode && undoOrder != null &&
                     (tripState.manualStopUndoExpiresAtMs == null || nowMs <= tripState.manualStopUndoExpiresAtMs)
-                if (undoValid && undoOrder != null) {
+                if (undoValid) {
                     val undoStopName = tripState.stops.firstOrNull { it.order == undoOrder }?.stopName ?: "#$undoOrder"
                     item {
                         InfoCard(modifier = Modifier.appTestTag("manual_stop_undo_card")) {
@@ -783,7 +783,7 @@ fun RunningTripScreen(
                                 showEndConfirmDialog = false
                                 onOpenBoarding()
                             },
-                            leadingIcon = Icons.Rounded.FactCheck,
+                            leadingIcon = Icons.AutoMirrored.Rounded.FactCheck,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .appTestTag("end_trip_go_mark_button")

@@ -117,7 +117,7 @@ class ConsentManager(private val appContext: Context) {
                     val consentInfo = UserMessagingPlatform.getConsentInformation(activity)
                     _state.value = snapshotFromInfo(consentInfo, formError?.message)
                 } catch (_: Throwable) {
-                    Unit
+                    // Ignore UMP refresh error after privacy options form closes
                 }
                 onDismissed(formError?.message)
             }
