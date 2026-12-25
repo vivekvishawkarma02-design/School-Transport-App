@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -992,6 +993,85 @@ class ComposeScreensTest {
         composeRule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("demo_membership_removed_switch"))
         composeRule.onNodeWithTag("demo_membership_removed_switch").assertIsDisplayed().performClick()
         org.junit.Assert.assertEquals(true, toggledTo)
+    }
+
+    @Test
+    fun `SettingsScreen hides Privacy Policy and Terms rows when URLs are blank or non-HTTPS`() {
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                com.example.ui.screens.SettingsScreen(
+                    session = DriverSessionInfo(uid = "uid_driver_123456"),
+                    prefs = com.example.data.DriverPrefsState(),
+                    config = AppConfigState(
+                        useFirestoreDataSource = true,
+                        privacyPolicyUrl = "",
+                        termsUrl = "http://insecure.example.com/terms"
+                    ),
+                    selectedBus = null,
+                    isUnlinking = false,
+                    deletionState = com.example.data.AccountDeletionState.Idle,
+                    onSetLanguage = {},
+                    onSetThemeMode = {},
+                    onSetAppLock = {},
+                    onNavigateAddBus = {},
+                    onSelfUnlinkCurrentBus = {},
+                    onOpenLinkCheck = {},
+                    onSignOut = {},
+                    onStartDeletion = {},
+                    onCompleteDeletionReauth = {},
+                    onResetDeletionState = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("open_source_licenses_button"))
+        composeRule.onNodeWithTag("open_source_licenses_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_privacy_policy_row").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_terms_row").assertDoesNotExist()
+        composeRule.onNodeWithText("Privacy Policy").assertDoesNotExist()
+        composeRule.onNodeWithText("Terms of Use").assertDoesNotExist()
+    }
+
+    @Test
+    fun `SettingsScreen displays clickable Privacy Policy and Terms rows when valid HTTPS URLs are set`() {
+        composeRule.setContent {
+            CompactDark130Wrapper {
+                com.example.ui.screens.SettingsScreen(
+                    session = DriverSessionInfo(uid = "uid_driver_123456"),
+                    prefs = com.example.data.DriverPrefsState(),
+                    config = AppConfigState(
+                        useFirestoreDataSource = true,
+                        privacyPolicyUrl = "https://example.com/privacy",
+                        termsUrl = "https://example.com/terms"
+                    ),
+                    selectedBus = null,
+                    isUnlinking = false,
+                    deletionState = com.example.data.AccountDeletionState.Idle,
+                    onSetLanguage = {},
+                    onSetThemeMode = {},
+                    onSetAppLock = {},
+                    onNavigateAddBus = {},
+                    onSelfUnlinkCurrentBus = {},
+                    onOpenLinkCheck = {},
+                    onSignOut = {},
+                    onStartDeletion = {},
+                    onCompleteDeletionReauth = {},
+                    onResetDeletionState = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("settings_privacy_policy_row"))
+        composeRule.onNodeWithTag("settings_privacy_policy_row")
+            .assertIsDisplayed()
+            .assertHasClickAction()
+        composeRule.onNodeWithText("https://example.com/privacy").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("settings_screen").performScrollToNode(hasTestTag("settings_terms_row"))
+        composeRule.onNodeWithTag("settings_terms_row")
+            .assertIsDisplayed()
+            .assertHasClickAction()
+        composeRule.onNodeWithText("https://example.com/terms").assertIsDisplayed()
     }
 
     private fun assertTrue(condition: Boolean) {

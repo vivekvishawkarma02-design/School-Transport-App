@@ -74,10 +74,10 @@ Firebase Console -> **Engage -> Remote Config** mein ye parameters add/verify ka
 |---|---|---|
 | `use_firestore_data_source` | Release default `true`, Debug default `false` | `true` par real named Firestore DB use hota hai; explicit Remote Config `false` (kill switch) par app **Demo data** dikhata hai. Fetch fail/timeout par last activated remote value (ya agar koi remote value nahi hai to `BuildConfig` default) use hota hai |
 | `app_check_enabled` | `false` | Default OFF; Play Integrity App Check rollout ke time `true` karein |
-| `privacy_policy_url` | `""` *(optional `https://...`)* | About & Legal screen par Privacy Policy link |
-| `terms_url` | `""` *(optional `https://...`)* | About & Legal screen par Terms link |
-| `support_email` | `""` *(optional email)* | Support contact email |
-| `location_notice_url` | `""` *(optional `https://...`)* | Trip consent screen par School transport location notice link |
+| `privacy_policy_url` | `""` *(optional `https://...`)* | About & Legal screen (`SettingsScreen`) par Privacy Policy link (khaali / non-HTTPS hone par row apne-aap **hidden** rehti hai — koi dead `"Link not set yet"` row nahi dikhti; hosted page bante hi Gradle `-PPRIVACY_POLICY_URL` ya Remote Config `privacy_policy_url` bharein) |
+| `terms_url` | `""` *(optional `https://...`)* | About & Legal screen (`SettingsScreen`) par Terms of Use link (khaali / non-HTTPS hone par row apne-aap **hidden** rehti hai; hosted page bante hi Gradle `-PTERMS_URL` ya Remote Config `terms_url` bharein) |
+| `support_email` | `""` *(optional email)* | Support contact email (`-PSUPPORT_EMAIL` Gradle property ya Remote Config `support_email`) |
+| `location_notice_url` | `""` *(optional `https://...`)* | Trip consent screen par School transport location notice link (`-PLOCATION_NOTICE_URL` ya Remote Config `location_notice_url`) |
 | `ping_near_seconds` | `60` *(clamped `20..300`)* | Stop ke paas (`near_radius_m` ke andar) ping interval (seconds) |
 | `ping_far_seconds` | `120` *(clamped `60..600`)* | Stop se door (ya bina coordinates ke fallback) ping interval |
 | `near_radius_m` | `1000` *(clamped `200..3000`)* | High-accuracy GPS & near-interval switch radius (meters) |
@@ -221,7 +221,7 @@ Publish changes par click karna na bhulein.
 5. **Battery Optimization Guidance:**
    - Home par dikhne wale one-time battery tip card (ya **Settings -> Battery optimization**) se Android battery settings khulni chahiye (bina kisi `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` popup ke). Dismiss karne ke baad card dobara nahi aata.
 6. **Full Audit & Play Submission Checklist:**
-   - Release submission se pehle `docs/SECURITY_AND_PLAY_READINESS.md` aur `docs/PLAY_STORE_LISTING.md` ke sabhi checkpoints aur `docs/TRANSPORT_R8_REVIEW.md` review karein.
+   - Release submission se pehle `docs/SECURITY_AND_PLAY_READINESS.md`, `docs/PLAY_STORE_LISTING_TRANSPORT.md` (canonical Play listing + Data Safety + 8 permissions draft; `docs/PLAY_STORE_LISTING.md` se synced) aur `docs/TRANSPORT_R8_REVIEW.md` review karein.
 7. **Kotlin Import Integrity Check:** `node scripts/check-kotlin-imports.mjs` run karke verify karein ki sabhi `com.example.*` imports valid declarations se resolve hote hain (0 unresolved).
 
 ---
@@ -245,6 +245,7 @@ Publish changes par click karna na bhulein.
 
 - **Real-bus QA checklist (Hinglish, 3 stages + rollback):** `docs/QA_REAL_BUS_TEST.md`
 - **Demo Mode scope (what it shows vs does not test):** `docs/QA_DEMO_MODE.md`
+- **Play Store listing, Data Safety & permissions (Transport):** `docs/PLAY_STORE_LISTING_TRANSPORT.md`
 - **Play Store graphics spec & screenshot guide:** `docs/STORE_GRAPHICS_SPEC.md`
 - **Pre-submission release checklist:** `docs/RELEASE_CHECKLIST_TRANSPORT.md`
 - **Accessibility checklist:** Release se pehle TalkBack, touch target, contrast, reduced motion aur Hindi font-scale checks ke liye `docs/ACCESSIBILITY_CHECKLIST.md` dekhein.

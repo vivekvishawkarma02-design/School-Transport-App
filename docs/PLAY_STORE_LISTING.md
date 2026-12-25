@@ -1,6 +1,7 @@
 # Google Play Store Listing Skeleton (`com.vivek.schooltransport`)
 
-> **Notice:** Legal & Compliance Review — **Have a lawyer / CA approve** the privacy disclosures, Data Safety declarations, and school data processing terms before publishing to Google Play Console.
+> **Canonical Transport Listing Doc:** इस ऐप के लिए पूर्ण Play Store Listing, Data Safety (100% `DATA_INVENTORY_TRANSPORT.md` से संरेखित), सभी 8 Manifest Permissions (`PLAY_PERMISSIONS_TRANSPORT.md` से संरेखित) और CA/वकील समीक्षा नोट्स **`docs/PLAY_STORE_LISTING_TRANSPORT.md`** में देखें। यह फ़ाइल उसी से सुसंगत मूल रूपरेखा रखती है।
+> **Notice:** Legal & Compliance Review — **Have a lawyer / CA approve** (`[OWNER TO CONFIRM — CA/वकील की समीक्षा]`) the privacy disclosures, Data Safety declarations, and school data processing terms before publishing to Google Play Console.
 
 ---
 

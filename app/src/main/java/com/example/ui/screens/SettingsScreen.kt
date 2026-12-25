@@ -743,18 +743,26 @@ fun SettingsScreen(
                         label = strings.str(R.string.version_label),
                         value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
                     )
-                    LegalLinkRow(
-                        label = strings.str(R.string.privacy_policy_label),
-                        url = config.privacyPolicyUrl,
-                        notSetLabel = strings.str(R.string.link_not_set_yet),
-                        onOpenUrl = { url -> openExternalUrl(context, url) }
-                    )
-                    LegalLinkRow(
-                        label = strings.str(R.string.terms_label),
-                        url = config.termsUrl,
-                        notSetLabel = strings.str(R.string.link_not_set_yet),
-                        onOpenUrl = { url -> openExternalUrl(context, url) }
-                    )
+                    val privacyPolicyUrl = config.privacyPolicyUrl.trim()
+                    if (privacyPolicyUrl.startsWith("https://", ignoreCase = true)) {
+                        LegalLinkRow(
+                            label = strings.str(R.string.privacy_policy_label),
+                            url = privacyPolicyUrl,
+                            notSetLabel = strings.str(R.string.link_not_set_yet),
+                            modifier = Modifier.appTestTag("settings_privacy_policy_row"),
+                            onOpenUrl = { url -> openExternalUrl(context, url) }
+                        )
+                    }
+                    val termsUrl = config.termsUrl.trim()
+                    if (termsUrl.startsWith("https://", ignoreCase = true)) {
+                        LegalLinkRow(
+                            label = strings.str(R.string.terms_label),
+                            url = termsUrl,
+                            notSetLabel = strings.str(R.string.link_not_set_yet),
+                            modifier = Modifier.appTestTag("settings_terms_row"),
+                            onOpenUrl = { url -> openExternalUrl(context, url) }
+                        )
+                    }
                     LegalInfoRow(
                         label = strings.str(R.string.support_email_label),
                         value = config.supportEmail.ifBlank { strings.str(R.string.link_not_set_yet) }
@@ -1015,14 +1023,16 @@ private fun LegalLinkRow(
     label: String,
     url: String,
     notSetLabel: String,
+    modifier: Modifier = Modifier,
     onOpenUrl: (String) -> Unit
 ) {
-    val hasValidUrl = url.startsWith("https://", ignoreCase = true)
-    val rowMod = Modifier
+    val trimmedUrl = url.trim()
+    val hasValidUrl = trimmedUrl.startsWith("https://", ignoreCase = true)
+    val rowMod = modifier
         .fillMaxWidth()
         .heightIn(min = 48.dp)
-        .let { m -> if (hasValidUrl) m.clickable(role = Role.Button) { onOpenUrl(url) } else m }
-    val valueText = if (hasValidUrl) url else notSetLabel
+        .let { m -> if (hasValidUrl) m.clickable(role = Role.Button) { onOpenUrl(trimmedUrl) } else m }
+    val valueText = if (hasValidUrl) trimmedUrl else notSetLabel
     val valueColor = if (hasValidUrl) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     if (LocalDensity.current.fontScale >= 1.3f) {
         Column(modifier = rowMod.padding(vertical = DesignSpacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1039,9 +1049,10 @@ private fun LegalLinkRow(
 }
 
 private fun openExternalUrl(context: android.content.Context, url: String) {
-    if (!url.startsWith("https://", ignoreCase = true)) return
+    val trimmedUrl = url.trim()
+    if (!trimmedUrl.startsWith("https://", ignoreCase = true)) return
     try {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(trimmedUrl))
         context.startActivity(intent)
     } catch (_: Exception) {
         // Ignore if no browser installed

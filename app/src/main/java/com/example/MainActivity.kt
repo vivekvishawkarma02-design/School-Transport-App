@@ -105,6 +105,27 @@ import com.example.ui.theme.SchoolTransportTheme
 import java.util.Locale
 import kotlinx.coroutines.withTimeoutOrNull
 
+internal const val STARTUP_AUTO_SIGN_IN_TIMEOUT_MS = 4_000L
+
+internal suspend fun runStartupAutoSignInWithTimeout(
+    timeoutMs: Long = STARTUP_AUTO_SIGN_IN_TIMEOUT_MS,
+    shouldAttemptSignIn: Boolean = true,
+    attemptSignIn: suspend () -> Boolean,
+    onFinished: () -> Unit
+): Boolean? {
+    return try {
+        if (shouldAttemptSignIn) {
+            withTimeoutOrNull(timeoutMs) {
+                attemptSignIn()
+            }
+        } else {
+            null
+        }
+    } finally {
+        onFinished()
+    }
+}
+
 object AppRoutes {
     const val HOME = "home"
     const val TRIP_HUB = "trip_hub"
@@ -230,12 +251,11 @@ private fun SchoolTransportRoot(
     // Non-blocking silent auto sign-in on startup
     var isCheckingAutoSignIn by remember { mutableStateOf(firebaseAuth != null && firebaseAuth.currentUser == null) }
     LaunchedEffect(Unit) {
-        if (firebaseAuth != null && firebaseAuth.currentUser == null) {
-            withTimeoutOrNull(4_000L) {
-                GoogleAuthHelper.attemptAutoSignIn(context)
-            }
-        }
-        isCheckingAutoSignIn = false
+        runStartupAutoSignInWithTimeout(
+            shouldAttemptSignIn = firebaseAuth != null && firebaseAuth.currentUser == null,
+            attemptSignIn = { GoogleAuthHelper.attemptAutoSignIn(context) },
+            onFinished = { isCheckingAutoSignIn = false }
+        )
     }
 
     val isDemoSession = DataSourcePolicy.isDemoSessionActive(

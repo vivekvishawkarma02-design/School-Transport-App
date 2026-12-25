@@ -43,7 +43,7 @@ Firebase Console -> **Engage -> Remote Config** (and verify published values):
 - [ ] **`bus_contract_v11_enabled = false`** (initial launch par safe default OFF — legacy contract; isko `true` sirf Main repo ka **"Deploy Firebase rules-only"** workflow pass hone ke baad karo, dekho `docs/BUS_CONTRACT_V1_1_ADOPTION.md`).
 - [ ] `use_firestore_data_source`: QA/production cutover ke waqt `true` publish karo (jab tak `false` hai app Demo Mode mein chalega).
 - [ ] `app_check_enabled`: Play Integrity rollout ready hone tak `false` rakho.
-- [ ] `privacy_policy_url`, `terms_url`, `support_email`, `location_notice_url` (optional HTTPS links) verified hain.
+- [ ] `privacy_policy_url`, `terms_url`, `support_email`, `location_notice_url` (optional HTTPS links) verified hain. *(नोट: जब तक valid `https://` `privacy_policy_url` और `terms_url` Remote Config या Gradle properties `-PPRIVACY_POLICY_URL` / `-PTERMS_URL` से नहीं भरे जाते, **Settings -> Legal & About** में ये दोनों rows छिपी रहती हैं; URL भरते ही अपने-आप clickable दिखने लगेंगी।)*
 - [ ] Real-bus QA (`docs/QA_REAL_BUS_TEST.md`) ke applicable stages pass ho chuke hain.
 
 ## 5. AdMob Units (Owner Action)
@@ -52,11 +52,11 @@ Firebase Console -> **Engage -> Remote Config** (and verify published values):
 - [ ] Confirm `MAX_AD_CONTENT_RATING_G` child-safe config aur `DELAY_APP_MEASUREMENT_INIT=true` untouched hain.
 
 ## 6. Legal, Data Safety & Foreground Service Declarations
-> **Note:** Canonical signed-off declaration sheets aur privacy/legal copy **Main repo ke `docs/legal/` folder** mein rakhe hain. Local code-derived draft `docs/PLAY_STORE_LISTING.md` aur `docs/SECURITY_AND_PLAY_READINESS.md` mein hai.
+> **Note:** Canonical signed-off declaration sheets aur privacy/legal copy **Main repo ke `docs/legal/` folder** mein rakhe hain. Transport Play Store listing + Data Safety + permissions draft `docs/PLAY_STORE_LISTING_TRANSPORT.md` (aur `docs/PLAY_STORE_LISTING.md` व `docs/SECURITY_AND_PLAY_READINESS.md`) mein hai.
 
 - [ ] **Privacy Policy URL** live HTTPS link Play Console -> **App content -> Privacy policy** mein added hai (Main repo `docs/legal/` se match karta hua).
-- [ ] **Data Safety form** Play Console mein submit/verified hai (Main repo `docs/legal/` Data Safety sheet + local `docs/PLAY_STORE_LISTING.md` §2 ke anusaar — name, email, optional join-form phone, UID, boarding status, trip summary, active-trip precise location, Crashlytics crash logs/diagnostics/installation ID, aur conditional `AD_ID`).
-- [ ] **Foreground service declaration (`location`)** complete hai (Main repo `docs/legal/` Foreground-service declaration sheet + `docs/PLAY_STORE_LISTING.md` §3):
+- [ ] **Data Safety form** Play Console mein submit/verified hai (Main repo `docs/legal/` Data Safety sheet + `docs/PLAY_STORE_LISTING_TRANSPORT.md` / `docs/DATA_INVENTORY_TRANSPORT.md` ke anusaar — name, email, optional join-form phone, UID, boarding status, trip summary, active-trip precise location, Crashlytics crash logs/diagnostics/installation ID, aur conditional `AD_ID`).
+- [ ] **Foreground service declaration (`location`)** complete hai (Main repo `docs/legal/` Foreground-service declaration sheet + `docs/PLAY_STORE_LISTING_TRANSPORT.md`):
   - [ ] Confirm `ACCESS_BACKGROUND_LOCATION` declare **nahi** kiya gaya hai.
   - [ ] Short demo video (~45–60s) attached hai jo prominent disclosure (`Before Starting Trip`), user-started trip, persistent notification (`Trip running — Stop`), aur stop-on-tap dikhata hai.
 - [ ] **Ads declaration:** `Contains ads = Yes` set hai (AdMob SDK present; `AD_ID` permission declared).
@@ -67,7 +67,7 @@ Firebase Console -> **Engage -> Remote Config** (and verify published values):
 - [ ] In-app **Settings -> Account -> Delete my account** flow end-to-end verified hai (online check -> running trip end -> bus unlink -> pending join requests best-effort cleanup -> Firebase Auth delete with re-auth fallback -> local data/preferences wipe).
 
 ## 8. Store Listing & Graphics
-- [ ] `docs/PLAY_STORE_LISTING.md` ke metadata (title `School Transport`, short/full descriptions English & Hindi) uploaded hain.
+- [ ] `docs/PLAY_STORE_LISTING_TRANSPORT.md` ke metadata (title `School Transport`, short/full descriptions English & Hindi) uploaded hain.
 - [ ] `docs/STORE_GRAPHICS_SPEC.md` ke anusaar sabhi graphics uploaded hain:
   - [ ] `512 × 512 px` 32-bit PNG app icon (`<= 1024 KB`, flat vector se exported)
   - [ ] `1024 × 500 px` feature graphic
