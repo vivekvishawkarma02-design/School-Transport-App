@@ -387,7 +387,8 @@ fun HomeScreen(
                                 isLinkedDriver = true,
                                 onOpenBoarding = onOpenBoarding,
                                 onOpenHistory = onOpenTripHistory,
-                                trimmedOfflineCount = boardingDiagnostics.trimmedCount + tripHistoryDiagnostics.trimmedCount
+                                trimmedOfflineCount = boardingDiagnostics.trimmedCount + tripHistoryDiagnostics.trimmedCount,
+                                onRetrySync = onRetry
                             )
                         }
                     }

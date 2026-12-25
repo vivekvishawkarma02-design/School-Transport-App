@@ -304,8 +304,8 @@ fun RunningTripScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
             ) {
-                if (!isNetworkOnline && !tripState.isDemoMode && isManualMode) {
-                    item {
+                if (!isNetworkOnline && !tripState.isDemoMode) {
+                    item(key = "running_trip_offline_banner") {
                         OfflineBanner(
                             isVisible = true,
                             modifier = Modifier.appTestTag("running_trip_offline_banner")

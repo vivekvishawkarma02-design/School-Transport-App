@@ -193,6 +193,7 @@ fun HomeBoardingAndHistoryCard(
     onOpenBoarding: () -> Unit,
     onOpenHistory: () -> Unit,
     trimmedOfflineCount: Int = 0,
+    onRetrySync: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -217,6 +218,21 @@ fun HomeBoardingAndHistoryCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.appTestTag("home_trimmed_offline_notice")
+            )
+        }
+
+        if (onRetrySync != null &&
+            isNetworkOnline &&
+            (diagnostics.failedCount > 0 || diagnostics.pendingCount > 0) &&
+            !diagnostics.isSyncing
+        ) {
+            SecondaryButton(
+                text = strings.str(R.string.boarding_retry_sync),
+                onClick = onRetrySync,
+                icon = Icons.Rounded.Refresh,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .appTestTag("home_boarding_retry_sync_button")
             )
         }
 

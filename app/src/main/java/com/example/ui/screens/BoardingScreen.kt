@@ -322,7 +322,7 @@ fun BoardingScreen(
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
         ) {
             if (!state.isNetworkOnline && !state.isDemoMode) {
-                item {
+                item(key = "boarding_offline_banner") {
                     OfflineBanner(
                         isVisible = true,
                         pendingCount = state.syncDiagnostics.pendingCount,
@@ -410,7 +410,10 @@ fun BoardingScreen(
                             modifier = Modifier.appTestTag("boarding_counters_text")
                         )
 
-                        if (state.syncDiagnostics.failedCount > 0 && state.isNetworkOnline) {
+                        if ((state.syncDiagnostics.failedCount > 0 || state.syncDiagnostics.pendingCount > 0) &&
+                            state.isNetworkOnline &&
+                            !state.syncDiagnostics.isSyncing
+                        ) {
                             OutlinedButton(
                                 onClick = onRetrySync,
                                 modifier = Modifier
