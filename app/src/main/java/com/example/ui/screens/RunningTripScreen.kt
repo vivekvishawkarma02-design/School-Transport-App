@@ -574,10 +574,10 @@ fun RunningTripScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
 
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                             ) {
                                 if (!nextStop.plannedTime.isNullOrBlank()) {
                                     Text(
@@ -675,6 +675,8 @@ fun RunningTripScreen(
                                 Text(
                                     text = "${strings.str(R.string.trip_manual_stop_done)}: $undoStopName",
                                     style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Spacer(Modifier.width(DesignSpacing.sm))
@@ -872,7 +874,9 @@ private fun RunningStopRow(
                 Text(
                     text = stop.stopName,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isNearest) FontWeight.Bold else FontWeight.Medium
+                    fontWeight = if (isNearest) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!stop.plannedTime.isNullOrBlank()) {
                     Text(
@@ -937,7 +941,9 @@ private fun ManualStopRow(
                     Text(
                         text = stop.stopName,
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (isReached) FontWeight.Bold else FontWeight.Medium
+                        fontWeight = if (isReached) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (!stop.plannedTime.isNullOrBlank()) {
                         Text(
