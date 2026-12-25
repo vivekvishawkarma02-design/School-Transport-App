@@ -142,7 +142,7 @@ fun DriverVehicleLogSheet(
                 text = strings.str(R.string.vehicle_log_save),
                 onClick = {
                     val now = System.currentTimeMillis()
-                    val stamp = "${IstDateClassifier.todayIsoIst(now)} ${IstDateClassifier.formatIstTime(now)}"
+                    val stamp = "${IstDateClassifier.todayIst(now).toIsoString()} ${IstDateClassifier.formatIstTime(now)}"
                     val rec = UiPreferencesStore.DriverVehicleLogEntry(
                         id = UUID.randomUUID().toString().take(8),
                         timestampIso = stamp,

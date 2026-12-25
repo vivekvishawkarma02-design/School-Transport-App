@@ -574,7 +574,7 @@ fun RunningTripScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
 
-                            if (nextStop.plannedTime.isNotBlank() || boardingCounters.total > 0 || !isManualMode || tripState.stops.isNotEmpty()) {
+                            if (!nextStop.plannedTime.isNullOrBlank() || boardingCounters.total > 0 || !isManualMode || tripState.stops.isNotEmpty()) {
                                 val totalStops = tripState.stops.size.coerceAtLeast(1)
                                 val completedCount = if (isManualMode) {
                                     tripState.manualStopOrdersReached.size.coerceIn(0, totalStops)
@@ -626,7 +626,7 @@ fun RunningTripScreen(
                             ) {
                                 if (!nextStop.plannedTime.isNullOrBlank()) {
                                     Text(
-                                        text = nextStop.plannedTime,
+                                        text = nextStop.plannedTime.orEmpty(),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary
