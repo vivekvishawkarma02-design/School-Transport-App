@@ -11,6 +11,9 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.firestoreSettings
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
 
 object FirebaseRuntime {
 
@@ -46,6 +49,32 @@ object FirebaseRuntime {
             db
         } catch (_: Exception) {
             null
+        }
+    }
+
+    /**
+     * Best-effort cleanup of Firestore offline persistence on sign-out, account deletion,
+     * or UID change so cached org/bus/student documents from a previous session never linger
+     * on disk. Never throws on unconfigured/already-closed instances.
+     */
+    suspend fun clearFirestorePersistence(context: Context): Boolean {
+        val db = firestoreOrNull(context) ?: return false
+        return try {
+            withTimeout(4_000L) {
+                try {
+                    db.terminate().await()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Continue directly to clearPersistence if instance is already terminated
+                }
+                db.clearPersistence().await()
+            }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
         }
     }
 
