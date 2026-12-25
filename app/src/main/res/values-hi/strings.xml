@@ -539,4 +539,22 @@
     <string name="trip_end_retry_attempts_fmt">प्रयास उपयोग: %1$d / 3</string>
     <string name="trip_end_retry_exhausted">दोबारा कोशिश की अधिकतम सीमा (3/3) पूरी हो गई। कृपया स्कूल को बताएं।</string>
     <string name="trip_end_retry_success">ट्रिप समाप्ति सर्वर पर सिंक हो गई</string>
+
+    <!-- UI-T2: Transport polish batch strings -->
+    <string name="join_school_code_helper">4–30 अक्षर; अक्षर, अंक और हाइफ़न (-) दोनों चलेंगे।</string>
+    <string name="join_invite_code_helper">6–32 अक्षर; यह कोड स्कूल कार्यालय से लें।</string>
+    <string name="waiting_steps_heading">आगे क्या होगा</string>
+    <string name="waiting_step_sent">आपका अनुरोध स्कूल को भेज दिया गया है</string>
+    <string name="waiting_step_review">स्कूल कार्यालय जाँच कर स्वीकृति देगा</string>
+    <string name="waiting_step_ready">फिर अपनी बस जोड़कर ट्रिप शुरू करें</string>
+    <string name="waiting_help_heading">मदद चाहिए या वापस जाना है?</string>
+    <string name="waiting_help_body">स्थिति ताज़ा करने के लिए नीचे खींचें या दोबारा जाँचें दबाएँ। जल्दी स्वीकृति के लिए स्कूल कार्यालय को अपना स्कूल कोड या ईमेल बताएँ। आप कभी भी सुरक्षित रूप से वापस जा सकते हैं या अनुरोध रद्द कर सकते हैं।</string>
+    <string name="waiting_back_home_button">होम पर वापस जाएँ</string>
+    <string name="settings_delete_account_hint">आपका खाता स्थायी रूप से हट जाएगा और इस फ़ोन से जुड़ी बसें अनलिंक हो जाएँगी।</string>
+    <string name="students_showing_count_fmt">%2$d में से %1$d छात्र दिख रहे हैं</string>
+    <string name="filter_all">सभी</string>
+    <string name="trip_history_day_single">1 ट्रिप</string>
+    <string name="trip_history_day_count_fmt">%1$d ट्रिप</string>
+    <string name="link_check_section_hint">यदि सिंक में दिक्कत आए तो सपोर्ट के साथ साझा करने के लिए तकनीकी जानकारी।</string>
+    <string name="add_bus_format_helper">पूरा लिंक, QR टेक्स्ट, या &lt;orgId&gt;~&lt;CODE&gt; डालें।</string>
 </resources>

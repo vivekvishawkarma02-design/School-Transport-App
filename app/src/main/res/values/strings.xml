@@ -539,4 +539,22 @@
     <string name="trip_end_retry_attempts_fmt">Retry attempts used: %1$d / 3</string>
     <string name="trip_end_retry_exhausted">Maximum retry attempts (3/3) reached. Please contact your school.</string>
     <string name="trip_end_retry_success">Trip end synced with server</string>
+
+    <!-- UI-T2: Transport polish batch strings -->
+    <string name="join_school_code_helper">4–30 characters; letters, numbers, and hyphens supported.</string>
+    <string name="join_invite_code_helper">6–32 characters; ask your school office for this code.</string>
+    <string name="waiting_steps_heading">What happens next</string>
+    <string name="waiting_step_sent">Request sent to your school</string>
+    <string name="waiting_step_review">School office reviews and approves it</string>
+    <string name="waiting_step_ready">Link your bus and start trips</string>
+    <string name="waiting_help_heading">Need help or want to go back?</string>
+    <string name="waiting_help_body">Pull down or tap Check again to refresh status. Share your school code or email with the school office for faster approval. Going back or cancelling is always safe.</string>
+    <string name="waiting_back_home_button">Back to Home</string>
+    <string name="settings_delete_account_hint">Permanently deletes your account and unlinks buses from this device.</string>
+    <string name="students_showing_count_fmt">Showing %1$d of %2$d students</string>
+    <string name="filter_all">All</string>
+    <string name="trip_history_day_single">1 trip</string>
+    <string name="trip_history_day_count_fmt">%1$d trips</string>
+    <string name="link_check_section_hint">Technical details to share with support if sync looks stuck.</string>
+    <string name="add_bus_format_helper">Accepts a full link, QR text, or &lt;orgId&gt;~&lt;CODE&gt;.</string>
 </resources>

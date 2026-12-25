@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Clear
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.BusStop
@@ -124,10 +126,15 @@ fun StopDetailScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    val totalAtStop = stop?.students?.size ?: 0
                     FormField(
                         value = query,
                         onValueChange = { query = it },
                         label = strings.str(R.string.search_students_hint),
+                        supportingText = if (query.isNotBlank() && totalAtStop > 0) {
+                            strings.str(R.string.students_showing_count_fmt, filteredStudents.size, totalAtStop)
+                        } else null,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null /* decorative */) },
                         trailingIcon = {
                             if (query.isNotEmpty()) {

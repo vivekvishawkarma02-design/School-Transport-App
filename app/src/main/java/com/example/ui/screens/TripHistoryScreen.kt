@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -205,8 +206,20 @@ fun TripHistoryScreen(
                     else -> {
                     groupedTrips.forEach { (dateLabel, tripsForDate) ->
                         item(key = "header_$dateLabel") {
+                            val countText = if (tripsForDate.size == 1) {
+                                strings.str(R.string.trip_history_day_single)
+                            } else {
+                                strings.str(R.string.trip_history_day_count_fmt, tripsForDate.size)
+                            }
                             SectionHeader(
                                 title = dateLabel,
+                                trailing = {
+                                    Text(
+                                        text = countText,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
                                 modifier = Modifier.padding(top = DesignSpacing.xs)
                             )
                         }
@@ -261,22 +274,55 @@ fun TripHistoryScreen(
                                     horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md),
                                     verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                                 ) {
-                                    Text(
-                                        text = strings.str(R.string.trip_history_duration_mins, trip.durationMinutes),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = strings.str(R.string.trip_history_distance_km, trip.distanceKm),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = strings.str(R.string.trip_history_stops_count, trip.stopsReached.size),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Schedule,
+                                            contentDescription = null, // decorative
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = strings.str(R.string.trip_history_duration_mins, trip.durationMinutes),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Speed,
+                                            contentDescription = null, // decorative
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = strings.str(R.string.trip_history_distance_km, trip.distanceKm),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DirectionsBus,
+                                            contentDescription = null, // decorative
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = strings.str(R.string.trip_history_stops_count, trip.stopsReached.size),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                                 Text(
                                     text = "${strings.str(R.string.boarding_status_boarded)} ${trip.boardedCount} · " +

@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +76,7 @@ fun EndOfTripSummaryScreen(
     val strings = LocalAppStrings.current
     val transportColors = LocalTransportColors.current
     val motion = LocalMotionPolicy.current
+    val stackStats = LocalDensity.current.fontScale >= 1.4f
     val stopNamesByOrder = remember(routeStops) { routeStops.associate { it.order to it.stopName } }
 
     val checkScale = remember(summary.tripId) {
@@ -194,22 +196,42 @@ fun EndOfTripSummaryScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
-                    ) {
-                        StatCard(
-                            label = strings.str(R.string.trip_summary_duration),
-                            value = strings.str(R.string.trip_history_duration_mins, summary.durationMinutes),
-                            icon = Icons.Rounded.Schedule,
-                            modifier = Modifier.weight(1f)
-                        )
-                        StatCard(
-                            label = strings.str(R.string.trip_summary_distance),
-                            value = String.format(Locale.US, "%.1f km", summary.distanceKm),
-                            icon = Icons.Rounded.Speed,
-                            modifier = Modifier.weight(1f)
-                        )
+                    if (stackStats) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                        ) {
+                            StatCard(
+                                label = strings.str(R.string.trip_summary_duration),
+                                value = strings.str(R.string.trip_history_duration_mins, summary.durationMinutes),
+                                icon = Icons.Rounded.Schedule,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            StatCard(
+                                label = strings.str(R.string.trip_summary_distance),
+                                value = String.format(Locale.US, "%.1f km", summary.distanceKm),
+                                icon = Icons.Rounded.Speed,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+                        ) {
+                            StatCard(
+                                label = strings.str(R.string.trip_summary_duration),
+                                value = strings.str(R.string.trip_history_duration_mins, summary.durationMinutes),
+                                icon = Icons.Rounded.Schedule,
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatCard(
+                                label = strings.str(R.string.trip_summary_distance),
+                                value = String.format(Locale.US, "%.1f km", summary.distanceKm),
+                                icon = Icons.Rounded.Speed,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
@@ -222,39 +244,71 @@ fun EndOfTripSummaryScreen(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading() }
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
-                    ) {
-                        StatCard(
-                            label = strings.str(R.string.boarding_status_boarded),
-                            value = summary.boardedCount.toString(),
-                            accentColor = transportColors.success,
-                            modifier = Modifier.weight(1f)
-                        )
-                        StatCard(
-                            label = strings.str(R.string.boarding_status_dropped),
-                            value = summary.droppedCount.toString(),
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
-                    ) {
-                        StatCard(
-                            label = strings.str(R.string.summary_not_boarded_label),
-                            value = summary.unmarkedCount.toString(),
-                            accentColor = transportColors.warning,
-                            modifier = Modifier.weight(1f)
-                        )
-                        StatCard(
-                            label = strings.str(R.string.boarding_status_absent),
-                            value = summary.absentCount.toString(),
-                            accentColor = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.weight(1f)
-                        )
+                    if (stackStats) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                        ) {
+                            StatCard(
+                                label = strings.str(R.string.boarding_status_boarded),
+                                value = summary.boardedCount.toString(),
+                                accentColor = transportColors.success,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            StatCard(
+                                label = strings.str(R.string.boarding_status_dropped),
+                                value = summary.droppedCount.toString(),
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            StatCard(
+                                label = strings.str(R.string.summary_not_boarded_label),
+                                value = summary.unmarkedCount.toString(),
+                                accentColor = transportColors.warning,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            StatCard(
+                                label = strings.str(R.string.boarding_status_absent),
+                                value = summary.absentCount.toString(),
+                                accentColor = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+                        ) {
+                            StatCard(
+                                label = strings.str(R.string.boarding_status_boarded),
+                                value = summary.boardedCount.toString(),
+                                accentColor = transportColors.success,
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatCard(
+                                label = strings.str(R.string.boarding_status_dropped),
+                                value = summary.droppedCount.toString(),
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+                        ) {
+                            StatCard(
+                                label = strings.str(R.string.summary_not_boarded_label),
+                                value = summary.unmarkedCount.toString(),
+                                accentColor = transportColors.warning,
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatCard(
+                                label = strings.str(R.string.boarding_status_absent),
+                                value = summary.absentCount.toString(),
+                                accentColor = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }

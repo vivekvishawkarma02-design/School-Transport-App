@@ -212,75 +212,89 @@ fun SettingsScreen(
             }
             item {
                 InfoCard {
-                    Text(
-                        text = strings.str(R.string.language_label),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = DesignSpacing.sm),
                         verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                     ) {
-                        FilterChip(
-                            selected = prefs.language == AppLanguage.SYSTEM,
-                            onClick = { onSetLanguage(AppLanguage.SYSTEM) },
-                            label = { Text(strings.str(R.string.lang_system), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .chipA11y(prefs.language == AppLanguage.SYSTEM, selLabel, notSelLabel)
-                                .appTestTag("lang_system")
+                        Text(
+                            text = strings.str(R.string.language_label),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.semantics { heading() }
                         )
-                        FilterChip(
-                            selected = prefs.language == AppLanguage.ENGLISH,
-                            onClick = { onSetLanguage(AppLanguage.ENGLISH) },
-                            label = { Text(strings.str(R.string.lang_english), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .chipA11y(prefs.language == AppLanguage.ENGLISH, selLabel, notSelLabel)
-                                .appTestTag("lang_english")
-                        )
-                        FilterChip(
-                            selected = prefs.language == AppLanguage.HINDI,
-                            onClick = { onSetLanguage(AppLanguage.HINDI) },
-                            label = { Text(strings.str(R.string.lang_hindi), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .chipA11y(prefs.language == AppLanguage.HINDI, selLabel, notSelLabel)
-                                .appTestTag("lang_hindi")
-                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                        ) {
+                            FilterChip(
+                                selected = prefs.language == AppLanguage.SYSTEM,
+                                onClick = { onSetLanguage(AppLanguage.SYSTEM) },
+                                label = { Text(strings.str(R.string.lang_system), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .chipA11y(prefs.language == AppLanguage.SYSTEM, selLabel, notSelLabel)
+                                    .appTestTag("lang_system")
+                            )
+                            FilterChip(
+                                selected = prefs.language == AppLanguage.ENGLISH,
+                                onClick = { onSetLanguage(AppLanguage.ENGLISH) },
+                                label = { Text(strings.str(R.string.lang_english), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .chipA11y(prefs.language == AppLanguage.ENGLISH, selLabel, notSelLabel)
+                                    .appTestTag("lang_english")
+                            )
+                            FilterChip(
+                                selected = prefs.language == AppLanguage.HINDI,
+                                onClick = { onSetLanguage(AppLanguage.HINDI) },
+                                label = { Text(strings.str(R.string.lang_hindi), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .chipA11y(prefs.language == AppLanguage.HINDI, selLabel, notSelLabel)
+                                    .appTestTag("lang_hindi")
+                            )
+                        }
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
 
-                    Text(
-                        text = strings.str(R.string.theme_label),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = DesignSpacing.sm),
                         verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                     ) {
-                        FilterChip(
-                            selected = prefs.themeMode == AppThemeMode.SYSTEM,
-                            onClick = { onSetThemeMode(AppThemeMode.SYSTEM) },
-                            label = { Text(strings.str(R.string.theme_system), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            modifier = Modifier.heightIn(min = 48.dp).chipA11y(prefs.themeMode == AppThemeMode.SYSTEM, selLabel, notSelLabel)
+                        Text(
+                            text = strings.str(R.string.theme_label),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.semantics { heading() }
                         )
-                        FilterChip(
-                            selected = prefs.themeMode == AppThemeMode.LIGHT,
-                            onClick = { onSetThemeMode(AppThemeMode.LIGHT) },
-                            label = { Text(strings.str(R.string.theme_light), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            modifier = Modifier.heightIn(min = 48.dp).chipA11y(prefs.themeMode == AppThemeMode.LIGHT, selLabel, notSelLabel)
-                        )
-                        FilterChip(
-                            selected = prefs.themeMode == AppThemeMode.DARK,
-                            onClick = { onSetThemeMode(AppThemeMode.DARK) },
-                            label = { Text(strings.str(R.string.theme_dark), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            modifier = Modifier.heightIn(min = 48.dp).chipA11y(prefs.themeMode == AppThemeMode.DARK, selLabel, notSelLabel)
-                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                        ) {
+                            FilterChip(
+                                selected = prefs.themeMode == AppThemeMode.SYSTEM,
+                                onClick = { onSetThemeMode(AppThemeMode.SYSTEM) },
+                                label = { Text(strings.str(R.string.theme_system), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier.heightIn(min = 48.dp).chipA11y(prefs.themeMode == AppThemeMode.SYSTEM, selLabel, notSelLabel)
+                            )
+                            FilterChip(
+                                selected = prefs.themeMode == AppThemeMode.LIGHT,
+                                onClick = { onSetThemeMode(AppThemeMode.LIGHT) },
+                                label = { Text(strings.str(R.string.theme_light), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier.heightIn(min = 48.dp).chipA11y(prefs.themeMode == AppThemeMode.LIGHT, selLabel, notSelLabel)
+                            )
+                            FilterChip(
+                                selected = prefs.themeMode == AppThemeMode.DARK,
+                                onClick = { onSetThemeMode(AppThemeMode.DARK) },
+                                label = { Text(strings.str(R.string.theme_dark), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier.heightIn(min = 48.dp).chipA11y(prefs.themeMode == AppThemeMode.DARK, selLabel, notSelLabel)
+                            )
+                        }
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
@@ -461,18 +475,21 @@ fun SettingsScreen(
             }
             item {
                 InfoCard {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
-                    ) {
-                        Avatar(
-                            name = session.displayName.ifBlank { strings.str(R.string.driver_account_label) },
-                            photoUrl = null,
-                            size = 48.dp
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
+                    val profileName = session.displayName.ifBlank { strings.str(R.string.driver_account_label) }
+                    if (LocalDensity.current.fontScale >= 1.3f) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = DesignSpacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                        ) {
+                            Avatar(
+                                name = profileName,
+                                photoUrl = null,
+                                size = 48.dp
+                            )
                             Text(
-                                text = session.displayName.ifBlank { strings.str(R.string.driver_account_label) },
+                                text = profileName,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -480,7 +497,9 @@ fun SettingsScreen(
                                 Text(
                                     text = session.email,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Text(
@@ -488,6 +507,41 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = DesignSpacing.sm),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md)
+                        ) {
+                            Avatar(
+                                name = profileName,
+                                photoUrl = null,
+                                size = 48.dp
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = profileName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (session.email.isNotBlank()) {
+                                    Text(
+                                        text = session.email,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Text(
+                                    text = strings.str(R.string.uid_tail_label, session.uidTail),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
 
@@ -502,14 +556,27 @@ fun SettingsScreen(
                             .appTestTag("sign_out_button")
                     )
 
-                    DestructiveButton(
-                        text = strings.str(R.string.delete_account_action),
-                        onClick = { showDeleteDialog = true },
-                        leadingIcon = Icons.Rounded.DeleteForever,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .appTestTag("delete_account_button")
-                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                    ) {
+                        DestructiveButton(
+                            text = strings.str(R.string.delete_account_action),
+                            onClick = { showDeleteDialog = true },
+                            leadingIcon = Icons.Rounded.DeleteForever,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .appTestTag("delete_account_button")
+                        )
+                        Text(
+                            text = strings.str(R.string.settings_delete_account_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = DesignSpacing.sm)
+                        )
+                    }
                 }
             }
 
@@ -520,6 +587,7 @@ fun SettingsScreen(
             item {
                 InfoCard(modifier = Modifier.appTestTag("settings_my_schools_card")) {
                     Row(
+                        modifier = Modifier.padding(horizontal = DesignSpacing.sm),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                     ) {
@@ -541,7 +609,8 @@ fun SettingsScreen(
                         Text(
                             text = strings.str(R.string.settings_no_schools_yet),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = DesignSpacing.sm)
                         )
                     } else {
                         activeOrAllMemberships.forEach { mem ->
@@ -614,7 +683,8 @@ fun SettingsScreen(
                             Text(
                                 text = strings.str(R.string.settings_to_leave_ask_school),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = DesignSpacing.sm)
                             )
                         }
                     }
@@ -635,6 +705,7 @@ fun SettingsScreen(
                     if (hasActiveOrgMembership || selectedBus != null) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                         Row(
+                            modifier = Modifier.padding(horizontal = DesignSpacing.sm),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                         ) {
@@ -745,6 +816,7 @@ fun SettingsScreen(
                     )
                     val privacyPolicyUrl = config.privacyPolicyUrl.trim()
                     if (privacyPolicyUrl.startsWith("https://", ignoreCase = true)) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                         LegalLinkRow(
                             label = strings.str(R.string.privacy_policy_label),
                             url = privacyPolicyUrl,
@@ -755,6 +827,7 @@ fun SettingsScreen(
                     }
                     val termsUrl = config.termsUrl.trim()
                     if (termsUrl.startsWith("https://", ignoreCase = true)) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                         LegalLinkRow(
                             label = strings.str(R.string.terms_label),
                             url = termsUrl,
@@ -763,10 +836,12 @@ fun SettingsScreen(
                             onOpenUrl = { url -> openExternalUrl(context, url) }
                         )
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                     LegalInfoRow(
                         label = strings.str(R.string.support_email_label),
                         value = config.supportEmail.ifBlank { strings.str(R.string.link_not_set_yet) }
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                     SecondaryButton(
                         text = strings.str(R.string.open_source_licenses),
                         onClick = { showLicensesDialog = true },
@@ -1000,14 +1075,18 @@ private fun Modifier.chipA11y(selected: Boolean, selLabel: String, notSelLabel: 
 
 @Composable
 private fun LegalInfoRow(label: String, value: String) {
+    val rowMod = Modifier
+        .fillMaxWidth()
+        .heightIn(min = 48.dp)
+        .padding(horizontal = DesignSpacing.sm, vertical = DesignSpacing.xs)
     if (LocalDensity.current.fontScale >= 1.3f) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(modifier = rowMod, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(text = value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
         }
     } else {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = rowMod,
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1031,19 +1110,45 @@ private fun LegalLinkRow(
     val rowMod = modifier
         .fillMaxWidth()
         .heightIn(min = 48.dp)
+        .clip(RoundedCornerShape(DesignRadius.button))
         .let { m -> if (hasValidUrl) m.clickable(role = Role.Button) { onOpenUrl(trimmedUrl) } else m }
+        .padding(horizontal = DesignSpacing.sm, vertical = DesignSpacing.xs)
     val valueText = if (hasValidUrl) trimmedUrl else notSetLabel
     val valueColor = if (hasValidUrl) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     if (LocalDensity.current.fontScale >= 1.3f) {
-        Column(modifier = rowMod.padding(vertical = DesignSpacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(text = valueText, style = MaterialTheme.typography.bodySmall, color = valueColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(modifier = rowMod, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text = valueText, style = MaterialTheme.typography.bodySmall, color = valueColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (hasValidUrl) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null, // decorative
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     } else {
         Row(modifier = rowMod, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             Spacer(modifier = Modifier.width(8.dp))
-            Text(text = valueText, style = MaterialTheme.typography.bodySmall, color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.bodySmall,
+                color = valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (hasValidUrl) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null, // decorative
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

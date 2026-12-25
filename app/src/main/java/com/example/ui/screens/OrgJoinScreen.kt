@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,8 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,18 +24,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -39,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,12 +56,14 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.domain.OrgJoinCooldownPolicy
 import com.example.domain.OrgJoinErrorCode
@@ -66,6 +77,7 @@ import com.example.ui.components.appTestTag
 import com.example.ui.design.AppTopBar
 import com.example.ui.design.DesignRadius
 import com.example.ui.design.DesignSpacing
+import com.example.ui.design.DesignTouch
 import com.example.ui.design.ErrorState
 import com.example.ui.design.FormField
 import com.example.ui.design.InfoCard
@@ -111,8 +123,15 @@ fun OrgJoinScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .imePadding()
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = DesignSpacing.screenMargin, vertical = DesignSpacing.sm)
+                .padding(
+                    start = DesignSpacing.screenMargin,
+                    end = DesignSpacing.screenMargin,
+                    top = DesignSpacing.sm,
+                    bottom = DesignSpacing.xxl
+                )
                 .appTestTag("org_join_screen"),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
@@ -123,6 +142,7 @@ fun OrgJoinScreen(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .widthIn(max = DesignTouch.maxContentWidth)
                         .appTestTag("org_join_demo_hint")
                 ) {
                     Row(
@@ -171,48 +191,69 @@ fun OrgJoinScreen(
 
             val selState = strings.str(R.string.a11y_state_selected)
             val notSelState = strings.str(R.string.a11y_state_not_selected)
-            PrimaryTabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+            val codeInputStyle = MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.sp
+            )
+            val codeKeyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Characters,
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Ascii
+            )
+
+            Surface(
+                shape = RoundedCornerShape(DesignRadius.button),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = DesignTouch.maxContentWidth)
+                    .clip(RoundedCornerShape(DesignRadius.button))
             ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .semantics {
-                            role = Role.Tab
-                            stateDescription = if (selectedTab == 0) selState else notSelState
+                PrimaryTabRow(
+                    selectedTabIndex = selectedTab,
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.0f)
+                ) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics {
+                                role = Role.Tab
+                                stateDescription = if (selectedTab == 0) selState else notSelState
+                            }
+                            .appTestTag("org_join_tab_request"),
+                        text = {
+                            Text(
+                                text = strings.str(R.string.join_tab_request),
+                                maxLines = 2,
+                                textAlign = TextAlign.Center,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        .appTestTag("org_join_tab_request"),
-                    text = {
-                        Text(
-                            text = strings.str(R.string.join_tab_request),
-                            maxLines = 2,
-                            textAlign = TextAlign.Center,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .semantics {
-                            role = Role.Tab
-                            stateDescription = if (selectedTab == 1) selState else notSelState
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics {
+                                role = Role.Tab
+                                stateDescription = if (selectedTab == 1) selState else notSelState
+                            }
+                            .appTestTag("org_join_tab_invite"),
+                        text = {
+                            Text(
+                                text = strings.str(R.string.join_tab_invite),
+                                maxLines = 2,
+                                textAlign = TextAlign.Center,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        .appTestTag("org_join_tab_invite"),
-                    text = {
-                        Text(
-                            text = strings.str(R.string.join_tab_invite),
-                            maxLines = 2,
-                            textAlign = TextAlign.Center,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                )
+                    )
+                }
             }
 
             if (selectedTab == 0) {
@@ -234,8 +275,27 @@ fun OrgJoinScreen(
                         onValueChange = onLookupCodeChange,
                         label = strings.str(R.string.join_school_code_label),
                         placeholder = strings.str(R.string.join_school_code_placeholder),
+                        supportingText = if (state.lookedUpOrg == null) {
+                            strings.str(R.string.join_school_code_helper)
+                        } else null,
+                        textStyle = codeInputStyle,
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                        keyboardOptions = codeKeyboardOptions,
+                        trailingIcon = if (state.lookupCodeInput.isNotEmpty()) {
+                            {
+                                IconButton(
+                                    onClick = { onLookupCodeChange("") },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .appTestTag("org_join_school_code_clear")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Clear,
+                                        contentDescription = strings.str(R.string.action_clear)
+                                    )
+                                }
+                            }
+                        } else null,
                         modifier = Modifier.appTestTag("org_join_school_code_input")
                     )
 
@@ -487,8 +547,25 @@ fun OrgJoinScreen(
                         },
                         label = strings.str(R.string.join_school_code_label),
                         placeholder = strings.str(R.string.join_school_code_placeholder),
+                        supportingText = strings.str(R.string.join_school_code_helper),
+                        textStyle = codeInputStyle,
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                        keyboardOptions = codeKeyboardOptions,
+                        trailingIcon = if (state.inviteSchoolCodeInput.isNotEmpty()) {
+                            {
+                                IconButton(
+                                    onClick = { onInviteInputsChange("", state.inviteCodeInput) },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .appTestTag("org_join_invite_school_code_clear")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Clear,
+                                        contentDescription = strings.str(R.string.action_clear)
+                                    )
+                                }
+                            }
+                        } else null,
                         modifier = Modifier.appTestTag("org_join_invite_school_code_input")
                     )
 
@@ -499,8 +576,25 @@ fun OrgJoinScreen(
                         },
                         label = strings.str(R.string.join_invite_code_label),
                         placeholder = strings.str(R.string.join_invite_code_placeholder),
+                        supportingText = strings.str(R.string.join_invite_code_helper),
+                        textStyle = codeInputStyle,
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                        keyboardOptions = codeKeyboardOptions,
+                        trailingIcon = if (state.inviteCodeInput.isNotEmpty()) {
+                            {
+                                IconButton(
+                                    onClick = { onInviteInputsChange(state.inviteSchoolCodeInput, "") },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .appTestTag("org_join_invite_code_clear")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Clear,
+                                        contentDescription = strings.str(R.string.action_clear)
+                                    )
+                                }
+                            }
+                        } else null,
                         modifier = Modifier.appTestTag("org_join_invite_code_input")
                     )
 
@@ -582,8 +676,10 @@ private fun OrgJoinCooldownBanner(
     Surface(
         shape = RoundedCornerShape(DesignRadius.button),
         color = MaterialTheme.colorScheme.errorContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
         modifier = Modifier
             .fillMaxWidth()
+            .widthIn(max = DesignTouch.maxContentWidth)
             .semantics(mergeDescendants = true) {
                 liveRegion = LiveRegionMode.Polite
                 contentDescription = a11yText
@@ -594,24 +690,29 @@ private fun OrgJoinCooldownBanner(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = DesignSpacing.md, vertical = DesignSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(DesignSpacing.md),
+            verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
         ) {
             Icon(
-                imageVector = Icons.Rounded.Info,
+                imageVector = Icons.Rounded.Timer,
                 contentDescription = null, // decorative (merged into parent semantics)
-                tint = MaterialTheme.colorScheme.onErrorContainer
+                tint = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.padding(top = 2.dp)
             )
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Text(
                     text = strings.str(R.string.join_cooldown_title),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
                 Text(
                     text = strings.str(R.string.join_cooldown_message, durationText),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onErrorContainer
                 )
             }

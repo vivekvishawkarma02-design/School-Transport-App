@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -60,6 +61,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -369,6 +371,8 @@ fun FormField(
     modifier: Modifier = Modifier,
     placeholder: String? = null,
     errorText: String? = null,
+    supportingText: String? = null,
+    textStyle: TextStyle = LocalTextStyle.current,
     singleLine: Boolean = true,
     minLines: Int = 1,
     maxLines: Int = 4,
@@ -397,11 +401,16 @@ fun FormField(
         placeholder = placeholder?.let { { Text(it) } },
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
+        textStyle = textStyle,
         isError = !errorText.isNullOrBlank(),
-        supportingText = if (!errorText.isNullOrBlank()) {
-            { Text(text = errorText, color = MaterialTheme.colorScheme.error) }
-        } else {
-            null
+        supportingText = when {
+            !errorText.isNullOrBlank() -> {
+                { Text(text = errorText, color = MaterialTheme.colorScheme.error) }
+            }
+            !supportingText.isNullOrBlank() -> {
+                { Text(text = supportingText, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            else -> null
         },
         singleLine = singleLine,
         minLines = minLines,

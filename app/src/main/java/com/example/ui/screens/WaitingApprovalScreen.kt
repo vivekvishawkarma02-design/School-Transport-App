@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,10 +17,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.HourglassTop
@@ -41,7 +44,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +70,7 @@ import com.example.ui.design.SecondaryButton
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 import com.example.ui.design.TextActionButton
+import com.example.ui.theme.LocalTransportColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -116,11 +122,18 @@ fun WaitingApprovalScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            val transportColors = LocalTransportColors.current
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = DesignSpacing.screenMargin, vertical = DesignSpacing.md)
+                    .padding(
+                        start = DesignSpacing.screenMargin,
+                        end = DesignSpacing.screenMargin,
+                        top = DesignSpacing.md,
+                        bottom = DesignSpacing.xxl
+                    )
                     .appTestTag("waiting_approval_screen"),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
@@ -345,6 +358,77 @@ fun WaitingApprovalScreen(
                         }
                     }
                 }
+
+                if (state.approvalState == JoinApprovalState.PENDING ||
+                    state.approvalState == JoinApprovalState.NONE ||
+                    state.approvalState == JoinApprovalState.APPROVED_SYNCING
+                ) {
+                    val isApprovedSyncing = state.approvalState == JoinApprovalState.APPROVED_SYNCING
+                    InfoCard(modifier = Modifier.appTestTag("waiting_steps_card")) {
+                        Text(
+                            text = strings.str(R.string.waiting_steps_heading),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        WaitingStepRow(
+                            icon = Icons.Rounded.CheckCircle,
+                            tint = transportColors.success,
+                            text = strings.str(R.string.waiting_step_sent),
+                            isEmphasized = false
+                        )
+                        WaitingStepRow(
+                            icon = if (isApprovedSyncing) Icons.Rounded.CheckCircle else Icons.Rounded.HourglassTop,
+                            tint = if (isApprovedSyncing) transportColors.success else transportColors.warning,
+                            text = strings.str(R.string.waiting_step_review),
+                            isEmphasized = !isApprovedSyncing
+                        )
+                        WaitingStepRow(
+                            icon = Icons.Rounded.DirectionsBus,
+                            tint = if (isApprovedSyncing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = strings.str(R.string.waiting_step_ready),
+                            isEmphasized = isApprovedSyncing
+                        )
+                    }
+                }
+
+                InfoCard(modifier = Modifier.appTestTag("waiting_help_card")) {
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null, // decorative
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                        ) {
+                            Text(
+                                text = strings.str(R.string.waiting_help_heading),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            Text(
+                                text = strings.str(R.string.waiting_help_body),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    SecondaryButton(
+                        text = strings.str(R.string.waiting_back_home_button),
+                        onClick = onBack,
+                        leadingIcon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("waiting_back_home_button")
+                    )
+                }
             }
         }
     }
@@ -373,23 +457,73 @@ private data class WaitingPillStyle(
 )
 
 @Composable
-private fun InfoLine(label: String, value: String) {
+private fun WaitingStepRow(
+    icon: ImageVector,
+    tint: Color,
+    text: String,
+    isEmphasized: Boolean
+) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
     ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null, // decorative
+            tint = tint,
+            modifier = Modifier
+                .size(20.dp)
+                .padding(top = 2.dp)
+        )
         Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (isEmphasized) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (isEmphasized) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium
-        )
+    }
+}
+
+@Composable
+private fun InfoLine(label: String, value: String) {
+    if (LocalDensity.current.fontScale >= 1.4f) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
+        }
     }
 }

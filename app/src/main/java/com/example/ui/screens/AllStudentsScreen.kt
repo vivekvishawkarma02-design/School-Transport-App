@@ -2,12 +2,16 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.rounded.Clear
@@ -15,6 +19,7 @@ import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.LinkErrorCode
@@ -56,8 +64,11 @@ import com.example.ui.mapAllStudentsState
 
 private data class StudentWithStopInfo(
     val student: BusStudent,
-    val stopInfo: String
+    val stopInfo: String,
+    val shifts: Set<RouteShift>
 )
+
+@OptIn(ExperimentalLayoutApi::class)
 
 @Composable
 fun AllStudentsScreen(
@@ -81,12 +92,13 @@ fun AllStudentsScreen(
     val strings = LocalAppStrings.current
     val reportOpener = LocalReportProblemOpener.current
     var query by rememberSaveable { mutableStateOf("") }
+    var selectedShiftFilter by rememberSaveable(selectedBus?.busKey) { mutableStateOf("ALL") }
 
     val allEntries = remember(selectedBus, strings.isHindi) {
         if (selectedBus == null) {
             emptyList()
         } else {
-            val grouped = LinkedHashMap<String, Pair<BusStudent, MutableList<String>>>()
+            val grouped = LinkedHashMap<String, Triple<BusStudent, MutableList<String>, MutableSet<RouteShift>>>()
             selectedBus.routes.forEach { route ->
                 val shiftLabel = when (route.shift) {
                     RouteShift.MORNING -> strings.str(R.string.shift_morning)
@@ -98,28 +110,46 @@ fun AllStudentsScreen(
                     stop.students.forEach { student ->
                         val existing = grouped[student.childKey]
                         if (existing == null) {
-                            grouped[student.childKey] = student to mutableListOf(label)
+                            grouped[student.childKey] = Triple(
+                                student,
+                                mutableListOf(label),
+                                mutableSetOf(route.shift)
+                            )
                         } else {
                             if (label !in existing.second) {
                                 existing.second += label
                             }
+                            existing.third += route.shift
                         }
                     }
                 }
             }
-            grouped.values.map { (student, stops) ->
+            grouped.values.map { (student, stops, shifts) ->
                 StudentWithStopInfo(
                     student = student,
-                    stopInfo = stops.joinToString(" | ")
+                    stopInfo = stops.joinToString(" | "),
+                    shifts = shifts
                 )
             }.sortedBy { it.student.childName.lowercase() }
         }
     }
 
-    val filtered = remember(allEntries, query) {
+    val hasMultipleShifts = remember(allEntries) {
+        val hasMorning = allEntries.any { RouteShift.MORNING in it.shifts || RouteShift.BOTH in it.shifts }
+        val hasEvening = allEntries.any { RouteShift.EVENING in it.shifts || RouteShift.BOTH in it.shifts }
+        hasMorning && hasEvening
+    }
+
+    val filtered = remember(allEntries, query, selectedShiftFilter, hasMultipleShifts) {
+        val shiftFiltered = if (!hasMultipleShifts || selectedShiftFilter == "ALL") {
+            allEntries
+        } else {
+            val targetShift = if (selectedShiftFilter == "EVENING") RouteShift.EVENING else RouteShift.MORNING
+            allEntries.filter { targetShift in it.shifts || RouteShift.BOTH in it.shifts }
+        }
         val trimmed = query.trim().lowercase()
-        if (trimmed.isEmpty()) allEntries
-        else allEntries.filter { entry ->
+        if (trimmed.isEmpty()) shiftFiltered
+        else shiftFiltered.filter { entry ->
             entry.student.childName.lowercase().contains(trimmed) ||
                 entry.student.className.lowercase().contains(trimmed) ||
                 entry.student.section.lowercase().contains(trimmed) ||
@@ -293,10 +323,15 @@ fun AllStudentsScreen(
                             )
                         }
                     }
+                    val isFiltered = query.isNotBlank() || (hasMultipleShifts && selectedShiftFilter != "ALL")
                     FormField(
                         value = query,
                         onValueChange = { query = it },
                         label = strings.str(R.string.search_students_hint),
+                        supportingText = if (isFiltered && allEntries.isNotEmpty()) {
+                            strings.str(R.string.students_showing_count_fmt, filtered.size, allEntries.size)
+                        } else null,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null /* decorative */) },
                         trailingIcon = {
                             if (query.isNotEmpty()) {
@@ -313,6 +348,32 @@ fun AllStudentsScreen(
                         },
                         modifier = Modifier.appTestTag("all_students_search_input")
                     )
+
+                    if (hasMultipleShifts) {
+                        val selState = strings.str(R.string.a11y_state_selected)
+                        val notSelState = strings.str(R.string.a11y_state_not_selected)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                        ) {
+                            listOf(
+                                Triple("ALL", strings.str(R.string.filter_all), "all_students_filter_all"),
+                                Triple("MORNING", strings.str(R.string.shift_morning), "all_students_filter_morning"),
+                                Triple("EVENING", strings.str(R.string.shift_evening), "all_students_filter_evening")
+                            ).forEach { (key, label, tag) ->
+                                val isSelected = selectedShiftFilter == key
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { selectedShiftFilter = key },
+                                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .semantics { stateDescription = if (isSelected) selState else notSelState }
+                                        .appTestTag(tag)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -332,7 +393,10 @@ fun AllStudentsScreen(
                             title = strings.str(R.string.all_students_empty_search_title),
                             message = strings.str(R.string.no_matching_students),
                             actionLabel = strings.str(R.string.action_clear),
-                            onAction = { query = "" },
+                            onAction = {
+                                query = ""
+                                selectedShiftFilter = "ALL"
+                            },
                             actionTestTag = "all_students_clear_search_button",
                             modifier = Modifier.appTestTag("all_students_empty_search_card")
                         )
