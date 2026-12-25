@@ -127,4 +127,31 @@ class TripSummaryBuilderTest {
             builder.buildSummary(t0 + 70_000L, TripEndedBy.DRIVER, 0, 0, 0, 0).stopsReached.first { it.order == 1 }.departedAtMs
         )
     }
+
+    @Test
+    fun `stop geofence matches PingPolicy 120m arrival radius so 110m sample reaches stop`() {
+        assertEquals(
+            com.example.domain.PingPolicy.STOP_ARRIVAL_RADIUS_M,
+            TripSummaryBuilder.STOP_GEOFENCE_METERS,
+            0.001
+        )
+        val stopLat = 28.6000
+        val stopLng = 77.3000
+        val stops = listOf(BusStop(order = 1, stopName = "Stop 120m", lat = stopLat, lng = stopLng))
+        // ~0.00099 deg latitude ≈ 110m; ~0.00122 deg latitude ≈ 135m
+        val dist110 = com.example.domain.PingPolicy.haversineMeters(stopLat + 0.00099, stopLng, stopLat, stopLng)
+        val dist135 = com.example.domain.PingPolicy.haversineMeters(stopLat + 0.00122, stopLng, stopLat, stopLng)
+        assertTrue("Expected ~110m, got $dist110", dist110 in 101.0..119.0)
+        assertTrue("Expected ~135m, got $dist135", dist135 > 121.0)
+
+        val outsideBuilder = TripSummaryBuilder()
+        outsideBuilder.reset("org1", "bus_07", "T6", "d1", RouteShift.MORNING, t0, stops)
+        assertTrue(outsideBuilder.onLocationSample(LocationSample(stopLat + 0.00122, stopLng, 10.0, null, null, t0 + 10_000L)))
+        assertTrue(outsideBuilder.reachedStopOrderSet().isEmpty())
+
+        val insideBuilder = TripSummaryBuilder()
+        insideBuilder.reset("org1", "bus_07", "T7", "d1", RouteShift.MORNING, t0, stops)
+        assertTrue(insideBuilder.onLocationSample(LocationSample(stopLat + 0.00099, stopLng, 10.0, null, null, t0 + 10_000L)))
+        assertEquals(setOf(1), insideBuilder.reachedStopOrderSet())
+    }
 }

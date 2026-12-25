@@ -260,8 +260,7 @@ object BoardingStateMachine {
             BoardingStatus.BOARDED -> to == BoardingStatus.DROPPED ||
                 to == BoardingStatus.ABSENT ||
                 to == BoardingStatus.NOT_BOARDED
-            BoardingStatus.DROPPED -> to == BoardingStatus.BOARDED ||
-                to == BoardingStatus.NOT_BOARDED
+            BoardingStatus.DROPPED -> to == BoardingStatus.BOARDED
             BoardingStatus.ABSENT -> to == BoardingStatus.BOARDED ||
                 to == BoardingStatus.NOT_BOARDED
             BoardingStatus.NOT_BOARDED -> to == BoardingStatus.BOARDED ||

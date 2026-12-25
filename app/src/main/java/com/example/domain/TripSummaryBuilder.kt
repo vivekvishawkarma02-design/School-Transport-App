@@ -263,7 +263,7 @@ class TripSummaryBuilder {
     }
 
     companion object {
-        const val STOP_GEOFENCE_METERS = 100.0
+        const val STOP_GEOFENCE_METERS = PingPolicy.STOP_ARRIVAL_RADIUS_M
         const val MAX_DISTANCE_KM = 500.0
         const val MAX_STOPS_REACHED = 40
         const val MANUAL_STOP_UNDO_WINDOW_MS = 120_000L

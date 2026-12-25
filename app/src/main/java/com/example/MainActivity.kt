@@ -297,6 +297,9 @@ private fun SchoolTransportRoot(
             val js = orgJoinViewModel.uiState.value
             js.selectedMembership?.orgId ?: js.waitingOrgId ?: js.activePendingOrRejectedRequest?.orgId
         }
+        orgJoinViewModel.onOrgSwitchedHook = {
+            viewModel.clearCachesOnOrgSwitch()
+        }
     }
 
     val isHindiLocale = remember(prefs.language, context) {

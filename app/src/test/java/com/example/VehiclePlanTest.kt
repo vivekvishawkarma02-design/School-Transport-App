@@ -598,4 +598,130 @@ class VehiclePlanTest {
         assertTrue(resolvedOn[2].isOverLimitNoticeVisible)
         assertTrue(resolvedOn[3].isExpiredNoticeVisible)
     }
+
+    @Test
+    fun `Main M0 fields gpsAllowed adsRequired and planMessageCode are parsed from top-level and nested maps`() {
+        val warnings = mutableListOf<String>()
+        val topLevel = VehiclePlanResolver.parse(
+            mapOf(
+                "planTier" to "FREE",
+                "gpsAllowed" to false,
+                "adsRequired" to true,
+                "planMessageCode" to " plan_expired "
+            ),
+            warnings
+        )
+        assertEquals(false, topLevel.gpsAllowed)
+        assertEquals(true, topLevel.adsRequired)
+        assertEquals("PLAN_EXPIRED", topLevel.planMessageCode)
+        assertTrue(warnings.isEmpty())
+
+        val nested = VehiclePlanResolver.parse(
+            mapOf(
+                "planTier" to "PAID",
+                "plan" to mapOf(
+                    "gpsAllowed" to "true",
+                    "adsRequired" to "false",
+                    "planMessageCode" to "active"
+                )
+            ),
+            warnings
+        )
+        assertEquals(true, nested.gpsAllowed)
+        assertEquals(false, nested.adsRequired)
+        assertEquals("ACTIVE", nested.planMessageCode)
+        assertTrue(warnings.isEmpty())
+    }
+
+    @Test
+    fun `FREE and OVER_LIMIT zero epoch sentinels emit no warnings while negative values still warn`() {
+        val freeWarnings = mutableListOf<String>()
+        val freePlan = VehiclePlanResolver.parse(
+            mapOf(
+                "planTier" to "FREE",
+                "planValidUntilMs" to 0L,
+                "planGraceUntilMs" to "0"
+            ),
+            freeWarnings
+        )
+        assertNull(freePlan.validUntilMs)
+        assertNull(freePlan.graceUntilMs)
+        assertTrue(freeWarnings.isEmpty())
+
+        val overLimitWarnings = mutableListOf<String>()
+        val overLimitPlan = VehiclePlanResolver.parse(
+            mapOf(
+                "planTier" to "OVER_LIMIT",
+                "planValidUntilMs" to 0.0,
+                "planGraceUntilMs" to 0L
+            ),
+            overLimitWarnings
+        )
+        assertNull(overLimitPlan.validUntilMs)
+        assertNull(overLimitPlan.graceUntilMs)
+        assertTrue(overLimitWarnings.isEmpty())
+
+        val negWarnings = mutableListOf<String>()
+        VehiclePlanResolver.parse(
+            mapOf(
+                "planTier" to "FREE",
+                "planValidUntilMs" to -100L,
+                "planGraceUntilMs" to "bad"
+            ),
+            negWarnings
+        )
+        assertEquals(2, negWarnings.size)
+    }
+
+    @Test
+    fun `planMessageCode PLAN_EXPIRED resolves to PLAN_EXPIRED with expired notice visible`() {
+        val freeExpired = VehiclePlanResolver.resolve(
+            VehiclePlanResolver.parse(
+                mapOf(
+                    "planTier" to "FREE",
+                    "planValidUntilMs" to 0L,
+                    "planGraceUntilMs" to 0L,
+                    "planMessageCode" to "PLAN_EXPIRED"
+                )
+            ),
+            planGatingEnabled = true,
+            nowMs = nowMs
+        )
+        assertEquals(PlanResolutionReason.PLAN_EXPIRED, freeExpired.reason)
+        assertTrue(freeExpired.isExpiredNoticeVisible)
+        assertEquals(TripMode.MANUAL, freeExpired.tripMode)
+        assertTrue(freeExpired.showAds)
+
+        val overLimitExpired = VehiclePlanResolver.resolve(
+            VehiclePlanResolver.parse(
+                mapOf(
+                    "planTier" to "OVER_LIMIT",
+                    "planValidUntilMs" to 0L,
+                    "planGraceUntilMs" to 0L,
+                    "planMessageCode" to "PLAN_EXPIRED"
+                )
+            ),
+            planGatingEnabled = true,
+            nowMs = nowMs
+        )
+        assertEquals(PlanResolutionReason.PLAN_EXPIRED, overLimitExpired.reason)
+        assertTrue(overLimitExpired.isExpiredNoticeVisible)
+        assertTrue(overLimitExpired.isOverLimitNoticeVisible)
+
+        val paidExpiredCode = VehiclePlanResolver.resolve(
+            VehiclePlanResolver.parse(
+                mapOf(
+                    "planTier" to "PAID",
+                    "planValidUntilMs" to nowMs + 86_400_000L,
+                    "planGraceUntilMs" to nowMs + 172_800_000L,
+                    "planMessageCode" to "PLAN_EXPIRED"
+                )
+            ),
+            planGatingEnabled = true,
+            nowMs = nowMs
+        )
+        assertEquals(PlanResolutionReason.PLAN_EXPIRED, paidExpiredCode.reason)
+        assertTrue(paidExpiredCode.isExpiredNoticeVisible)
+        assertEquals(TripMode.MANUAL, paidExpiredCode.tripMode)
+    }
 }

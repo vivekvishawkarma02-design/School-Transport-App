@@ -11,6 +11,9 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.PersistentCacheSettings
 import com.google.firebase.firestore.firestoreSettings
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 object FirebaseRuntime {
 
@@ -46,6 +49,23 @@ object FirebaseRuntime {
             db
         } catch (_: Exception) {
             null
+        }
+    }
+
+    suspend fun clearFirestorePersistence(context: Context, timeoutMs: Long = 5_000L): Boolean {
+        if (!isFirebaseConfigured(context)) return false
+        return try {
+            val databaseId = context.applicationContext.getString(R.string.firestore_database_id)
+            val db = FirebaseFirestore.getInstance(databaseId)
+            withTimeoutOrNull(timeoutMs) {
+                db.terminate().await()
+                db.clearPersistence().await()
+                true
+            } == true
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            false
         }
     }
 

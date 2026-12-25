@@ -153,6 +153,7 @@ class OrgJoinViewModel(
     private var remoteConfigRoleRaw: String = "OTHER"
     private var remoteConfigRoleModeRaw: String = "single"
     private var initialCheckDoneForUid: String? = null
+    var onOrgSwitchedHook: () -> Unit = {}
 
     private fun activeRepo(): OrgJoinRepository =
         if (lastUseFirestore) firestoreRepo else demoRepo
@@ -173,6 +174,7 @@ class OrgJoinViewModel(
         remoteJoinRoleMode: String = "single",
         isSetupIncomplete: Boolean = false
     ) {
+        val previousUid = lastSessionUid
         val sessionChanged = uid != lastSessionUid || useFirestoreDataSource != lastUseFirestore
         lastSessionUid = uid
         lastDisplayName = displayName
@@ -198,7 +200,7 @@ class OrgJoinViewModel(
         if (sessionChanged) {
             stopAllListeners()
             stopCooldownTicker()
-            val prevName = _uiState.value.fullNameInput
+            val prevName = if (previousUid == uid) _uiState.value.fullNameInput else ""
             _uiState.value = OrgJoinUiState(
                 uid = uid,
                 isDemoMode = !useFirestoreDataSource,
@@ -836,7 +838,12 @@ class OrgJoinViewModel(
 
     fun selectOrganisation(orgId: String) {
         val uid = lastSessionUid
+        val previousOrgId = _uiState.value.selectedOrgId ?: _uiState.value.selectedMembership?.orgId
+        val orgChanged = !previousOrgId.isNullOrBlank() && previousOrgId != orgId
         _uiState.value = _uiState.value.copy(selectedOrgId = orgId, busGateError = null)
+        if (orgChanged) {
+            onOrgSwitchedHook()
+        }
         if (uid.isNotBlank()) {
             viewModelScope.launch {
                 activeSelectionStore().saveSelectedOrgId(uid, orgId)

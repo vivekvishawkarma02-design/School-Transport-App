@@ -27,7 +27,10 @@ data class VehiclePlan(
     val maxVehicles: Int? = null,
     val activePaidVehicles: Int? = null,
     val vehicleRank: Int? = null,
-    val planUpdatedAtMs: Long? = null
+    val planUpdatedAtMs: Long? = null,
+    val gpsAllowed: Boolean? = null,
+    val adsRequired: Boolean? = null,
+    val planMessageCode: String = ""
 ) {
     /**
      * Consistency guard: if validUntilMs > graceUntilMs on a school grant,
@@ -107,19 +110,22 @@ object VehiclePlanResolver {
             ?.trim()
             .orEmpty()
 
+        val allowZeroSentinel = tier == VehicleTier.FREE || tier == VehicleTier.OVER_LIMIT
         val validUntilMs = parseEpochMs(
             raw["planValidUntilMs"]
                 ?: nestedPlan?.get("planValidUntilMs")
                 ?: nestedPlan?.get("validUntilMs"),
             "planValidUntilMs",
-            warnings
+            warnings,
+            allowZeroSentinel = allowZeroSentinel
         )
         val rawGraceUntilMs = parseEpochMs(
             raw["planGraceUntilMs"]
                 ?: nestedPlan?.get("planGraceUntilMs")
                 ?: nestedPlan?.get("graceUntilMs"),
             "planGraceUntilMs",
-            warnings
+            warnings,
+            allowZeroSentinel = allowZeroSentinel
         )
         val graceUntilMs = if (validUntilMs != null && rawGraceUntilMs != null && validUntilMs > rawGraceUntilMs) {
             warnings += "planValidUntilMs > planGraceUntilMs; clamped graceUntil to validUntil"
@@ -148,6 +154,20 @@ object VehiclePlanResolver {
             "planUpdatedAtMs",
             warnings
         )
+        val gpsAllowed = parseOptionalBoolean(
+            raw["gpsAllowed"] ?: nestedPlan?.get("gpsAllowed"),
+            "gpsAllowed",
+            warnings
+        )
+        val adsRequired = parseOptionalBoolean(
+            raw["adsRequired"] ?: nestedPlan?.get("adsRequired"),
+            "adsRequired",
+            warnings
+        )
+        val planMessageCode = ((raw["planMessageCode"] ?: nestedPlan?.get("planMessageCode")) as? String)
+            ?.trim()
+            ?.uppercase()
+            .orEmpty()
 
         return VehiclePlan(
             tier = tier,
@@ -158,7 +178,10 @@ object VehiclePlanResolver {
             maxVehicles = maxVehicles,
             activePaidVehicles = activePaidVehicles,
             vehicleRank = vehicleRank,
-            planUpdatedAtMs = planUpdatedAtMs
+            planUpdatedAtMs = planUpdatedAtMs,
+            gpsAllowed = gpsAllowed,
+            adsRequired = adsRequired,
+            planMessageCode = planMessageCode
         )
     }
 
@@ -170,6 +193,7 @@ object VehiclePlanResolver {
     ): ResolvedVehiclePlan {
         val rawTier = if (plan.hasExplicitTier) plan.tier else VehicleTier.FREE
         val effectiveGrace = plan.effectiveGraceUntilMs
+        val isExpiredCode = plan.planMessageCode.equals("PLAN_EXPIRED", ignoreCase = true)
 
         if (!planGatingEnabled) {
             return ResolvedVehiclePlan(
@@ -195,13 +219,13 @@ object VehiclePlanResolver {
                 rawTier = rawTier,
                 effectiveTier = VehicleTier.OVER_LIMIT,
                 tripMode = TripMode.MANUAL,
-                reason = PlanResolutionReason.OVER_LIMIT,
+                reason = if (isExpiredCode) PlanResolutionReason.PLAN_EXPIRED else PlanResolutionReason.OVER_LIMIT,
                 validUntilMs = plan.validUntilMs,
                 effectiveGraceUntilMs = effectiveGrace,
                 showAds = true,
                 isOverLimitNoticeVisible = true,
                 isUpgradeHintVisible = true,
-                isExpiredNoticeVisible = false,
+                isExpiredNoticeVisible = isExpiredCode,
                 isClockTamperSuspected = false,
                 maxVehicles = plan.maxVehicles,
                 activePaidVehicles = plan.activePaidVehicles,
@@ -214,17 +238,17 @@ object VehiclePlanResolver {
                 rawTier = rawTier,
                 effectiveTier = VehicleTier.FREE,
                 tripMode = TripMode.MANUAL,
-                reason = if (plan.hasExplicitTier) {
-                    PlanResolutionReason.FREE_TIER
-                } else {
-                    PlanResolutionReason.MISSING_PLAN_DEFAULT_FREE
+                reason = when {
+                    isExpiredCode -> PlanResolutionReason.PLAN_EXPIRED
+                    plan.hasExplicitTier -> PlanResolutionReason.FREE_TIER
+                    else -> PlanResolutionReason.MISSING_PLAN_DEFAULT_FREE
                 },
                 validUntilMs = plan.validUntilMs,
                 effectiveGraceUntilMs = effectiveGrace,
                 showAds = true,
                 isOverLimitNoticeVisible = false,
                 isUpgradeHintVisible = true,
-                isExpiredNoticeVisible = false,
+                isExpiredNoticeVisible = isExpiredCode,
                 isClockTamperSuspected = false,
                 maxVehicles = plan.maxVehicles,
                 activePaidVehicles = plan.activePaidVehicles,
@@ -259,7 +283,7 @@ object VehiclePlanResolver {
         // Check expiry using the safer upper bound of wall clock and last confirmed server time
         val evalNowMs = if (trustedMs != null) maxOf(nowMs, trustedMs) else nowMs
 
-        if (effectiveGrace != null && evalNowMs > effectiveGrace) {
+        if (isExpiredCode || (effectiveGrace != null && evalNowMs > effectiveGrace)) {
             return ResolvedVehiclePlan(
                 rawTier = rawTier,
                 effectiveTier = VehicleTier.FREE,
@@ -304,9 +328,18 @@ object VehiclePlanResolver {
     private fun parseEpochMs(
         value: Any?,
         fieldName: String,
-        warnings: MutableList<String>
+        warnings: MutableList<String>,
+        allowZeroSentinel: Boolean = false
     ): Long? {
         if (value == null) return null
+        if (allowZeroSentinel) {
+            val isZeroSentinel = when (value) {
+                is Number -> value.toDouble().let { it.isFinite() && it == 0.0 }
+                is String -> value.trim().toLongOrNull() == 0L
+                else -> false
+            }
+            if (isZeroSentinel) return null
+        }
         val parsed = when (value) {
             is Number -> {
                 val d = value.toDouble()
@@ -324,6 +357,29 @@ object VehiclePlanResolver {
             return null
         }
         return parsed
+    }
+
+    private fun parseOptionalBoolean(
+        value: Any?,
+        fieldName: String,
+        warnings: MutableList<String>
+    ): Boolean? {
+        if (value == null) return null
+        return when (value) {
+            is Boolean -> value
+            is String -> when (value.trim().lowercase()) {
+                "true" -> true
+                "false" -> false
+                else -> {
+                    warnings += "Invalid $fieldName ignored"
+                    null
+                }
+            }
+            else -> {
+                warnings += "Invalid $fieldName ignored"
+                null
+            }
+        }
     }
 
     private fun parseNonNegativeInt(
