@@ -107,6 +107,7 @@ class TransportViewModel(
     var pendingJoinCleanupHook: suspend (String) -> Unit = {}
     var memberActiveCheckHook: suspend (orgId: String, uid: String) -> Result<Boolean> = { _, _ -> Result.success(false) }
     var activeOrgIdProviderHook: () -> String? = { selectedBus.value?.orgId }
+    var onSessionWipedHook: () -> Unit = {}
 
     private val accessMonitor: DriverAccessMonitor = DriverAccessMonitor(
         scope = viewModelScope,
@@ -157,13 +158,7 @@ class TransportViewModel(
         },
         authDeletionRunner = FirebaseAuthDeletionRunner { FirebaseRuntime.authOrNull(appContext) },
         localDataWiper = LocalDataWiper {
-            listenerController.clearAll()
-            firestoreBoardingRepository.clearAllLocal(); demoBoardingRepository.clearAllLocal()
-            firestoreTripRepository.clearAllLocal(); demoTripRepository.clearAllLocal()
-            demoDataSource.resetDemo(); DemoAccessSimulation.setMembershipRemoved(false)
-            accessMonitor.resetOnSignOut(); preferences.clearSessionAndData(); tripStateMachine.clearPersistedTripData()
-            planCoordinator.wipeAllOnSignOutOrDelete()
-            GoogleAuthHelper.signOutSafely(appContext)
+            clearAllLocalStoresAndAuth()
         },
         connectivityChecker = ConnectivityChecker { FirebaseRuntime.isNetworkConnected(appContext) },
         activeTripEnder = ActiveTripEnder { tripStateMachine.endTrip(TripEndReason.ACCOUNT_DELETE).map { } },
@@ -929,18 +924,18 @@ class TransportViewModel(
     fun updateFirebaseSession(uid: String?, displayName: String?, email: String?) {
         val cleanUid = uid.orEmpty()
         if (cleanUid.isNotBlank()) {
+            val prevUid = _session.value.uid
             val transitioningFromDemo = _session.value.isDemoGuest || prefsState.value.demoModeEntered
-            if (transitioningFromDemo) {
-                preferences.putDemoModeEntered(false)
+            val uidChanged = prevUid.isNotBlank() && prevUid != cleanUid
+            if (transitioningFromDemo || uidChanged) {
+                if (transitioningFromDemo) preferences.putDemoModeEntered(false)
                 listenerController.clearAll()
                 demoDataSource.resetDemo()
                 DemoAccessSimulation.setMembershipRemoved(false)
-                _boardingRecords.value = emptyMap()
-                _activeUndo.value = null
-                _conflictNotice.value = null
-                _historyState.value = TripHistoryUiState()
-                _selectedHistoryTrip.value = null
-                _endSummaryToDisplay.value = null
+                clearOperationalUiSnapshots()
+                if (uidChanged) {
+                    accessMonitor.resetOnSignOut()
+                }
             }
             _session.value = DriverSessionInfo(
                 uid = cleanUid,
@@ -956,10 +951,49 @@ class TransportViewModel(
                     demoBoardingRepository.clearAllLocal()
                     demoTripRepository.clearAllLocal()
                 }
+                if (uidChanged) {
+                    firestoreBoardingRepository.clearAllLocal()
+                    firestoreTripRepository.clearAllLocal()
+                    tripStateMachine.clearPersistedTripData()
+                    planCoordinator.wipeAllOnSignOutOrDelete()
+                    FirebaseRuntime.clearFirestorePersistence(appContext)
+                }
                 tripStateMachine.inspectStartupRecovery(cleanUid)
             }
         } else if (!_session.value.isDemoGuest && (!prefsState.value.demoModeEntered || configState.value.useFirestoreDataSource)) {
             _session.value = DriverSessionInfo()
+        }
+    }
+
+    private fun clearOperationalUiSnapshots() {
+        _boardingRecords.value = emptyMap()
+        _activeUndo.value = null
+        _conflictNotice.value = null
+        _historyState.value = TripHistoryUiState()
+        _selectedHistoryTrip.value = null
+        _endSummaryToDisplay.value = null
+        _otherDriverRunningTrip.value = null
+    }
+
+    private suspend fun clearAllLocalStoresAndAuth() {
+        listenerController.clearAll()
+        firestoreBoardingRepository.clearAllLocal(); demoBoardingRepository.clearAllLocal()
+        firestoreTripRepository.clearAllLocal(); demoTripRepository.clearAllLocal()
+        demoDataSource.resetDemo(); DemoAccessSimulation.setMembershipRemoved(false)
+        accessMonitor.resetOnSignOut(); preferences.clearSessionAndData(); tripStateMachine.clearPersistedTripData()
+        planCoordinator.wipeAllOnSignOutOrDelete()
+        clearOperationalUiSnapshots()
+        onSessionWipedHook()
+        GoogleAuthHelper.signOutSafely(appContext)
+        FirebaseRuntime.clearFirestorePersistence(appContext)
+    }
+
+    fun clearCachesOnOrgSwitch() {
+        if (tripState.value.isTripActiveOrStarting) return
+        clearOperationalUiSnapshots()
+        viewModelScope.launch {
+            firestoreBoardingRepository.clearAllLocal()
+            firestoreTripRepository.clearAllLocal()
         }
     }
 
@@ -1107,16 +1141,8 @@ class TransportViewModel(
             if (tripState.value.isTripActiveOrStarting) {
                 tripStateMachine.endTrip(TripEndReason.SIGN_OUT_OR_UNLINK)
             }
-            listenerController.clearAll()
-            firestoreBoardingRepository.clearAllLocal(); demoBoardingRepository.clearAllLocal()
-            firestoreTripRepository.clearAllLocal(); demoTripRepository.clearAllLocal()
-            demoDataSource.resetDemo(); DemoAccessSimulation.setMembershipRemoved(false)
-            accessMonitor.resetOnSignOut(); preferences.clearSessionAndData(); tripStateMachine.clearPersistedTripData()
-            planCoordinator.wipeAllOnSignOutOrDelete()
-            _boardingRecords.value = emptyMap(); _activeUndo.value = null; _conflictNotice.value = null
-            _historyState.value = TripHistoryUiState(); _selectedHistoryTrip.value = null; _endSummaryToDisplay.value = null
+            clearAllLocalStoresAndAuth()
             _session.value = DriverSessionInfo(); _isAppUnlocked.value = false; _addBusState.value = AddBusUiState.Idle
-            GoogleAuthHelper.signOutSafely(appContext)
         }
     }
 

@@ -142,6 +142,7 @@ class OrgJoinViewModel(
     private var cooldownTickerJob: Job? = null
     private var activeListenerKey: String? = null
     private var cachedCooldownState: OrgJoinCooldownState = OrgJoinCooldownState()
+    var onOrganisationSwitchedHook: (prevOrgId: String, nextOrgId: String) -> Unit = { _, _ -> }
 
     private var lastSessionUid: String = ""
     private var lastDisplayName: String = ""
@@ -173,7 +174,8 @@ class OrgJoinViewModel(
         remoteJoinRoleMode: String = "single",
         isSetupIncomplete: Boolean = false
     ) {
-        val sessionChanged = uid != lastSessionUid || useFirestoreDataSource != lastUseFirestore
+        val prevUid = lastSessionUid
+        val sessionChanged = uid != prevUid || useFirestoreDataSource != lastUseFirestore
         lastSessionUid = uid
         lastDisplayName = displayName
         lastEmail = email
@@ -198,6 +200,10 @@ class OrgJoinViewModel(
         if (sessionChanged) {
             stopAllListeners()
             stopCooldownTicker()
+            if (prevUid.isNotBlank() && prevUid != uid) {
+                initialCheckDoneForUid = null
+                _shouldOpenInitialJoinOrWaiting.value = null
+            }
             val prevName = _uiState.value.fullNameInput
             _uiState.value = OrgJoinUiState(
                 uid = uid,
@@ -836,7 +842,11 @@ class OrgJoinViewModel(
 
     fun selectOrganisation(orgId: String) {
         val uid = lastSessionUid
+        val prevOrgId = _uiState.value.selectedMembership?.orgId ?: _uiState.value.selectedOrgId
         _uiState.value = _uiState.value.copy(selectedOrgId = orgId, busGateError = null)
+        if (!prevOrgId.isNullOrBlank() && prevOrgId != orgId) {
+            onOrganisationSwitchedHook(prevOrgId, orgId)
+        }
         if (uid.isNotBlank()) {
             viewModelScope.launch {
                 activeSelectionStore().saveSelectedOrgId(uid, orgId)
@@ -882,7 +892,11 @@ class OrgJoinViewModel(
     suspend fun cleanupPendingRequestsForAccountDeletion(uid: String) {
         try {
             activeRepo().cleanupPendingRequestsForAccountDeletion(uid)
-            activeSelectionStore().clearAll()
+            selectionStore.clearAll()
+            demoSelectionStore.clearAll()
+            cooldownStore.clear()
+            demoCooldownStore.clear()
+            demoStore.resetDemoState()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
