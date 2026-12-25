@@ -557,4 +557,6 @@
     <string name="trip_history_day_count_fmt">%1$d trips</string>
     <string name="link_check_section_hint">Technical details to share with support if sync looks stuck.</string>
     <string name="add_bus_format_helper">Accepts a full link, QR text, or &lt;orgId&gt;~&lt;CODE&gt;.</string>
+    <string name="trip_disabled_other_bus_active">Another bus already has a live trip active. Open or end that trip first.</string>
+    <string name="boarding_guardian_linked_count">%1$d parent linked</string>
 </resources>

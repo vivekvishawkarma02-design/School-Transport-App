@@ -557,4 +557,6 @@
     <string name="trip_history_day_count_fmt">%1$d ट्रिप</string>
     <string name="link_check_section_hint">यदि सिंक में दिक्कत आए तो सपोर्ट के साथ साझा करने के लिए तकनीकी जानकारी।</string>
     <string name="add_bus_format_helper">पूरा लिंक, QR टेक्स्ट, या &lt;orgId&gt;~&lt;CODE&gt; डालें।</string>
+    <string name="trip_disabled_other_bus_active">किसी दूसरी बस की ट्रिप पहले से चल रही है। पहले उसे देखें या समाप्त करें।</string>
+    <string name="boarding_guardian_linked_count">%1$d अभिभावक जुड़े हैं</string>
 </resources>

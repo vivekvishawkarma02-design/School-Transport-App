@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.PeopleOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
@@ -944,9 +945,16 @@ private fun BoardingStudentRow(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val classLine = listOf(student.className, student.section)
+                    val classSection = listOf(student.className, student.section)
                         .filter { it.isNotBlank() }
                         .joinToString("-")
+                    val rollPart = student.rollNo?.takeIf { it.isNotBlank() }?.let {
+                        strings.str(R.string.roll_no_prefix, it)
+                    }
+                    val classLine = listOfNotNull(
+                        classSection.takeIf { it.isNotBlank() },
+                        rollPart
+                    ).joinToString(" · ")
                     if (classLine.isNotBlank()) {
                         Text(
                             text = classLine,
@@ -955,6 +963,27 @@ private fun BoardingStudentRow(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                    val guardians = student.guardianCount ?: 0
+                    if (guardians > 0) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PeopleOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = strings.str(R.string.boarding_guardian_linked_count, guardians),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
