@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Refresh
@@ -951,7 +952,7 @@ private fun BoardingStudentRow(
                             text = classLine,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -968,19 +969,18 @@ private fun BoardingStudentRow(
                             modifier = Modifier.appTestTag("boarding_status_pill_${student.childKey}")
                         )
                         if (syncState == MarkSyncState.PENDING) {
-                            Text(
-                                text = "⏳",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.semantics { contentDescription = pendingDesc }
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = pendingDesc,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
                             )
                         } else if (syncState == MarkSyncState.FAILED) {
-                            Text(
-                                text = "!",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.semantics { contentDescription = failedDesc }
+                            Icon(
+                                imageVector = Icons.Rounded.ErrorOutline,
+                                contentDescription = failedDesc,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }

@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading as headingSemantics
 import androidx.compose.ui.semantics.semantics
@@ -378,32 +379,55 @@ fun TripConsentContent(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = DesignTouch.minTarget)
-                        .let { m -> if (hasValidUrl) m.clickable(role = Role.Button) { onOpenNoticeUrl(locationNoticeUrl) } else m },
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = strings.str(R.string.trip_consent_school_notice_label),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(modifier = Modifier.width(DesignSpacing.sm))
-                    Text(
-                        text = if (hasValidUrl) locationNoticeUrl else strings.str(R.string.link_not_set_yet),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (hasValidUrl) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                val noticeRowMod = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = DesignTouch.minTarget)
+                    .let { m -> if (hasValidUrl) m.clickable(role = Role.Button) { onOpenNoticeUrl(locationNoticeUrl) } else m }
+                val noticeValueText = if (hasValidUrl) locationNoticeUrl else strings.str(R.string.link_not_set_yet)
+                val noticeValueColor = if (hasValidUrl) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                if (LocalDensity.current.fontScale >= 1.3f) {
+                    Column(
+                        modifier = noticeRowMod.padding(vertical = DesignSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                    ) {
+                        Text(
+                            text = strings.str(R.string.trip_consent_school_notice_label),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = noticeValueText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = noticeValueColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = noticeRowMod,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = strings.str(R.string.trip_consent_school_notice_label),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(DesignSpacing.sm))
+                        Text(
+                            text = noticeValueText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = noticeValueColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

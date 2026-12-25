@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -36,7 +37,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.GoogleAuthHelper
@@ -47,6 +52,7 @@ import com.example.ui.components.TransportBackdrop
 import com.example.ui.components.appTestTag
 import com.example.ui.design.DesignRadius
 import com.example.ui.design.DesignSpacing
+import com.example.ui.design.DesignTouch
 import com.example.ui.design.ErrorState
 import com.example.ui.design.InfoCard
 import com.example.ui.design.PrimaryButton
@@ -150,16 +156,20 @@ fun AuthScreen(
                     }
 
                     if (isSetupIncomplete) {
-                        ErrorState(
-                            title = strings.str(R.string.setup_incomplete_title),
-                            message = strings.str(R.string.setup_incomplete_message),
-                            modifier = Modifier.appTestTag("setup_incomplete_error")
-                        )
+                        Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) {
+                            ErrorState(
+                                title = strings.str(R.string.setup_incomplete_title),
+                                message = strings.str(R.string.setup_incomplete_message),
+                                modifier = Modifier.appTestTag("setup_incomplete_error")
+                            )
+                        }
                     } else if (!authError.isNullOrBlank()) {
-                        ErrorState(
-                            title = strings.str(R.string.sign_in_title),
-                            message = authError.orEmpty()
-                        )
+                        Box(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }) {
+                            ErrorState(
+                                title = strings.str(R.string.sign_in_title),
+                                message = authError.orEmpty()
+                            )
+                        }
                     }
 
                     PrimaryButton(
@@ -180,7 +190,7 @@ fun AuthScreen(
                                             onFirebaseSignInSuccess()
                                         } else {
                                             authError = fbRes.exceptionOrNull()?.localizedMessage
-                                                ?: "Firebase sign-in failed"
+                                                ?: strings.str(R.string.error_load_generic_message)
                                         }
                                     }
                                     is GoogleSignInOutcome.Cancelled -> {
@@ -205,6 +215,7 @@ fun AuthScreen(
                         onClick = onEnterDemoMode,
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
+                            .heightIn(min = DesignTouch.minTarget)
                             .appTestTag("demo_mode_button")
                     ) {
                         Icon(
@@ -217,7 +228,10 @@ fun AuthScreen(
                         Text(
                             text = strings.str(R.string.continue_demo_mode),
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
                         )
                     }
 

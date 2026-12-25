@@ -331,6 +331,7 @@ fun HomeScreen(
                                         )
                                     },
                                     modifier = Modifier
+                                        .widthIn(max = 260.dp)
                                         .heightIn(min = DesignTouch.minTarget)
                                         .semantics { stateDescription = chipState }
                                 )
