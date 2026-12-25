@@ -574,6 +574,51 @@ fun RunningTripScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
 
+                            if (nextStop.plannedTime.isNotBlank() || boardingCounters.total > 0 || !isManualMode || tripState.stops.isNotEmpty()) {
+                                val totalStops = tripState.stops.size.coerceAtLeast(1)
+                                val completedCount = if (isManualMode) {
+                                    tripState.manualStopOrdersReached.size.coerceIn(0, totalStops)
+                                } else {
+                                    val idx = tripState.stops.indexOfFirst { it.order == nextStop.order }
+                                    (if (idx >= 0) idx else 0).coerceIn(0, totalStops)
+                                }
+                                val displayedStep = (completedCount + 1).coerceAtMost(totalStops)
+                                val progressFraction = (completedCount.toFloat() / totalStops.toFloat()).coerceIn(0f, 1f)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .appTestTag("running_route_progress"),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                                    ) {
+                                        Text(
+                                            text = strings.str(R.string.running_stops_progress_fmt, displayedStep, totalStops),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        val distM = tripState.nearestStopDistanceM
+                                        if (!isManualMode && distM != null && distM >= 0) {
+                                            Text(
+                                                text = strings.str(R.string.running_next_stop_distance_fmt, distM),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.appTestTag("running_next_stop_distance")
+                                            )
+                                        }
+                                    }
+                                    androidx.compose.material3.LinearProgressIndicator(
+                                        progress = { progressFraction },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md),

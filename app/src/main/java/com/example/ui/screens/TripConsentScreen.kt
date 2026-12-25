@@ -433,6 +433,83 @@ fun TripConsentContent(
         }
 
         item {
+            var brakesOk by remember { mutableStateOf(false) }
+            var kitOk by remember { mutableStateOf(false) }
+            var doorsOk by remember { mutableStateOf(false) }
+            var helplineOk by remember { mutableStateOf(false) }
+            val readyCount = listOf(brakesOk, kitOk, doorsOk, helplineOk).count { it }
+
+            InfoCard(modifier = Modifier.appTestTag("trip_safety_checklist_card")) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = strings.str(R.string.trip_safety_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { headingSemantics() }
+                    )
+                    com.example.ui.design.StatusChip(
+                        text = strings.str(R.string.trip_safety_ready_fmt, readyCount),
+                        tone = if (readyCount == 4) {
+                            com.example.ui.design.StatusTone.SUCCESS
+                        } else {
+                            com.example.ui.design.StatusTone.INFO
+                        },
+                        modifier = Modifier.appTestTag("trip_safety_ready_chip")
+                    )
+                }
+
+                listOf(
+                    Triple(brakesOk, R.string.trip_safety_brakes) { v: Boolean -> brakesOk = v },
+                    Triple(kitOk, R.string.trip_safety_first_aid) { v: Boolean -> kitOk = v },
+                    Triple(doorsOk, R.string.trip_safety_doors) { v: Boolean -> doorsOk = v },
+                    Triple(helplineOk, R.string.trip_safety_helpline) { v: Boolean -> helplineOk = v }
+                ).forEachIndexed { idx, (checked, labelRes, onChange) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = DesignTouch.minTarget)
+                            .clickable(role = Role.Checkbox) { onChange(!checked) }
+                            .appTestTag("trip_safety_row_$idx"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                    ) {
+                        androidx.compose.material3.Checkbox(
+                            checked = checked,
+                            onCheckedChange = null
+                        )
+                        Text(
+                            text = strings.str(labelRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                if (readyCount < 4) {
+                    SecondaryButton(
+                        text = strings.str(R.string.trip_safety_mark_all),
+                        onClick = {
+                            brakesOk = true
+                            kitOk = true
+                            doorsOk = true
+                            helplineOk = true
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("trip_safety_mark_all_btn")
+                    )
+                }
+            }
+        }
+
+        item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

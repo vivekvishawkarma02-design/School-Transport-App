@@ -388,7 +388,8 @@ fun HomeScreen(
                                 onOpenBoarding = onOpenBoarding,
                                 onOpenHistory = onOpenTripHistory,
                                 trimmedOfflineCount = boardingDiagnostics.trimmedCount + tripHistoryDiagnostics.trimmedCount,
-                                onRetrySync = onRetry
+                                onRetrySync = onRetry,
+                                busLabel = selectedBus.busName.ifBlank { selectedBus.busNumber.ifBlank { selectedBus.busKey } }
                             )
                         }
                     }
