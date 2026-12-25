@@ -296,7 +296,6 @@
     <string name="join_invite_code_placeholder">Example: DEMOINV1</string>
     <string name="join_redeem_invite_button">Join with Invite Code</string>
     <string name="join_invite_instruction">Enter your school code and the single-use invite code shared by your school administrator.</string>
-    <string name="join_hyphen_code_hint">Hyphens (-) are removed automatically. School codes containing hyphens cannot be found here — ask your school for an updated code without hyphens.</string>
     <string name="join_cooldown_title">Too many wrong codes</string>
     <string name="join_cooldown_message">Retry in %1$s. This short pause protects against accidental typos; real security is enforced by school server rules.</string>
     <string name="join_cooldown_a11y">Too many wrong codes. Please retry in %1$s.</string>

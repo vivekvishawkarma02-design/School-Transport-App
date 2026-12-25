@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -36,12 +37,12 @@ class ComposeT14OrgJoinAndDemoTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `OrgJoinScreen shows clear hyphen hint when school code contains hyphen`() {
+    fun `OrgJoinScreen supports hyphenated school code without showing obsolete hyphen warning`() {
         composeRule.setContent {
             SchoolTransportTheme(themeMode = AppThemeMode.LIGHT, isHindi = false) {
                 ProvideAppLanguage(language = AppLanguage.ENGLISH) {
                     OrgJoinScreen(
-                        state = OrgJoinUiState(lookupCodeInput = "SCH-2026"),
+                        state = OrgJoinUiState(lookupCodeInput = "example-school-code-2026"),
                         onLookupCodeChange = {},
                         onFindSchool = {},
                         onConfirmSchool = {},
@@ -55,8 +56,8 @@ class ComposeT14OrgJoinAndDemoTest {
                 }
             }
         }
-        composeRule.onNodeWithTag("org_join_lookup_hyphen_hint").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("cannot be found here", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("org_join_lookup_hyphen_hint").assertDoesNotExist()
+        composeRule.onNodeWithTag("org_join_find_school_button").performScrollTo().assertIsEnabled()
     }
 
     @Test

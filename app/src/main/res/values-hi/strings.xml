@@ -296,7 +296,6 @@
     <string name="join_invite_code_placeholder">उदाहरण: DEMOINV1</string>
     <string name="join_redeem_invite_button">निमंत्रण कोड से जुड़ें</string>
     <string name="join_invite_instruction">अपने स्कूल प्रशासक द्वारा दिया गया स्कूल कोड और एक-बार का निमंत्रण कोड डालें।</string>
-    <string name="join_hyphen_code_hint">कोड से हाइफ़न (-) अपने-आप हटा दिए जाते हैं। हाइफ़न वाले स्कूल कोड यहाँ नहीं मिल सकते — कृपया स्कूल से बिना हाइफ़न वाला नया कोड लें।</string>
     <string name="join_cooldown_title">कई बार गलत कोड डाला गया</string>
     <string name="join_cooldown_message">%1$s बाद दोबारा कोशिश करें। यह छोटा अंतराल केवल गलती से गलत टाइप होने से बचाव के लिए है; असली सुरक्षा स्कूल के सर्वर नियमों से होती है।</string>
     <string name="join_cooldown_a11y">कई बार गलत कोड डाला गया। %1$s बाद दोबारा कोशिश करें।</string>

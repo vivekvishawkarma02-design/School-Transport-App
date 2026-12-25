@@ -674,8 +674,7 @@ class OrgJoinViewModel(
         if (applyCooldownCheck(persistIfChanged = true)) return
 
         val knownOrg = current.lookedUpOrg?.takeIf {
-            val normalizedSchool = SchoolCodeNormalizer.normalizeSchoolCode(current.inviteSchoolCodeInput)
-            normalizedSchool is SchoolCodeResult.Valid && normalizedSchool.code == it.orgCode
+            SchoolCodeNormalizer.matchesSchoolCode(current.inviteSchoolCodeInput, it.orgCode)
         }
         val invCheck = SchoolCodeNormalizer.normalizeInviteCode(current.inviteCodeInput)
         if (invCheck is InviteCodeResult.Invalid) {

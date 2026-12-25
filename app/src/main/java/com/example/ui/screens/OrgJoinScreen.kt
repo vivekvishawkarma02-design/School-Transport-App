@@ -58,7 +58,6 @@ import com.example.domain.OrgJoinCooldownPolicy
 import com.example.domain.OrgJoinErrorCode
 import com.example.domain.OrgJoinErrorMapper
 import com.example.domain.OrgJoinFailure
-import com.example.domain.SchoolCodeNormalizer
 import com.example.model.TransportJoinRoleChoice
 import com.example.ui.LocalAppStrings
 import com.example.ui.OrgJoinUiState
@@ -239,10 +238,6 @@ fun OrgJoinScreen(
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                         modifier = Modifier.appTestTag("org_join_school_code_input")
                     )
-
-                    if (SchoolCodeNormalizer.containsHyphen(state.lookupCodeInput)) {
-                        HyphenCodeHintBanner(tag = "org_join_lookup_hyphen_hint")
-                    }
 
                     PrimaryButton(
                         text = if (state.isCooldownActive) {
@@ -497,10 +492,6 @@ fun OrgJoinScreen(
                         modifier = Modifier.appTestTag("org_join_invite_school_code_input")
                     )
 
-                    if (SchoolCodeNormalizer.containsHyphen(state.inviteSchoolCodeInput)) {
-                        HyphenCodeHintBanner(tag = "org_join_invite_hyphen_hint")
-                    }
-
                     FormField(
                         value = state.inviteCodeInput,
                         onValueChange = { newInviteCode ->
@@ -579,40 +570,6 @@ internal fun OrgJoinErrorBanner(
         technicalCode = failure.diagnosticCode,
         modifier = Modifier.appTestTag(tag)
     )
-}
-
-@Composable
-private fun HyphenCodeHintBanner(tag: String) {
-    val strings = LocalAppStrings.current
-    val transportColors = LocalTransportColors.current
-    Surface(
-        shape = RoundedCornerShape(DesignRadius.button),
-        color = transportColors.warningContainer,
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { liveRegion = LiveRegionMode.Polite }
-            .appTestTag(tag)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = DesignSpacing.md, vertical = DesignSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Info,
-                contentDescription = strings.str(R.string.cd_info_icon),
-                tint = transportColors.onWarningContainer
-            )
-            Text(
-                text = strings.str(R.string.join_hyphen_code_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = transportColors.onWarningContainer,
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
 }
 
 @Composable

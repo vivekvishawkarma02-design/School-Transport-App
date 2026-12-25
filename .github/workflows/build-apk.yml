@@ -11,6 +11,10 @@ on:
         required: false
         default: '1'
 
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-debug:
     runs-on: ubuntu-latest
@@ -29,15 +33,18 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Decode optional google-services.json
+        id: decode_gs
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
+          echo "wrote_google_services=false" >> "$GITHUB_OUTPUT"
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             if printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q '^{'; then
               printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
             else
               printf '%s' "$GOOGLE_SERVICES_JSON" | base64 -d > app/google-services.json
             fi
+            echo "wrote_google_services=true" >> "$GITHUB_OUTPUT"
           else
             echo "Notice: GOOGLE_SERVICES_JSON not set; building debug APK with Demo Mode fallback."
           fi
@@ -130,8 +137,14 @@ jobs:
         env:
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
           DEBUG_SIGNING_MODE: ${{ steps.debug_signing.outputs.mode }}
+          INPUT_VERSION_CODE: ${{ github.event.inputs.version_code }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
-          VC="${{ github.event.inputs.version_code || github.run_number || '1' }}"
+          VC="${INPUT_VERSION_CODE:-${RUN_NUMBER:-1}}"
+          if [[ ! "$VC" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Invalid version_code '$VC'. Expected positive integer matching ^[1-9][0-9]*$."
+            exit 1
+          fi
           if [ "$DEBUG_SIGNING_MODE" = "default" ]; then
             ./gradlew --init-script "$RUNNER_TEMP/ci-debug-signing.init.gradle" :app:assembleDebug -PversionCode="$VC"
           else
@@ -247,8 +260,12 @@ jobs:
         if: always()
         env:
           DEBUG_SIGNING_MODE: ${{ steps.debug_signing.outputs.mode }}
+          WROTE_GOOGLE_SERVICES: ${{ steps.decode_gs.outputs.wrote_google_services }}
         run: |
-          rm -f app/google-services.json "$RUNNER_TEMP/debug.keystore" "$RUNNER_TEMP/ci-debug-signing.init.gradle"
+          if [ "$WROTE_GOOGLE_SERVICES" = "true" ]; then
+            rm -f app/google-services.json
+          fi
+          rm -f "$RUNNER_TEMP/debug.keystore" "$RUNNER_TEMP/ci-debug-signing.init.gradle"
           if [ "$DEBUG_SIGNING_MODE" = "decoded" ]; then
             rm -f debug.keystore
           fi

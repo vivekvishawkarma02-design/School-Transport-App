@@ -14,6 +14,10 @@ on:
     tags:
       - 'v*'
 
+concurrency:
+  group: release-aab-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release-aab:
     runs-on: ubuntu-latest
@@ -22,13 +26,37 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate required release secrets
+      - name: Validate version inputs
+        env:
+          INPUT_VERSION_CODE: ${{ github.event.inputs.version_code }}
+          INPUT_VERSION_NAME: ${{ github.event.inputs.version_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          VC="${INPUT_VERSION_CODE:-${RUN_NUMBER:-1}}"
+          VN="${INPUT_VERSION_NAME:-1.0.0}"
+          if [[ ! "$VC" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Invalid version_code '$VC'. Expected positive integer matching ^[1-9][0-9]*$."
+            exit 1
+          fi
+          semver_re='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          if [[ ! "$VN" =~ $semver_re ]]; then
+            echo "::error::Invalid version_name '$VN'. Expected SemVer (e.g. 1.0.0 or 1.2.3-rc.1)."
+            exit 1
+          fi
+          echo "Validated release version: versionCode=$VC versionName=$VN"
+
+      - name: Validate required release secrets and check optional AdMob secrets
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          ADMOB_APP_ID_TRANSPORT: ${{ secrets.ADMOB_APP_ID_TRANSPORT }}
+          ADMOB_BANNER_TRANSPORT: ${{ secrets.ADMOB_BANNER_TRANSPORT }}
+          ADMOB_INTERSTITIAL_TRANSPORT: ${{ secrets.ADMOB_INTERSTITIAL_TRANSPORT }}
+          ADMOB_APPOPEN_TRANSPORT: ${{ secrets.ADMOB_APPOPEN_TRANSPORT }}
+          ADMOB_REWARDED_TRANSPORT: ${{ secrets.ADMOB_REWARDED_TRANSPORT }}
         run: |
           missing=""
           [ -z "$UPLOAD_KEYSTORE_BASE64" ] && missing="$missing UPLOAD_KEYSTORE_BASE64"
@@ -41,6 +69,15 @@ jobs:
             echo "Configure all required secrets in Repository Settings -> Secrets and variables -> Actions."
             exit 1
           fi
+          missing_admob=""
+          [ -z "$ADMOB_APP_ID_TRANSPORT" ] && missing_admob="$missing_admob ADMOB_APP_ID_TRANSPORT"
+          [ -z "$ADMOB_BANNER_TRANSPORT" ] && missing_admob="$missing_admob ADMOB_BANNER_TRANSPORT"
+          [ -z "$ADMOB_INTERSTITIAL_TRANSPORT" ] && missing_admob="$missing_admob ADMOB_INTERSTITIAL_TRANSPORT"
+          [ -z "$ADMOB_APPOPEN_TRANSPORT" ] && missing_admob="$missing_admob ADMOB_APPOPEN_TRANSPORT"
+          [ -z "$ADMOB_REWARDED_TRANSPORT" ] && missing_admob="$missing_admob ADMOB_REWARDED_TRANSPORT"
+          if [ -n "$missing_admob" ]; then
+            echo "::warning::AdMob secret(s) not set ($missing_admob) — ads remain disabled in this build."
+          fi
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -52,6 +89,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Prepare upload keystore and google-services.json
+        id: prep_secrets
         env:
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -59,21 +97,27 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
+          echo "wrote_google_services=false" >> "$GITHUB_OUTPUT"
           printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
           ALIAS="${KEY_ALIAS:-upload}"
           if [ "$ALIAS" != "upload" ]; then
             keytool -changealias \
               -keystore "$RUNNER_TEMP/upload-keystore.jks" \
-              -storepass "$STORE_PASSWORD" \
+              -storepass:env STORE_PASSWORD \
               -alias "$ALIAS" \
               -destalias "upload" \
-              -keypass "$KEY_PASSWORD"
+              -keypass:env KEY_PASSWORD
           fi
+          keytool -list -v \
+            -keystore "$RUNNER_TEMP/upload-keystore.jks" \
+            -storepass:env STORE_PASSWORD \
+            -alias "upload" | grep -E '^[[:space:]]*(SHA1|SHA256):' | sed 's/^[[:space:]]*//'
           if printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q '^{'; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           else
             printf '%s' "$GOOGLE_SERVICES_JSON" | base64 -d > app/google-services.json
           fi
+          echo "wrote_google_services=true" >> "$GITHUB_OUTPUT"
 
       - name: Run unit tests before release
         env:
@@ -96,10 +140,42 @@ jobs:
           ADMOB_INTERSTITIAL_TRANSPORT: ${{ secrets.ADMOB_INTERSTITIAL_TRANSPORT }}
           ADMOB_APPOPEN_TRANSPORT: ${{ secrets.ADMOB_APPOPEN_TRANSPORT }}
           ADMOB_REWARDED_TRANSPORT: ${{ secrets.ADMOB_REWARDED_TRANSPORT }}
+          INPUT_VERSION_CODE: ${{ github.event.inputs.version_code }}
+          INPUT_VERSION_NAME: ${{ github.event.inputs.version_name }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
-          VC="${{ github.event.inputs.version_code || github.run_number || '1' }}"
-          VN="${{ github.event.inputs.version_name || '1.0.0' }}"
+          VC="${INPUT_VERSION_CODE:-${RUN_NUMBER:-1}}"
+          VN="${INPUT_VERSION_NAME:-1.0.0}"
           ./gradlew :app:bundleRelease -PversionCode="$VC" -PversionName="$VN"
+
+      - name: Verify signed AAB with jarsigner
+        run: |
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          if [ ! -f "$AAB" ]; then
+            echo "::error::Signed AAB not found at $AAB"
+            exit 1
+          fi
+          verify_out="$(jarsigner -verify -verbose -certs "$AAB")"
+          if ! printf '%s\n' "$verify_out" | grep -q 'jar verified\.'; then
+            printf '%s\n' "$verify_out" | tail -n 30
+            echo "::error::jarsigner verification failed for $AAB"
+            exit 1
+          fi
+          echo "AAB signature verified (jar verified.)."
+
+      - name: Check mapping.txt size
+        run: |
+          MAPPING="app/build/outputs/mapping/release/mapping.txt"
+          if [ -f "$MAPPING" ]; then
+            size_bytes="$(wc -c < "$MAPPING" | tr -d '[:space:]')"
+            size_mib="$(( (size_bytes + 1048575) / 1048576 ))"
+            echo "R8 mapping.txt size: ${size_bytes} bytes (~${size_mib} MiB)"
+            if [ "$size_bytes" -gt 209715200 ]; then
+              echo "::warning::mapping.txt exceeds 200 MiB (${size_bytes} bytes)."
+            fi
+          else
+            echo "::warning::mapping.txt not found at $MAPPING"
+          fi
 
       - name: Upload Signed AAB and R8 Mapping
         uses: actions/upload-artifact@v4
@@ -112,5 +188,10 @@ jobs:
 
       - name: Clean temporary secrets
         if: always()
+        env:
+          WROTE_GOOGLE_SERVICES: ${{ steps.prep_secrets.outputs.wrote_google_services }}
         run: |
-          rm -f "$RUNNER_TEMP/upload-keystore.jks" app/google-services.json
+          rm -f "$RUNNER_TEMP/upload-keystore.jks"
+          if [ "$WROTE_GOOGLE_SERVICES" = "true" ]; then
+            rm -f app/google-services.json
+          fi

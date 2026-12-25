@@ -88,6 +88,84 @@ class OrgJoinLogicTest {
     }
 
     @Test
+    fun `hyphen preserving normalizer supports legacy hyphenated codes double dashes unicode dashes and length bounds`() {
+        val mainN2Regex = Regex("""^[a-z0-9][a-z0-9\-]{2,28}[a-z0-9]$""")
+
+        // Legacy hyphenated school code preserved cleanly (uppercase display, lowercase docId)
+        val example = SchoolCodeNormalizer.normalizeSchoolCodePreservingHyphens(" example-school-code-2026 ")
+            as SchoolCodeResult.Valid
+        assertEquals("EXAMPLE-SCHOOL-CODE-2026", example.code)
+        val exampleDocId = SchoolCodeNormalizer.orgCodeDocId(example.code)
+        assertEquals("example-school-code-2026", exampleDocId)
+        assertTrue(mainN2Regex.matches(exampleDocId))
+
+        // Lookup candidate order: hyphen-preserved first, stripped second
+        val candidates = SchoolCodeNormalizer.schoolCodeLookupCandidates("example-school-code-2026")
+        assertEquals(
+            listOf("example-school-code-2026", "exampleschoolcode2026"),
+            candidates.map { it.docId }
+        )
+        assertEquals(
+            listOf("EXAMPLE-SCHOOL-CODE-2026", "EXAMPLESCHOOLCODE2026"),
+            candidates.map { it.displayCode }
+        )
+
+        // Double hyphens collapse to single; leading/trailing hyphens stripped; spaces removed
+        val doubleAndEdges = SchoolCodeNormalizer.normalizeSchoolCodePreservingHyphens(" --a--b - 2026-- ")
+            as SchoolCodeResult.Valid
+        assertEquals("A-B-2026", doubleAndEdges.code)
+        assertEquals("a-b-2026", SchoolCodeNormalizer.orgCodeDocId(doubleAndEdges.code))
+
+        // Full-width, Devanagari digits, and Unicode dashes (en-dash, em-dash, minus, hyphen, fullwidth hyphen)
+        assertEquals(
+            SchoolCodeResult.Valid("SCH-2026"),
+            SchoolCodeNormalizer.normalizeSchoolCodePreservingHyphens("ｓｃｈ－२०२६")
+        )
+        assertEquals(
+            SchoolCodeResult.Valid("AB-12-34-56-78"),
+            SchoolCodeNormalizer.normalizeSchoolCodePreservingHyphens("ab\u201312\u201434\u221256\u201078")
+        )
+
+        // 8-char code without hyphen produces a single lookup candidate (no duplicate read)
+        val plain8 = SchoolCodeNormalizer.schoolCodeLookupCandidates("XK9M4P7Q")
+        assertEquals(listOf("xk9m4p7q"), plain8.map { it.docId })
+
+        // Only hyphens -> EMPTY
+        assertEquals(
+            SchoolCodeResult.Invalid(SchoolCodeErrorReason.EMPTY),
+            SchoolCodeNormalizer.normalizeSchoolCodePreservingHyphens("---")
+        )
+
+        // 3 chars -> TOO_SHORT; 4 chars with hyphen -> Valid; 30 chars with hyphen -> Valid; 31 chars with hyphen -> TOO_LONG
+        assertEquals(
+            SchoolCodeResult.Invalid(SchoolCodeErrorReason.TOO_SHORT),
+            SchoolCodeNormalizer.normalizeSchoolCodePreservingHyphens("A-B")
+        )
+        assertTrue(SchoolCodeNormalizer.schoolCodeLookupCandidates("A-B").isEmpty())
+
+        val len4Hyphen = SchoolCodeNormalizer.normalizeSchoolCodePreservingHyphens("a-bc") as SchoolCodeResult.Valid
+        assertEquals("A-BC", len4Hyphen.code)
+        assertTrue(mainN2Regex.matches(SchoolCodeNormalizer.orgCodeDocId(len4Hyphen.code)))
+
+        val len30HyphenRaw = "a".repeat(25) + "-1234"
+        assertEquals(30, len30HyphenRaw.length)
+        assertEquals(
+            SchoolCodeResult.Valid("A".repeat(25) + "-1234"),
+            SchoolCodeNormalizer.normalizeSchoolCodePreservingHyphens(len30HyphenRaw)
+        )
+
+        val len31HyphenRaw = "a".repeat(25) + "-12345"
+        assertEquals(31, len31HyphenRaw.length)
+        assertEquals(
+            SchoolCodeResult.Invalid(SchoolCodeErrorReason.TOO_LONG),
+            SchoolCodeNormalizer.normalizeSchoolCodePreservingHyphens(len31HyphenRaw)
+        )
+        // Must stay rejected for lookup even though stripping the hyphen would leave 30 chars
+        assertTrue(SchoolCodeNormalizer.schoolCodeLookupCandidates(len31HyphenRaw).isEmpty())
+        assertEquals(SchoolCodeErrorReason.TOO_LONG, SchoolCodeNormalizer.schoolCodeLookupError(len31HyphenRaw))
+    }
+
+    @Test
     fun `invite code normalizer validates length 6 to 32`() {
         assertEquals(InviteCodeResult.Valid("DEMOINV1"), SchoolCodeNormalizer.normalizeInviteCode(" demo - inv१ "))
         assertEquals(InviteCodeResult.Invalid(InviteCodeErrorReason.EMPTY), SchoolCodeNormalizer.normalizeInviteCode(""))

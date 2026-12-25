@@ -35,6 +35,11 @@ sealed interface InviteCodeResult {
     data class Invalid(val reason: InviteCodeErrorReason) : InviteCodeResult
 }
 
+data class SchoolCodeLookupCandidate(
+    val displayCode: String,
+    val docId: String
+)
+
 object SchoolCodeNormalizer {
     const val MIN_ORG_CODE_LEN = 4
     const val MAX_ORG_CODE_LEN = 30
@@ -42,21 +47,23 @@ object SchoolCodeNormalizer {
     const val MAX_INVITE_CODE_LEN = 32
 
     private val ZERO_WIDTH_REGEX = Regex("""[\u200B-\u200D\uFEFF\u00AD]""")
-    private val STRIP_SEPARATORS_REGEX = Regex("""[\s\-–—−‐_]+""")
-    private val HYPHEN_CHARS_REGEX = Regex("""[\-–—−‐]""")
+    private val HYPHEN_CHARS_REGEX = Regex("""[\u002D\u2010\u2011\u2012\u2013\u2014\u2015\u2212\uFE58\uFE63\uFF0D]""")
+    private val STRIP_SEPARATORS_REGEX = Regex("""[\s\u002D\u2010\u2011\u2012\u2013\u2014\u2015\u2212\uFE58\uFE63\uFF0D_]+""")
+    private val WHITESPACE_REGEX = Regex("""\s+""")
+    private val MULTI_HYPHEN_REGEX = Regex("""-{2,}""")
+    private val MAIN_ORG_CODE_DOC_ID_REGEX = Regex("""^[a-z0-9][a-z0-9\-]{2,28}[a-z0-9]$""")
 
     /**
      * Returns true when raw input contains any hyphen/dash character.
-     * Hyphenated Main org codes cannot be looked up here because separators are stripped.
      */
     fun containsHyphen(raw: String?): Boolean =
         raw != null && HYPHEN_CHARS_REGEX.containsMatchIn(raw)
 
-    fun cleanRawCodeInput(raw: String?): String {
+    private fun preprocessRawCodeInput(raw: String?): String {
         if (raw == null) return ""
         val nfkc = Normalizer.normalize(raw, Normalizer.Form.NFKC)
         val noZeroWidth = nfkc.replace(ZERO_WIDTH_REGEX, "")
-        val mappedDigits = buildString(noZeroWidth.length) {
+        return buildString(noZeroWidth.length) {
             for (ch in noZeroWidth) {
                 when (ch) {
                     in '\u0966'..'\u096F' -> append(('0'.code + (ch.code - '\u0966'.code)).toChar())
@@ -64,10 +71,26 @@ object SchoolCodeNormalizer {
                     else -> append(ch)
                 }
             }
-        }
-        return mappedDigits
-            .trim()
+        }.trim()
+    }
+
+    fun cleanRawCodeInput(raw: String?): String {
+        return preprocessRawCodeInput(raw)
             .replace(STRIP_SEPARATORS_REGEX, "")
+            .uppercase(Locale.US)
+    }
+
+    /**
+     * Normalizes a school code while preserving hyphen separators to match Main's `orgCodes/{docId}` rule:
+     * NFKC + zero-width strip + Hindi digit folding -> normalize dashes to `-` -> remove spaces ->
+     * collapse multiple `-` to single `-` -> strip leading/trailing `-` -> UPPERCASE for display.
+     */
+    fun cleanSchoolCodePreservingHyphens(raw: String?): String {
+        return preprocessRawCodeInput(raw)
+            .replace(HYPHEN_CHARS_REGEX, "-")
+            .replace(WHITESPACE_REGEX, "")
+            .replace(MULTI_HYPHEN_REGEX, "-")
+            .trim('-')
             .uppercase(Locale.US)
     }
 
@@ -84,6 +107,64 @@ object SchoolCodeNormalizer {
             return SchoolCodeResult.Invalid(SchoolCodeErrorReason.TOO_LONG)
         }
         return SchoolCodeResult.Valid(cleaned)
+    }
+
+    fun normalizeSchoolCodePreservingHyphens(raw: String?): SchoolCodeResult {
+        val cleaned = cleanSchoolCodePreservingHyphens(raw)
+        if (cleaned.isEmpty()) return SchoolCodeResult.Invalid(SchoolCodeErrorReason.EMPTY)
+        val docId = orgCodeDocId(cleaned)
+        if (docId.any { it !in 'a'..'z' && it !in '0'..'9' && it != '-' }) {
+            return SchoolCodeResult.Invalid(SchoolCodeErrorReason.INVALID_CHARS)
+        }
+        if (docId.length < MIN_ORG_CODE_LEN) {
+            return SchoolCodeResult.Invalid(SchoolCodeErrorReason.TOO_SHORT)
+        }
+        if (docId.length > MAX_ORG_CODE_LEN) {
+            return SchoolCodeResult.Invalid(SchoolCodeErrorReason.TOO_LONG)
+        }
+        if (!MAIN_ORG_CODE_DOC_ID_REGEX.matches(docId)) {
+            return SchoolCodeResult.Invalid(SchoolCodeErrorReason.INVALID_CHARS)
+        }
+        return SchoolCodeResult.Valid(cleaned)
+    }
+
+    /**
+     * Ordered Firestore `orgCodes/{docId}` lookup candidates:
+     * 1) Hyphen-preserved normalized code (Main `^[a-z0-9][a-z0-9\-]{2,28}[a-z0-9]$`)
+     * 2) Existing stripped-separator code (only when valid, distinct, and primary was not rejected for length).
+     */
+    fun schoolCodeLookupCandidates(raw: String?): List<SchoolCodeLookupCandidate> {
+        val primary = normalizeSchoolCodePreservingHyphens(raw)
+        val stripped = normalizeSchoolCode(raw)
+        val candidates = ArrayList<SchoolCodeLookupCandidate>(2)
+        if (primary is SchoolCodeResult.Valid) {
+            val primaryDocId = orgCodeDocId(primary.code)
+            candidates += SchoolCodeLookupCandidate(displayCode = primary.code, docId = primaryDocId)
+            if (stripped is SchoolCodeResult.Valid) {
+                val strippedDocId = orgCodeDocId(stripped.code)
+                if (strippedDocId != primaryDocId) {
+                    candidates += SchoolCodeLookupCandidate(displayCode = stripped.code, docId = strippedDocId)
+                }
+            }
+        } else if (
+            primary is SchoolCodeResult.Invalid &&
+            primary.reason == SchoolCodeErrorReason.INVALID_CHARS &&
+            stripped is SchoolCodeResult.Valid
+        ) {
+            candidates += SchoolCodeLookupCandidate(displayCode = stripped.code, docId = orgCodeDocId(stripped.code))
+        }
+        return candidates
+    }
+
+    fun schoolCodeLookupError(raw: String?): SchoolCodeErrorReason? {
+        if (schoolCodeLookupCandidates(raw).isNotEmpty()) return null
+        return (normalizeSchoolCodePreservingHyphens(raw) as? SchoolCodeResult.Invalid)?.reason
+    }
+
+    fun matchesSchoolCode(rawInput: String?, canonicalOrgCode: String): Boolean {
+        val canonicalDocId = orgCodeDocId(canonicalOrgCode)
+        if (canonicalDocId.isEmpty()) return false
+        return schoolCodeLookupCandidates(rawInput).any { it.docId == canonicalDocId }
     }
 
     /** Lowercases a normalized org code strictly for Firestore `orgCodes/{docId}` lookups (Main n2 rule). */

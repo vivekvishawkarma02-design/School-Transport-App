@@ -257,9 +257,9 @@ Publish changes par click karna na bhulein.
 - **App Check (Play Integrity) Rollout Order:** Firebase Console में Firestore/Auth App Check **enforcement तब तक ON न करें** जब तक तीनों ऐप्स (Main, Parent, Transport) के Play Store builds में App Check सक्रिय और सत्यापित न हो जाए।
 
 ### School Code Lookup Format (T12 / T14)
-- **Length:** **4 se 30 akshar ya ank** (`[A-Z0-9]`, Main `firestore.rules` ke `n2()` rule se match; invite code limit `6..32` alag aur unchanged hai).
+- **Length:** **4 se 30 akshar, ank ya hyphen (`-`)** (Main `firestore.rules` regex `^[a-z0-9][a-z0-9\-]{2,28}[a-z0-9]$` se match; invite code limit `6..32` alag aur unchanged hai).
 - **Case handling:** Driver kisi bhi case (lowercase/uppercase/mixed) mein code daal sakta hai; UI mein **UPPERCASE** dikhta hai, jabki Firestore `orgCodes/{docId}` lookup aur diagnostic path hamesha **lowercase** (`Locale.US`) doc id par hota hai (`SchoolCodeNormalizer.orgCodeDocId`).
-- **Hyphen limitation (Main-side):** Transport input se `-` aur `_` hata deta hai, isliye hyphen (`-`) wala org code Transport app kabhi nahi dhoondh paayega. Ab UI hyphen dale jaane par saफ़ EN/HI चेतावनी दिखाती है।
+- **Hyphenated legacy codes & fallback:** Transport ab hyphen (`-`, Unicode dashes, Hindi digits, double dashes) ko Main ke niyam ke mutabik preserve karke pehle `orgCodes/{hyphenPreservedDocId}` par padhta hai; keval doc na milne par hi (agar alag ho toh) separator-stripped `orgCodes/{strippedDocId}` par fallback lookup karta hai.
 - **Wrong-code cooldown (T14):** 5 lagatar galat code (school/invite) par `60s`, 6th par `5 min`, 7th+ par `30 min` cap (monotonic `SystemClock.elapsedRealtime()` + reboot-safe + DataStore persistence; success par reset)। **Yeh sirf galti se galat type hone se bachav hai; asli security Firestore rules mein hai।**
 
 ### Release size

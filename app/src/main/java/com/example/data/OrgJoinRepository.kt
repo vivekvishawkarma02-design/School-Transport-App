@@ -6,8 +6,8 @@ import com.example.domain.OrgJoinErrorMapper
 import com.example.domain.OrgJoinFailure
 import com.example.domain.OrgJoinPayloadBuilder
 import com.example.domain.OrgJoinTolerantParsers
+import com.example.domain.SchoolCodeErrorReason
 import com.example.domain.SchoolCodeNormalizer
-import com.example.domain.SchoolCodeResult
 import com.example.domain.InviteCodeResult
 import com.example.domain.TimeProvider
 import com.example.model.OrgCodeLookupResult
@@ -276,30 +276,38 @@ class OrgJoinRepository(
     private val mutationMutex = Mutex()
 
     suspend fun lookupSchoolCode(rawCode: String): OrgLookupOutcome {
-        val codeRes = SchoolCodeNormalizer.normalizeSchoolCode(rawCode)
-        if (codeRes !is SchoolCodeResult.Valid) {
+        val candidates = SchoolCodeNormalizer.schoolCodeLookupCandidates(rawCode)
+        if (candidates.isEmpty()) {
+            val reason = SchoolCodeNormalizer.schoolCodeLookupError(rawCode)
+                ?: SchoolCodeErrorReason.INVALID_CHARS
             return OrgLookupOutcome.Failure(
-                OrgJoinErrorMapper.fromSchoolCodeError((codeRes as SchoolCodeResult.Invalid).reason)
+                OrgJoinErrorMapper.fromSchoolCodeError(reason)
             )
         }
         if (!isOnlineProvider()) {
             return OrgLookupOutcome.Failure(OrgJoinErrorMapper.fromCode(OrgJoinErrorCode.OFFLINE))
         }
-        val docId = SchoolCodeNormalizer.orgCodeDocId(codeRes.code)
+        var activeDocId = candidates.first().docId
         return try {
-            val data = withTimeout(OPERATION_TIMEOUT_MS) {
-                store.getOrgCodeDoc(docId)
+            for (candidate in candidates) {
+                activeDocId = candidate.docId
+                val data = withTimeout(OPERATION_TIMEOUT_MS) {
+                    store.getOrgCodeDoc(candidate.docId)
+                }
+                if (data != null) {
+                    val parsed = OrgJoinTolerantParsers.parseOrgCodeDoc(candidate.displayCode, data)
+                    return if (parsed == null) {
+                        OrgLookupOutcome.Failure(OrgJoinErrorMapper.fromCode(OrgJoinErrorCode.ORG_NOT_FOUND))
+                    } else {
+                        OrgLookupOutcome.Found(parsed)
+                    }
+                }
             }
-            val parsed = OrgJoinTolerantParsers.parseOrgCodeDoc(codeRes.code, data)
-            if (parsed == null) {
-                OrgLookupOutcome.Failure(OrgJoinErrorMapper.fromCode(OrgJoinErrorCode.ORG_NOT_FOUND))
-            } else {
-                OrgLookupOutcome.Found(parsed)
-            }
+            OrgLookupOutcome.Failure(OrgJoinErrorMapper.fromCode(OrgJoinErrorCode.ORG_NOT_FOUND))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.GET, "orgCodes/$docId")
+            handleFirestoreError(e, OperationType.GET, "orgCodes/$activeDocId")
             OrgLookupOutcome.Failure(OrgJoinErrorMapper.fromThrowable(e))
         }
     }

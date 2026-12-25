@@ -39,8 +39,10 @@ class OrgJoinRepositoryTest {
         var deletedMembersDuringCleanup = 0
 
         var lastOrgCodeDocId: String? = null
+        val orgCodeDocCalls = mutableListOf<String>()
         override suspend fun getOrgCodeDoc(code: String): Map<String, Any?>? {
             lastOrgCodeDocId = code
+            orgCodeDocCalls += code
             return orgCodes[code]?.toMap()
         }
         override suspend fun getUserDoc(uid: String) = users[uid]?.toMap()
@@ -161,6 +163,68 @@ class OrgJoinRepositoryTest {
         assertEquals("unknown9", store.lastOrgCodeDocId)
         assertEquals(OrgJoinErrorCode.ORG_NOT_FOUND, notFound.failure.code)
         assertTrue(notFound.failure.titleEn.contains("School code not found"))
+    }
+
+    @Test
+    fun `lookupSchoolCode reads hyphenated docId first with single read and falls back to stripped docId only when missing`() = runTest {
+        val store = FakeOrgJoinStore()
+        store.orgCodes["example-school-code-2026"] = mapOf(
+            "orgId" to "org_legacy_hyphen",
+            "name" to "Legacy Hyphen School"
+        )
+        store.orgCodes["sch01"] = mapOf(
+            "orgId" to "org_stripped",
+            "name" to "Stripped Code School"
+        )
+        store.orgCodes["xk9m4p7q"] = mapOf(
+            "orgId" to "org_new8",
+            "name" to "Eight Char School"
+        )
+        store.orgCodes["a-b-2026"] = mapOf(
+            "orgId" to "org_collapsed",
+            "name" to "Collapsed Hyphen School"
+        )
+        val repo = OrgJoinRepository(store, TimeProvider { 1_000L }, { true }) { "TS" }
+
+        // 1) Hyphenated doc exists -> exact 1 read (no fallback read!)
+        store.orgCodeDocCalls.clear()
+        val foundHyphen = repo.lookupSchoolCode("example-school-code-2026") as OrgLookupOutcome.Found
+        assertEquals(listOf("example-school-code-2026"), store.orgCodeDocCalls)
+        assertEquals("EXAMPLE-SCHOOL-CODE-2026", foundHyphen.org.orgCode)
+        assertEquals("org_legacy_hyphen", foundHyphen.org.orgId)
+
+        // 2) Unicode dashes + mixed case hit same hyphenated doc in 1 read
+        store.orgCodeDocCalls.clear()
+        val foundUnicode = repo.lookupSchoolCode(" Example\u2013School\u2014Code\u22122026 ") as OrgLookupOutcome.Found
+        assertEquals(listOf("example-school-code-2026"), store.orgCodeDocCalls)
+        assertEquals("EXAMPLE-SCHOOL-CODE-2026", foundUnicode.org.orgCode)
+
+        // 3) Double + leading/trailing hyphens collapse cleanly
+        store.orgCodeDocCalls.clear()
+        val foundCollapsed = repo.lookupSchoolCode(" --a--b-2026-- ") as OrgLookupOutcome.Found
+        assertEquals(listOf("a-b-2026"), store.orgCodeDocCalls)
+        assertEquals("A-B-2026", foundCollapsed.org.orgCode)
+
+        // 4) Hyphenated doc missing -> 2nd read on stripped docId succeeds
+        store.orgCodeDocCalls.clear()
+        val foundFallback = repo.lookupSchoolCode(" sch-01 ") as OrgLookupOutcome.Found
+        assertEquals(listOf("sch-01", "sch01"), store.orgCodeDocCalls)
+        assertEquals("SCH01", foundFallback.org.orgCode)
+        assertEquals("org_stripped", foundFallback.org.orgId)
+
+        // 5) 8-char code without hyphen -> single read only
+        store.orgCodeDocCalls.clear()
+        val found8 = repo.lookupSchoolCode("xk9m4p7q") as OrgLookupOutcome.Found
+        assertEquals(listOf("xk9m4p7q"), store.orgCodeDocCalls)
+        assertEquals("XK9M4P7Q", found8.org.orgCode)
+
+        // 6) Invalid 3-char & 31-char hyphenated codes -> rejected before any Firestore read
+        store.orgCodeDocCalls.clear()
+        val err3 = repo.lookupSchoolCode("a-b") as OrgLookupOutcome.Failure
+        val err31 = repo.lookupSchoolCode("a".repeat(25) + "-12345") as OrgLookupOutcome.Failure
+        assertEquals(OrgJoinErrorCode.INVALID_ORG_CODE, err3.failure.code)
+        assertEquals(OrgJoinErrorCode.INVALID_ORG_CODE, err31.failure.code)
+        assertTrue(store.orgCodeDocCalls.isEmpty())
     }
 
     @Test
