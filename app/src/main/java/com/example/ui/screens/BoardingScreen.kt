@@ -862,11 +862,11 @@ private fun BoardingStudentRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(DesignRadius.button))
             .clickable(enabled = !isBlocked, role = Role.Button, onClick = onOpenSheet)
             .appTestTag("boarding_student_row_${student.childKey}"),
         color = Color.Transparent,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(DesignRadius.button),
         border = if (syncState == MarkSyncState.FAILED) {
             BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
         } else {
@@ -972,7 +972,7 @@ private fun BoardingStudentRow(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.PeopleOutline,
-                                contentDescription = null,
+                                contentDescription = null, // decorative
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(14.dp)
                             )

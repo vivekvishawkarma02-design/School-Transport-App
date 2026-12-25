@@ -841,7 +841,7 @@ private fun RunningStopRow(
     }
     Surface(
         modifier = Modifier.semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(DesignRadius.button),
         color = bgColor,
         border = if (isNearest) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)) else null
     ) {
@@ -909,7 +909,7 @@ private fun ManualStopRow(
 ) {
     val transportColors = LocalTransportColors.current
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(DesignRadius.button),
         color = if (isReached) transportColors.successContainer.copy(alpha = 0.35f) else Color.Transparent
     ) {
         Column(
