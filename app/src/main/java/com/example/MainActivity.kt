@@ -300,7 +300,7 @@ private fun SchoolTransportRoot(
         viewModel.onSessionWipedHook = {
             orgJoinViewModel.wipeOnSignOut()
         }
-        orgJoinViewModel.onOrganisationSwitchedHook = { _, _ ->
+        orgJoinViewModel.onOrgSwitchedHook = {
             viewModel.clearCachesOnOrgSwitch()
         }
     }

@@ -54,7 +54,6 @@ import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 import com.example.ui.theme.LocalMotionPolicy
 import com.example.ui.theme.LocalTransportColors
-import java.util.Locale
 
 import com.example.data.PendingEndWrite
 import com.example.ui.components.PermanentEndSyncErrorCard
@@ -209,7 +208,7 @@ fun EndOfTripSummaryScreen(
                             )
                             StatCard(
                                 label = strings.str(R.string.trip_summary_distance),
-                                value = String.format(Locale.US, "%.1f km", summary.distanceKm),
+                                value = strings.str(R.string.trip_history_distance_km, summary.distanceKm),
                                 icon = Icons.Rounded.Speed,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -227,7 +226,7 @@ fun EndOfTripSummaryScreen(
                             )
                             StatCard(
                                 label = strings.str(R.string.trip_summary_distance),
-                                value = String.format(Locale.US, "%.1f km", summary.distanceKm),
+                                value = strings.str(R.string.trip_history_distance_km, summary.distanceKm),
                                 icon = Icons.Rounded.Speed,
                                 modifier = Modifier.weight(1f)
                             )
@@ -364,7 +363,7 @@ fun EndOfTripSummaryScreen(
                                     color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
                                 )
                             }
-                            val stopLabel = stopNamesByOrder[rec.order] ?: "Stop #${rec.order}"
+                            val stopLabel = stopNamesByOrder[rec.order] ?: strings.str(R.string.stop_order_fallback, rec.order)
                             val arrived = IstDateClassifier.formatIstTime(rec.arrivedAtMs)
                             val departed = rec.departedAtMs?.let { IstDateClassifier.formatIstTime(it) }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

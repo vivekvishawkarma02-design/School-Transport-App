@@ -618,7 +618,6 @@ fun RunningTripScreen(
                                     )
                                 }
                             }
-
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md),
@@ -712,24 +711,45 @@ fun RunningTripScreen(
                     val undoStopName = tripState.stops.firstOrNull { it.order == undoOrder }?.stopName ?: "#$undoOrder"
                     item {
                         InfoCard(modifier = Modifier.appTestTag("manual_stop_undo_card")) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "${strings.str(R.string.trip_manual_stop_done)}: $undoStopName",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(Modifier.width(DesignSpacing.sm))
-                                SecondaryButton(
-                                    text = strings.str(R.string.trip_manual_undo),
-                                    onClick = onUndoManualStop,
-                                    modifier = Modifier.appTestTag("manual_stop_undo_button")
-                                )
+                            if (density.fontScale >= 1.5f) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                                ) {
+                                    Text(
+                                        text = "${strings.str(R.string.trip_manual_stop_done)}: $undoStopName",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    SecondaryButton(
+                                        text = strings.str(R.string.trip_manual_undo),
+                                        onClick = onUndoManualStop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .appTestTag("manual_stop_undo_button")
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "${strings.str(R.string.trip_manual_stop_done)}: $undoStopName",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(Modifier.width(DesignSpacing.sm))
+                                    SecondaryButton(
+                                        text = strings.str(R.string.trip_manual_undo),
+                                        onClick = onUndoManualStop,
+                                        modifier = Modifier.appTestTag("manual_stop_undo_button")
+                                    )
+                                }
                             }
                         }
                     }
@@ -802,7 +822,9 @@ fun RunningTripScreen(
                             text = strings.str(R.string.end_trip_confirm_title),
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.semantics { heading() }
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { heading() }
                         )
                     }
                     Surface(

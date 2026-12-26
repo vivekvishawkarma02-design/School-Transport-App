@@ -47,8 +47,13 @@ import com.example.model.OrgCodeLookupResult
 import com.example.model.RouteShift
 import com.example.model.TripEndedBy
 import com.example.model.TransportJoinRoleChoice
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,8 +67,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.File
+import java.nio.file.Files
 import kotlin.random.Random
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -301,11 +307,24 @@ class T6AccessAndConfigTest {
         var memberGetCalls = 0
         var stopServiceCalls = 0
 
-        val ctx = RuntimeEnvironment.getApplication()
-        val markQueueStore = DataStorePendingMarkQueueStore(ctx)
-        val tripLocalStore = DataStoreTripHistoryLocalStore(ctx)
-        markQueueStore.clearAll()
-        tripLocalStore.clearAll()
+        val tempDir = Files.createTempDirectory("t6_access_test_").toFile()
+        val dataStoreJob = SupervisorJob()
+        val dataStoreScope = CoroutineScope(dataStoreJob + Dispatchers.IO)
+        try {
+            val markQueueStore = DataStorePendingMarkQueueStore(
+                PreferenceDataStoreFactory.create(
+                    scope = dataStoreScope,
+                    produceFile = { File(tempDir, "boarding_marks_cache.preferences_pb") }
+                )
+            )
+            val tripLocalStore = DataStoreTripHistoryLocalStore(
+                PreferenceDataStoreFactory.create(
+                    scope = dataStoreScope,
+                    produceFile = { File(tempDir, "bus_trip_history_cache.preferences_pb") }
+                )
+            )
+            markQueueStore.clearAll()
+            tripLocalStore.clearAll()
 
         var denyWrites = true
         val createdMarkIds = mutableListOf<String>()
@@ -460,8 +479,12 @@ class T6AccessAndConfigTest {
         assertEquals(2, createdMarkIds.size)
         assertEquals(2, createdTripIds.size)
 
-        markQueueStore.clearAll()
-        tripLocalStore.clearAll()
+            markQueueStore.clearAll()
+            tripLocalStore.clearAll()
+        } finally {
+            dataStoreJob.cancelAndJoin()
+            tempDir.deleteRecursively()
+        }
     }
 
     @Test

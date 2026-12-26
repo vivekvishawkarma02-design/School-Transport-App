@@ -88,6 +88,7 @@ class BoardingStateMachineTest {
         assertTrue(BoardingStateMachine.isValidTransition(BoardingStatus.DROPPED, BoardingStatus.BOARDED))
 
         assertFalse(BoardingStateMachine.isValidTransition(BoardingStatus.DROPPED, BoardingStatus.ABSENT))
+        assertFalse(BoardingStateMachine.isValidTransition(BoardingStatus.DROPPED, BoardingStatus.NOT_BOARDED))
         assertFalse(BoardingStateMachine.isValidTransition(BoardingStatus.BOARDED, BoardingStatus.BOARDED))
     }
 

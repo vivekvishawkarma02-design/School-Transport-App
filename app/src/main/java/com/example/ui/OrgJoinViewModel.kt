@@ -154,6 +154,7 @@ class OrgJoinViewModel(
     private var remoteConfigRoleRaw: String = "OTHER"
     private var remoteConfigRoleModeRaw: String = "single"
     private var initialCheckDoneForUid: String? = null
+    var onOrgSwitchedHook: () -> Unit = {}
 
     private fun activeRepo(): OrgJoinRepository =
         if (lastUseFirestore) firestoreRepo else demoRepo
@@ -174,8 +175,8 @@ class OrgJoinViewModel(
         remoteJoinRoleMode: String = "single",
         isSetupIncomplete: Boolean = false
     ) {
-        val prevUid = lastSessionUid
-        val sessionChanged = uid != prevUid || useFirestoreDataSource != lastUseFirestore
+        val previousUid = lastSessionUid
+        val sessionChanged = uid != previousUid || useFirestoreDataSource != lastUseFirestore
         lastSessionUid = uid
         lastDisplayName = displayName
         lastEmail = email
@@ -200,11 +201,11 @@ class OrgJoinViewModel(
         if (sessionChanged) {
             stopAllListeners()
             stopCooldownTicker()
-            if (prevUid.isNotBlank() && prevUid != uid) {
+            if (previousUid.isNotBlank() && previousUid != uid) {
                 initialCheckDoneForUid = null
                 _shouldOpenInitialJoinOrWaiting.value = null
             }
-            val prevName = _uiState.value.fullNameInput
+            val prevName = if (previousUid == uid) _uiState.value.fullNameInput else ""
             _uiState.value = OrgJoinUiState(
                 uid = uid,
                 isDemoMode = !useFirestoreDataSource,
@@ -842,10 +843,12 @@ class OrgJoinViewModel(
 
     fun selectOrganisation(orgId: String) {
         val uid = lastSessionUid
-        val prevOrgId = _uiState.value.selectedMembership?.orgId ?: _uiState.value.selectedOrgId
+        val prevOrgId = _uiState.value.selectedOrgId ?: _uiState.value.selectedMembership?.orgId
+        val orgChanged = !prevOrgId.isNullOrBlank() && prevOrgId != orgId
         _uiState.value = _uiState.value.copy(selectedOrgId = orgId, busGateError = null)
-        if (!prevOrgId.isNullOrBlank() && prevOrgId != orgId) {
-            onOrganisationSwitchedHook(prevOrgId, orgId)
+        if (orgChanged) {
+            onOrganisationSwitchedHook(prevOrgId!!, orgId)
+            onOrgSwitchedHook()
         }
         if (uid.isNotBlank()) {
             viewModelScope.launch {

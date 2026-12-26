@@ -13,7 +13,7 @@ import com.google.firebase.firestore.firestoreSettings
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 object FirebaseRuntime {
 
@@ -57,10 +57,10 @@ object FirebaseRuntime {
      * or UID change so cached org/bus/student documents from a previous session never linger
      * on disk. Never throws on unconfigured/already-closed instances.
      */
-    suspend fun clearFirestorePersistence(context: Context): Boolean {
+    suspend fun clearFirestorePersistence(context: Context, timeoutMs: Long = 5_000L): Boolean {
         val db = firestoreOrNull(context) ?: return false
         return try {
-            withTimeout(4_000L) {
+            withTimeoutOrNull(timeoutMs) {
                 try {
                     db.terminate().await()
                 } catch (e: CancellationException) {
@@ -69,10 +69,10 @@ object FirebaseRuntime {
                     // Continue directly to clearPersistence if instance is already terminated
                 }
                 db.clearPersistence().await()
-            }
-            true
-        } catch (e: CancellationException) {
-            throw e
+                true
+            } == true
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: Exception) {
             false
         }

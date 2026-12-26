@@ -954,13 +954,13 @@ private fun BoardingStudentRow(
                     val rollPart = student.rollNo?.takeIf { it.isNotBlank() }?.let {
                         strings.str(R.string.roll_no_prefix, it)
                     }
-                    val classLine = listOfNotNull(
+                    val metaLine = listOfNotNull(
                         classSection.takeIf { it.isNotBlank() },
                         rollPart
                     ).joinToString(" · ")
-                    if (classLine.isNotBlank()) {
+                    if (metaLine.isNotBlank()) {
                         Text(
-                            text = classLine,
+                            text = metaLine,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,

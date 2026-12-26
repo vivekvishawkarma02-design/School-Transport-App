@@ -190,8 +190,10 @@ class InMemoryPendingMarkQueueStore : PendingMarkQueueStore {
     }
 }
 
-class DataStorePendingMarkQueueStore(context: Context) : PendingMarkQueueStore {
-    private val store = context.applicationContext.boardingMarksDataStore
+class DataStorePendingMarkQueueStore internal constructor(
+    private val store: DataStore<Preferences>
+) : PendingMarkQueueStore {
+    constructor(context: Context) : this(context.applicationContext.boardingMarksDataStore)
 
     override suspend fun loadPendingOps(): List<PendingMarkOp> {
         val raw = store.data.first()[KEY_PENDING_OPS] ?: return emptyList()

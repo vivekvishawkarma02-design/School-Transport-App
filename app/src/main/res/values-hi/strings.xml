@@ -580,4 +580,5 @@
     <string name="vehicle_log_save">लॉग सेव करें</string>
     <string name="vehicle_log_share">रिपोर्ट भेजें</string>
     <string name="vehicle_log_empty">अभी तक कोई लॉग दर्ज नहीं है।</string>
+    <string name="stop_order_fallback">स्टॉप #%1$d</string>
 </resources>
