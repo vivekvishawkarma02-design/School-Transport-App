@@ -299,6 +299,13 @@ fun SettingsScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
 
+                    com.example.ui.components.TransportServiceModeCard(
+                        showSlotGrouping = false,
+                        modifier = Modifier.padding(horizontal = DesignSpacing.sm)
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
                     ListItemRow(
                         title = strings.str(R.string.vibration_feedback_label),
                         subtitle = strings.str(R.string.vibration_feedback_subtitle),

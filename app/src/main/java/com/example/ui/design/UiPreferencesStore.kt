@@ -192,6 +192,51 @@ object UiPreferencesStore {
     @Composable
     fun rememberCrashlyticsEnabled(context: Context = LocalContext.current.applicationContext): MutableState<Boolean> =
         rememberBooleanPref(DriverPreferences.KEY_CRASHLYTICS_ENABLED, true, context)
+
+    fun getTransportServiceMode(context: Context): com.example.domain.TransportServiceMode {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        return com.example.domain.TransportServiceMode.fromWire(
+            prefs.getString(DriverPreferences.KEY_TRANSPORT_SERVICE_MODE, null)
+        )
+    }
+
+    fun setTransportServiceMode(
+        context: Context,
+        mode: com.example.domain.TransportServiceMode
+    ) {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        prefs.edit().putString(DriverPreferences.KEY_TRANSPORT_SERVICE_MODE, mode.wireValue).apply()
+    }
+
+    @Composable
+    fun rememberTransportServiceMode(
+        context: Context = LocalContext.current.applicationContext
+    ): MutableState<com.example.domain.TransportServiceMode> {
+        val appContext = context.applicationContext
+        val state = remember(appContext) {
+            mutableStateOf(getTransportServiceMode(appContext))
+        }
+        DisposableEffect(appContext) {
+            val prefs = appContext.getSharedPreferences(
+                DriverPreferences.PREFS_NAME,
+                Context.MODE_PRIVATE
+            )
+            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+                if (changedKey == null || changedKey == DriverPreferences.KEY_TRANSPORT_SERVICE_MODE) {
+                    state.value = getTransportServiceMode(appContext)
+                }
+            }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
+        return state
+    }
 }
 
 @Composable

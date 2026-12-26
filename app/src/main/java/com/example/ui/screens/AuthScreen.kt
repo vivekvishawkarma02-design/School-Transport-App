@@ -244,6 +244,10 @@ fun AuthScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+
+                    TransportServiceModeCard(
+                        showSlotGrouping = false
+                    )
                 }
             }
         }

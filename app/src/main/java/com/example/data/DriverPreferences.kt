@@ -101,5 +101,6 @@ class DriverPreferences(context: Context) {
         const val KEY_CRASHLYTICS_ENABLED = "crashlytics_collection_enabled"
         const val KEY_FLAG_SECURE_ENABLED = "flag_secure_screen_lock_enabled"
         const val KEY_BATTERY_OPT_GUIDE_SEEN = "battery_opt_guide_seen"
+        const val KEY_TRANSPORT_SERVICE_MODE = "transport_service_mode"
     }
 }
