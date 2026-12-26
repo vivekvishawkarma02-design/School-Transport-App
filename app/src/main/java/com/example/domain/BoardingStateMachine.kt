@@ -66,7 +66,7 @@ sealed interface MarkTransitionResult {
  * Pure Kotlin boarding/drop state machine enforcing:
  * - busSummaries.childKeys allow-list
  * - shift-aware 1-tap default transitions (MORNING: Waiting->Boarded; EVENING: Waiting->Boarded->Dropped)
- * - valid state transitions (no direct DROPPED -> ABSENT jump)
+ * - valid state transitions (matches firestore.rules K4: no direct DROPPED -> ABSENT or NOT_BOARDED jump)
  * - exact CREATE vs UPDATE field constraints
  * - 2-minute (120,000 ms) undo window
  * - last-write-wins merge with conflict detection when another linked driver edits the same child

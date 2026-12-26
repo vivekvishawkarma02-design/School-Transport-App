@@ -142,6 +142,7 @@ class OrgJoinViewModel(
     private var cooldownTickerJob: Job? = null
     private var activeListenerKey: String? = null
     private var cachedCooldownState: OrgJoinCooldownState = OrgJoinCooldownState()
+    var onOrganisationSwitchedHook: (prevOrgId: String, nextOrgId: String) -> Unit = { _, _ -> }
 
     private var lastSessionUid: String = ""
     private var lastDisplayName: String = ""
@@ -175,7 +176,7 @@ class OrgJoinViewModel(
         isSetupIncomplete: Boolean = false
     ) {
         val previousUid = lastSessionUid
-        val sessionChanged = uid != lastSessionUid || useFirestoreDataSource != lastUseFirestore
+        val sessionChanged = uid != previousUid || useFirestoreDataSource != lastUseFirestore
         lastSessionUid = uid
         lastDisplayName = displayName
         lastEmail = email
@@ -200,6 +201,10 @@ class OrgJoinViewModel(
         if (sessionChanged) {
             stopAllListeners()
             stopCooldownTicker()
+            if (previousUid.isNotBlank() && previousUid != uid) {
+                initialCheckDoneForUid = null
+                _shouldOpenInitialJoinOrWaiting.value = null
+            }
             val prevName = if (previousUid == uid) _uiState.value.fullNameInput else ""
             _uiState.value = OrgJoinUiState(
                 uid = uid,
@@ -838,10 +843,11 @@ class OrgJoinViewModel(
 
     fun selectOrganisation(orgId: String) {
         val uid = lastSessionUid
-        val previousOrgId = _uiState.value.selectedOrgId ?: _uiState.value.selectedMembership?.orgId
-        val orgChanged = !previousOrgId.isNullOrBlank() && previousOrgId != orgId
+        val prevOrgId = _uiState.value.selectedOrgId ?: _uiState.value.selectedMembership?.orgId
+        val orgChanged = !prevOrgId.isNullOrBlank() && prevOrgId != orgId
         _uiState.value = _uiState.value.copy(selectedOrgId = orgId, busGateError = null)
         if (orgChanged) {
+            onOrganisationSwitchedHook(prevOrgId!!, orgId)
             onOrgSwitchedHook()
         }
         if (uid.isNotBlank()) {
@@ -889,7 +895,11 @@ class OrgJoinViewModel(
     suspend fun cleanupPendingRequestsForAccountDeletion(uid: String) {
         try {
             activeRepo().cleanupPendingRequestsForAccountDeletion(uid)
-            activeSelectionStore().clearAll()
+            selectionStore.clearAll()
+            demoSelectionStore.clearAll()
+            cooldownStore.clear()
+            demoCooldownStore.clear()
+            demoStore.resetDemoState()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.PeopleOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
@@ -321,7 +322,7 @@ fun BoardingScreen(
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
         ) {
             if (!state.isNetworkOnline && !state.isDemoMode) {
-                item {
+                item(key = "boarding_offline_banner") {
                     OfflineBanner(
                         isVisible = true,
                         pendingCount = state.syncDiagnostics.pendingCount,
@@ -409,7 +410,10 @@ fun BoardingScreen(
                             modifier = Modifier.appTestTag("boarding_counters_text")
                         )
 
-                        if (state.syncDiagnostics.failedCount > 0 && state.isNetworkOnline) {
+                        if ((state.syncDiagnostics.failedCount > 0 || state.syncDiagnostics.pendingCount > 0) &&
+                            state.isNetworkOnline &&
+                            !state.syncDiagnostics.isSyncing
+                        ) {
                             OutlinedButton(
                                 onClick = onRetrySync,
                                 modifier = Modifier
@@ -861,11 +865,11 @@ private fun BoardingStudentRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(DesignRadius.button))
             .clickable(enabled = !isBlocked, role = Role.Button, onClick = onOpenSheet)
             .appTestTag("boarding_student_row_${student.childKey}"),
         color = Color.Transparent,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(DesignRadius.button),
         border = if (syncState == MarkSyncState.FAILED) {
             BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
         } else {
@@ -944,14 +948,14 @@ private fun BoardingStudentRow(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val classLine = listOf(student.className, student.section)
+                    val classSection = listOf(student.className, student.section)
                         .filter { it.isNotBlank() }
                         .joinToString("-")
                     val rollPart = student.rollNo?.takeIf { it.isNotBlank() }?.let {
                         strings.str(R.string.roll_no_prefix, it)
                     }
                     val metaLine = listOfNotNull(
-                        classLine.takeIf { it.isNotBlank() },
+                        classSection.takeIf { it.isNotBlank() },
                         rollPart
                     ).joinToString(" · ")
                     if (metaLine.isNotBlank()) {
@@ -962,6 +966,27 @@ private fun BoardingStudentRow(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                    val guardians = student.guardianCount ?: 0
+                    if (guardians > 0) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PeopleOutline,
+                                contentDescription = null, // decorative
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = strings.str(R.string.boarding_guardian_linked_count, guardians),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

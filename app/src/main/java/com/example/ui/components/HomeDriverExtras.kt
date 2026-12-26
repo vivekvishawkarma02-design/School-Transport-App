@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ButtonDefaults
@@ -25,6 +26,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -193,10 +198,13 @@ fun HomeBoardingAndHistoryCard(
     onOpenBoarding: () -> Unit,
     onOpenHistory: () -> Unit,
     trimmedOfflineCount: Int = 0,
+    onRetrySync: (() -> Unit)? = null,
+    busLabel: String = "",
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
     if (!isLinkedDriver) return
+    var showVehicleLogSheet by remember { mutableStateOf(false) }
 
     InfoCard(modifier = modifier.appTestTag("home_t3_actions_card")) {
         Row(
@@ -217,6 +225,21 @@ fun HomeBoardingAndHistoryCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.appTestTag("home_trimmed_offline_notice")
+            )
+        }
+
+        if (onRetrySync != null &&
+            isNetworkOnline &&
+            (diagnostics.failedCount > 0 || diagnostics.pendingCount > 0) &&
+            !diagnostics.isSyncing
+        ) {
+            SecondaryButton(
+                text = strings.str(R.string.boarding_retry_sync),
+                onClick = onRetrySync,
+                leadingIcon = Icons.Rounded.Refresh,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .appTestTag("home_boarding_retry_sync_button")
             )
         }
 
@@ -266,6 +289,22 @@ fun HomeBoardingAndHistoryCard(
                 )
             }
         }
+
+        SecondaryButton(
+            text = strings.str(R.string.vehicle_log_button),
+            onClick = { showVehicleLogSheet = true },
+            leadingIcon = Icons.Rounded.Speed,
+            modifier = Modifier
+                .fillMaxWidth()
+                .appTestTag("home_vehicle_log_button")
+        )
+    }
+
+    if (showVehicleLogSheet) {
+        DriverVehicleLogSheet(
+            onDismiss = { showVehicleLogSheet = false },
+            busLabel = busLabel
+        )
     }
 }
 

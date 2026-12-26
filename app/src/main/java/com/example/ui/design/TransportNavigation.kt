@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -405,7 +404,7 @@ fun TripHubScreen(
                         SecondaryButton(
                             text = strings.str(R.string.trip_tab_open_boarding),
                             onClick = onOpenBoarding,
-                            leadingIcon = Icons.Rounded.QrCodeScanner,
+                            leadingIcon = Icons.Rounded.Groups,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .appTestTag("trip_hub_boarding_button")
@@ -432,7 +431,7 @@ fun TripHubScreen(
                         !isManualMode && !isDemoSource && !isNetworkOnline -> strings.str(R.string.trip_disabled_offline)
                         !isManualMode && otherDriverRunningTrip != null -> strings.str(R.string.trip_disabled_other_driver)
                         !isManualMode && isCheckingLiveConflict -> strings.str(R.string.trip_checking_status)
-                        isOtherTripActive -> strings.str(R.string.view_running_trip_button)
+                        isOtherTripActive -> strings.str(R.string.trip_disabled_other_bus_active)
                         else -> null
                     }
 

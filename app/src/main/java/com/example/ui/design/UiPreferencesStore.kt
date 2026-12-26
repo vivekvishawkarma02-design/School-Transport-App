@@ -12,6 +12,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import com.example.data.DriverPreferences
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Reactive UI helper for UI-only settings (such as Vibration feedback) backed by
@@ -84,6 +86,70 @@ object UiPreferencesStore {
         )
         prefs.edit().putBoolean(DriverPreferences.KEY_BATTERY_OPT_GUIDE_SEEN, seen).apply()
     }
+
+    data class DriverVehicleLogEntry(
+        val id: String,
+        val timestampIso: String,
+        val category: String,
+        val odometerKm: String = "",
+        val fuelOrAmount: String = "",
+        val note: String = ""
+    )
+
+    fun loadVehicleLogEntries(context: Context): List<DriverVehicleLogEntry> {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        val raw = prefs.getString(KEY_VEHICLE_DAILY_LOG, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val id = obj.optString("id").trim()
+                    if (id.isEmpty()) continue
+                    add(
+                        DriverVehicleLogEntry(
+                            id = id,
+                            timestampIso = obj.optString("timestampIso", ""),
+                            category = obj.optString("category", "ODO"),
+                            odometerKm = obj.optString("odometerKm", ""),
+                            fuelOrAmount = obj.optString("fuelOrAmount", ""),
+                            note = obj.optString("note", "")
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun addVehicleLogEntry(context: Context, entry: DriverVehicleLogEntry) {
+        val existing = loadVehicleLogEntries(context).filterNot { it.id == entry.id }
+        val bounded = (listOf(entry) + existing).take(40)
+        val arr = JSONArray()
+        bounded.forEach { rec ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", rec.id)
+                    put("timestampIso", rec.timestampIso)
+                    put("category", rec.category)
+                    put("odometerKm", rec.odometerKm.trim())
+                    put("fuelOrAmount", rec.fuelOrAmount.trim())
+                    put("note", rec.note.trim())
+                }
+            )
+        }
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        prefs.edit().putString(KEY_VEHICLE_DAILY_LOG, arr.toString()).apply()
+    }
+
+    private const val KEY_VEHICLE_DAILY_LOG = "driver_vehicle_daily_logs_v1"
 
     @Composable
     fun rememberBooleanPref(

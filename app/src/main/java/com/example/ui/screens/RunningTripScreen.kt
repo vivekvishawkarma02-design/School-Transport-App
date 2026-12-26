@@ -304,8 +304,8 @@ fun RunningTripScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
             ) {
-                if (!isNetworkOnline && !tripState.isDemoMode && isManualMode) {
-                    item {
+                if (!isNetworkOnline && !tripState.isDemoMode) {
+                    item(key = "running_trip_offline_banner") {
                         OfflineBanner(
                             isVisible = true,
                             modifier = Modifier.appTestTag("running_trip_offline_banner")
@@ -574,6 +574,50 @@ fun RunningTripScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
 
+                            if (!nextStop.plannedTime.isNullOrBlank() || boardingCounters.total > 0 || !isManualMode || tripState.stops.isNotEmpty()) {
+                                val totalStops = tripState.stops.size.coerceAtLeast(1)
+                                val completedCount = if (isManualMode) {
+                                    tripState.manualStopOrdersReached.size.coerceIn(0, totalStops)
+                                } else {
+                                    val idx = tripState.stops.indexOfFirst { it.order == nextStop.order }
+                                    (if (idx >= 0) idx else 0).coerceIn(0, totalStops)
+                                }
+                                val displayedStep = (completedCount + 1).coerceAtMost(totalStops)
+                                val progressFraction = (completedCount.toFloat() / totalStops.toFloat()).coerceIn(0f, 1f)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .appTestTag("running_route_progress"),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                                    ) {
+                                        Text(
+                                            text = strings.str(R.string.running_stops_progress_fmt, displayedStep, totalStops),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        val distM = tripState.nearestStopDistanceM
+                                        if (!isManualMode && distM != null && distM >= 0) {
+                                            Text(
+                                                text = strings.str(R.string.running_next_stop_distance_fmt, distM),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.appTestTag("running_next_stop_distance")
+                                            )
+                                        }
+                                    }
+                                    androidx.compose.material3.LinearProgressIndicator(
+                                        progress = { progressFraction },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md),
@@ -581,7 +625,7 @@ fun RunningTripScreen(
                             ) {
                                 if (!nextStop.plannedTime.isNullOrBlank()) {
                                     Text(
-                                        text = nextStop.plannedTime,
+                                        text = nextStop.plannedTime.orEmpty(),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary
@@ -674,7 +718,9 @@ fun RunningTripScreen(
                                 ) {
                                     Text(
                                         text = "${strings.str(R.string.trip_manual_stop_done)}: $undoStopName",
-                                        style = MaterialTheme.typography.bodyMedium
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     SecondaryButton(
                                         text = strings.str(R.string.trip_manual_undo),
@@ -693,6 +739,8 @@ fun RunningTripScreen(
                                     Text(
                                         text = "${strings.str(R.string.trip_manual_stop_done)}: $undoStopName",
                                         style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
                                     Spacer(Modifier.width(DesignSpacing.sm))
@@ -860,7 +908,7 @@ private fun RunningStopRow(
     }
     Surface(
         modifier = Modifier.semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(DesignRadius.button),
         color = bgColor,
         border = if (isNearest) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)) else null
     ) {
@@ -893,7 +941,9 @@ private fun RunningStopRow(
                 Text(
                     text = stop.stopName,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isNearest) FontWeight.Bold else FontWeight.Medium
+                    fontWeight = if (isNearest) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!stop.plannedTime.isNullOrBlank()) {
                     Text(
@@ -926,7 +976,7 @@ private fun ManualStopRow(
 ) {
     val transportColors = LocalTransportColors.current
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(DesignRadius.button),
         color = if (isReached) transportColors.successContainer.copy(alpha = 0.35f) else Color.Transparent
     ) {
         Column(
@@ -958,7 +1008,9 @@ private fun ManualStopRow(
                     Text(
                         text = stop.stopName,
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (isReached) FontWeight.Bold else FontWeight.Medium
+                        fontWeight = if (isReached) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (!stop.plannedTime.isNullOrBlank()) {
                         Text(

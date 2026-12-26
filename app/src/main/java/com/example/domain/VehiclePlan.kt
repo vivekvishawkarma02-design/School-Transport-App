@@ -74,6 +74,7 @@ data class ResolvedVehiclePlan(
 object VehiclePlanResolver {
 
     const val CLOCK_ROLLBACK_THRESHOLD_MS = 10L * 60L * 1000L
+    const val MSG_PLAN_EXPIRED = "PLAN_EXPIRED"
 
     fun parse(
         raw: Map<String, Any?>?,
@@ -234,6 +235,7 @@ object VehiclePlanResolver {
         }
 
         if (rawTier == VehicleTier.FREE) {
+            val isExpiredCode = plan.planMessageCode == MSG_PLAN_EXPIRED
             return ResolvedVehiclePlan(
                 rawTier = rawTier,
                 effectiveTier = VehicleTier.FREE,
@@ -245,7 +247,27 @@ object VehiclePlanResolver {
                 },
                 validUntilMs = plan.validUntilMs,
                 effectiveGraceUntilMs = effectiveGrace,
-                showAds = true,
+                showAds = plan.adsRequired ?: true,
+                isOverLimitNoticeVisible = false,
+                isUpgradeHintVisible = true,
+                isExpiredNoticeVisible = isExpiredCode,
+                isClockTamperSuspected = false,
+                maxVehicles = plan.maxVehicles,
+                activePaidVehicles = plan.activePaidVehicles,
+                vehicleRank = plan.vehicleRank
+            )
+        }
+
+        // rawTier == PAID: honor explicit server M0 gpsAllowed=false override if present
+        if (plan.gpsAllowed == false) {
+            return ResolvedVehiclePlan(
+                rawTier = rawTier,
+                effectiveTier = VehicleTier.FREE,
+                tripMode = TripMode.MANUAL,
+                reason = if (isExpiredCode) PlanResolutionReason.PLAN_EXPIRED else PlanResolutionReason.FREE_TIER,
+                validUntilMs = plan.validUntilMs,
+                effectiveGraceUntilMs = effectiveGrace,
+                showAds = plan.adsRequired ?: true,
                 isOverLimitNoticeVisible = false,
                 isUpgradeHintVisible = true,
                 isExpiredNoticeVisible = isExpiredCode,

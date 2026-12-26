@@ -77,6 +77,7 @@ import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.R
 import com.example.ui.LocalAppStrings
+import com.example.ui.design.DesignRadius
 import com.example.ui.theme.LocalMotionPolicy
 import com.example.ui.theme.LocalTransportColors
 
@@ -212,7 +213,7 @@ fun TopSuccessBanner(
                 .widthIn(max = 560.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .appTestTag("top_success_banner"),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(DesignRadius.floatingActionBar),
             color = transportColors.successContainer,
             tonalElevation = 4.dp,
             shadowElevation = 6.dp
@@ -279,7 +280,7 @@ fun DemoDataChip(modifier: Modifier = Modifier) {
     val strings = LocalAppStrings.current
     Surface(
         modifier = modifier.appTestTag("demo_data_badge"),
-        shape = RoundedCornerShape(999.dp),
+        shape = CircleShape,
         color = MaterialTheme.colorScheme.secondaryContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f))
     ) {
@@ -322,7 +323,7 @@ fun StatusPill(
                 this.stateDescription = stateDescription
             }
         },
-        shape = RoundedCornerShape(999.dp),
+        shape = CircleShape,
         color = containerColor
     ) {
         Row(
@@ -388,7 +389,7 @@ fun FloatingTransportBottomBar(
                 .fillMaxWidth()
                 .widthIn(max = 520.dp)
                 .appTestTag("floating_bottom_bar"),
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(DesignRadius.dialog),
             color = transportColors.floatingBarSurface,
             border = BorderStroke(1.dp, transportColors.floatingBarBorder),
             tonalElevation = if (transportColors.useLiquidGlass) 6.dp else 3.dp,
@@ -458,7 +459,7 @@ private fun FloatingTabItem(
     Surface(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(DesignRadius.floatingActionBar))
             .selectable(
                 selected = selected,
                 role = Role.Tab,
@@ -468,7 +469,7 @@ private fun FloatingTabItem(
                 stateDescription = selectionState
             }
             .appTestTag(testTag),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(DesignRadius.floatingActionBar),
         color = containerColor
     ) {
         Column(

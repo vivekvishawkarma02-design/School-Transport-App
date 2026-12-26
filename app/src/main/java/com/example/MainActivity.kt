@@ -297,6 +297,9 @@ private fun SchoolTransportRoot(
             val js = orgJoinViewModel.uiState.value
             js.selectedMembership?.orgId ?: js.waitingOrgId ?: js.activePendingOrRejectedRequest?.orgId
         }
+        viewModel.onSessionWipedHook = {
+            orgJoinViewModel.wipeOnSignOut()
+        }
         orgJoinViewModel.onOrgSwitchedHook = {
             viewModel.clearCachesOnOrgSwitch()
         }

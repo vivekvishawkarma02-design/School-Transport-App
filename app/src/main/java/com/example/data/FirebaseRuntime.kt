@@ -52,13 +52,22 @@ object FirebaseRuntime {
         }
     }
 
+    /**
+     * Best-effort cleanup of Firestore offline persistence on sign-out, account deletion,
+     * or UID change so cached org/bus/student documents from a previous session never linger
+     * on disk. Never throws on unconfigured/already-closed instances.
+     */
     suspend fun clearFirestorePersistence(context: Context, timeoutMs: Long = 5_000L): Boolean {
-        if (!isFirebaseConfigured(context)) return false
+        val db = firestoreOrNull(context) ?: return false
         return try {
-            val databaseId = context.applicationContext.getString(R.string.firestore_database_id)
-            val db = FirebaseFirestore.getInstance(databaseId)
             withTimeoutOrNull(timeoutMs) {
-                db.terminate().await()
+                try {
+                    db.terminate().await()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Continue directly to clearPersistence if instance is already terminated
+                }
                 db.clearPersistence().await()
                 true
             } == true
