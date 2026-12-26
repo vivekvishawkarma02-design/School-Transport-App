@@ -34,7 +34,7 @@ class SessionCacheCleanupTest {
     }
 
     @Test
-    fun `updateFirebaseSession across different UIDs resets previous guest/user session state cleanly`() {
+    fun `updateFirebaseSession across different UIDs resets previous guest or user session state cleanly`() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val vm = TransportViewModel(ctx)
 
@@ -53,6 +53,6 @@ class SessionCacheCleanupTest {
         )
         assertEquals("driver_uid_beta", vm.session.value.uid)
         assertFalse(vm.session.value.isDemoGuest)
-        assertTrue(vm.boardingRecords.value.isEmpty())
+        assertTrue(vm.boardingScreenState.value.records.isEmpty())
     }
 }
