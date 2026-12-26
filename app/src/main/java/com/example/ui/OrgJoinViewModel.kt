@@ -142,7 +142,6 @@ class OrgJoinViewModel(
     private var cooldownTickerJob: Job? = null
     private var activeListenerKey: String? = null
     private var cachedCooldownState: OrgJoinCooldownState = OrgJoinCooldownState()
-    var onOrganisationSwitchedHook: (prevOrgId: String, nextOrgId: String) -> Unit = { _, _ -> }
 
     private var lastSessionUid: String = ""
     private var lastDisplayName: String = ""
@@ -847,7 +846,6 @@ class OrgJoinViewModel(
         val orgChanged = !prevOrgId.isNullOrBlank() && prevOrgId != orgId
         _uiState.value = _uiState.value.copy(selectedOrgId = orgId, busGateError = null)
         if (orgChanged) {
-            onOrganisationSwitchedHook(prevOrgId!!, orgId)
             onOrgSwitchedHook()
         }
         if (uid.isNotBlank()) {

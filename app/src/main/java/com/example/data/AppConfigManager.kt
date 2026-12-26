@@ -100,7 +100,7 @@ data class AppConfigState(
         const val MIN_FREE_TRIP_AD_CREDITS_REQUIRED = 0
         const val MAX_FREE_TRIP_AD_CREDITS_REQUIRED = 6
         const val DEFAULT_REWARDED_GATE_FAIL_OPEN = true
-        const val DEFAULT_BUS_CONTRACT_V11_ENABLED = false
+        const val DEFAULT_BUS_CONTRACT_V11_ENABLED = true
 
         fun clampPingNearSeconds(raw: Long): Int =
             raw.coerceIn(MIN_PING_NEAR_SECONDS.toLong(), MAX_PING_NEAR_SECONDS.toLong()).toInt()
@@ -409,7 +409,12 @@ class AppConfigManager(context: Context) {
             AppConfigState.DEFAULT_REWARDED_GATE_FAIL_OPEN
         }
         val busContractV11Enabled = try {
-            AppConfigState.parseBusContractV11Enabled(rc.getValue(KEY_BUS_CONTRACT_V11_ENABLED).asString())
+            val rcVal = rc.getValue(KEY_BUS_CONTRACT_V11_ENABLED)
+            if (rcVal.source == com.google.firebase.remoteconfig.FirebaseRemoteConfig.VALUE_SOURCE_STATIC) {
+                AppConfigState.DEFAULT_BUS_CONTRACT_V11_ENABLED
+            } else {
+                AppConfigState.parseBusContractV11Enabled(rcVal.asString())
+            }
         } catch (_: Exception) {
             AppConfigState.DEFAULT_BUS_CONTRACT_V11_ENABLED
         }

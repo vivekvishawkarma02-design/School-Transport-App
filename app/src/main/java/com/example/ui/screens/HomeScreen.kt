@@ -78,6 +78,7 @@ fun HomeScreen(
     onOpenStop: (routeIndex: Int, stopOrder: Int) -> Unit,
     onRetry: () -> Unit,
     onOpenLinkCheck: () -> Unit,
+    onRetryBoardingSync: () -> Unit = onRetry,
     onDismissRemovedNotice: () -> Unit,
     currentUid: String = "",
     tripState: TripSessionState = TripSessionState(),
@@ -388,7 +389,7 @@ fun HomeScreen(
                                 onOpenBoarding = onOpenBoarding,
                                 onOpenHistory = onOpenTripHistory,
                                 trimmedOfflineCount = boardingDiagnostics.trimmedCount + tripHistoryDiagnostics.trimmedCount,
-                                onRetrySync = onRetry,
+                                onRetrySync = onRetryBoardingSync,
                                 busLabel = selectedBus.busName.ifBlank { selectedBus.busNumber.ifBlank { selectedBus.busKey } }
                             )
                         }

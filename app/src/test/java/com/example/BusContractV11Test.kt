@@ -287,9 +287,9 @@ class BusContractV11Test {
     }
 
     @Test
-    fun `E2 flag OFF defaults false rejects invalid RC values and keeps legacy IDs and busLive keys`() = runTest {
-        assertFalse(AppConfigState.DEFAULT_BUS_CONTRACT_V11_ENABLED)
-        assertFalse(AppConfigState().busContractV11Enabled)
+    fun `E2 flag defaults true rejects invalid RC values and handles OFF legacy IDs cleanly`() = runTest {
+        assertTrue(AppConfigState.DEFAULT_BUS_CONTRACT_V11_ENABLED)
+        assertTrue(AppConfigState().busContractV11Enabled)
         assertTrue(AppConfigState.parseBusContractV11Enabled(true))
         assertTrue(AppConfigState.parseBusContractV11Enabled("true"))
         assertTrue(AppConfigState.parseBusContractV11Enabled(" TRUE "))

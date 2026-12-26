@@ -32,7 +32,7 @@ All Firebase Remote Config flags read by **School Transport** (`com.vivek.school
 | `transport_interstitial_min_gap_min` | `Long` | `5` | `AppConfigManager.kt:396-400,510` | Minimum minutes between interstitial ads (post end-of-trip) when ads are active. Clamped `1..60`. |
 | `free_trip_ad_credits_required` | `Long` | `4` | `AppConfigManager.kt:401-405,511` | Number of rewarded ad credits for FREE-plan unlock when `plan_gating_enabled = true`. Clamped `0..6`. |
 | `rewarded_gate_fail_open` | `Boolean` | `true` | `AppConfigManager.kt:406-410,512` | If rewarded ad fails to load/fill (`true`), lets driver start trip without blocking operations. |
-| `bus_contract_v11_enabled` | `Boolean` | `false` | `AppConfigManager.kt:411-415,513` | Enables Bus Contract v1.1 (`_M`/`_E` shift-isolated boarding docs, `ENDED` status codes, live status buttons `Normal`/`Delayed`/`Breakdown`/`Arrived`). |
+| `bus_contract_v11_enabled` | `Boolean` | `true` | `AppConfigManager.kt:411-415,513` | Enables Bus Contract v1.1 (`_M`/`_E` shift-isolated boarding docs, `ENDED` status codes, live status buttons `Normal`/`Delayed`/`Breakdown`/`Arrived`; can be killed remotely via `false`). |
 
 > **External note (Parent app):** `bus_live_enabled_parent` is **not** read by School Transport; it lives in the Parent app and only affects Stage 2 QA when testing the Parent live map alongside `bus_contract_v11_enabled`.
 

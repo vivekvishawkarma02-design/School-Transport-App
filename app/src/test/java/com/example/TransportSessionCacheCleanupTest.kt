@@ -132,6 +132,7 @@ class TransportSessionCacheCleanupTest {
         assertNull(vm.selectedHistoryTrip.value)
         assertNull(vm.endSummaryToDisplay.value)
         assertNull(vm.otherDriverRunningTrip.value)
+        assertTrue(vm.boardingScreenState.value.records.isEmpty())
     }
 
     @Test

@@ -554,6 +554,7 @@ private fun SchoolTransportRoot(
                                                 navController.navigate(AppRoutes.stopDetail(routeIdx, stopOrder))
                                             },
                                             onRetry = { viewModel.retrySync() },
+                                            onRetryBoardingSync = { viewModel.retryBoardingSync() },
                                             onOpenLinkCheck = { navController.navigate(AppRoutes.LINK_CHECK) },
                                         onDismissRemovedNotice = { viewModel.dismissRemovedBusNotice() },
                                         currentUid = session.uid,
