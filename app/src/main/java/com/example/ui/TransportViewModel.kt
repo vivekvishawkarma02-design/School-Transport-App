@@ -157,9 +157,7 @@ class TransportViewModel(
             }
         },
         authDeletionRunner = FirebaseAuthDeletionRunner { FirebaseRuntime.authOrNull(appContext) },
-        localDataWiper = LocalDataWiper {
-            clearAllLocalStoresAndAuth()
-        },
+        localDataWiper = LocalDataWiper { clearAllLocalStoresAndAuth() },
         connectivityChecker = ConnectivityChecker { FirebaseRuntime.isNetworkConnected(appContext) },
         activeTripEnder = ActiveTripEnder { tripStateMachine.endTrip(TripEndReason.ACCOUNT_DELETE).map { } },
         pendingJoinCleanupRunner = com.example.data.PendingJoinCleanupRunner { uid -> pendingJoinCleanupHook(uid) }
@@ -933,19 +931,10 @@ class TransportViewModel(
                 demoDataSource.resetDemo()
                 DemoAccessSimulation.setMembershipRemoved(false)
                 clearOperationalUiSnapshots()
-                if (uidChanged) {
-                    accessMonitor.resetOnSignOut()
-                }
+                if (uidChanged) accessMonitor.resetOnSignOut()
             }
-            _session.value = DriverSessionInfo(
-                uid = cleanUid,
-                displayName = displayName.orEmpty(),
-                email = email.orEmpty(),
-                isDemoGuest = false
-            )
-            if (!prefsState.value.appLockEnabled) {
-                _isAppUnlocked.value = true
-            }
+            _session.value = DriverSessionInfo(uid = cleanUid, displayName = displayName.orEmpty(), email = email.orEmpty(), isDemoGuest = false)
+            if (!prefsState.value.appLockEnabled) _isAppUnlocked.value = true
             viewModelScope.launch {
                 if (transitioningFromDemo) {
                     demoBoardingRepository.clearAllLocal()
@@ -966,13 +955,9 @@ class TransportViewModel(
     }
 
     private fun clearOperationalUiSnapshots() {
-        _boardingRecords.value = emptyMap()
-        _activeUndo.value = null
-        _conflictNotice.value = null
-        _historyState.value = TripHistoryUiState()
-        _selectedHistoryTrip.value = null
-        _endSummaryToDisplay.value = null
-        _otherDriverRunningTrip.value = null
+        _boardingRecords.value = emptyMap(); _activeUndo.value = null; _conflictNotice.value = null
+        _historyState.value = TripHistoryUiState(); _selectedHistoryTrip.value = null
+        _endSummaryToDisplay.value = null; _otherDriverRunningTrip.value = null
     }
 
     private suspend fun clearAllLocalStoresAndAuth() {

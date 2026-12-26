@@ -187,9 +187,10 @@ class TransportStudentCardAndTokensTest {
                 }
             }
         }
+        composeRule.onNodeWithTag("running_trip_screen").performScrollToNode(hasTestTag("running_route_progress"))
         composeRule.onNodeWithTag("running_route_progress").assertIsDisplayed()
         composeRule.onNodeWithText("Stop 2 of 3").assertIsDisplayed()
-        composeRule.onNodeWithTag("running_next_stop_distance").assertIsDisplayed().assertTextContains("~250 m away")
+        composeRule.onNodeWithTag("running_next_stop_distance").performScrollTo().assertIsDisplayed().assertTextContains("~250 m away")
     }
 
     @Test
