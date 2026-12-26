@@ -27,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +36,7 @@ import com.example.ads.RewardedGateOutcome
 import com.example.domain.ResolvedVehiclePlan
 import com.example.model.TripMode
 import com.example.model.VehicleTier
+import com.example.ui.LocalAppStrings
 import com.example.ui.RewardedGateDialogState
 import com.example.ui.design.AppDialog
 import com.example.ui.design.DesignRadius
@@ -56,6 +56,7 @@ fun VehiclePlanStatusChips(
     modifier: Modifier = Modifier
 ) {
     if (!planGatingEnabled) return
+    val strings = LocalAppStrings.current
 
     FlowRow(
         modifier = modifier,
@@ -65,7 +66,7 @@ fun VehiclePlanStatusChips(
         when {
             resolvedPlan.effectiveTier == VehicleTier.PAID && resolvedPlan.tripMode == TripMode.GPS -> {
                 StatusChip(
-                    text = stringResource(R.string.plan_badge_gps),
+                    text = strings.str(R.string.plan_badge_gps),
                     icon = Icons.Rounded.GpsFixed,
                     tone = StatusTone.SUCCESS,
                     modifier = Modifier.appTestTag("plan_chip_gps")
@@ -73,14 +74,14 @@ fun VehiclePlanStatusChips(
             }
             resolvedPlan.effectiveTier == VehicleTier.OVER_LIMIT -> {
                 StatusChip(
-                    text = stringResource(R.string.plan_badge_over_limit),
+                    text = strings.str(R.string.plan_badge_over_limit),
                     icon = Icons.Rounded.WarningAmber,
                     tone = StatusTone.WARNING,
                     shape = RoundedCornerShape(DesignRadius.button),
                     modifier = Modifier.appTestTag("plan_chip_over_limit")
                 )
                 StatusChip(
-                    text = stringResource(R.string.plan_badge_manual),
+                    text = strings.str(R.string.plan_badge_manual),
                     icon = Icons.Rounded.EditLocationAlt,
                     tone = StatusTone.NEUTRAL,
                     modifier = Modifier.appTestTag("plan_chip_manual")
@@ -88,7 +89,7 @@ fun VehiclePlanStatusChips(
             }
             else -> {
                 StatusChip(
-                    text = stringResource(R.string.plan_badge_manual),
+                    text = strings.str(R.string.plan_badge_manual),
                     icon = Icons.Rounded.EditLocationAlt,
                     tone = StatusTone.NEUTRAL,
                     modifier = Modifier.appTestTag("plan_chip_manual")
@@ -98,7 +99,7 @@ fun VehiclePlanStatusChips(
 
         if (resolvedPlan.isExpiredNoticeVisible) {
             StatusChip(
-                text = stringResource(R.string.plan_badge_expired),
+                text = strings.str(R.string.plan_badge_expired),
                 icon = Icons.Rounded.Schedule,
                 tone = StatusTone.ERROR,
                 modifier = Modifier.appTestTag("plan_chip_expired")
@@ -120,6 +121,7 @@ fun VehiclePlanNoticesCard(
         resolvedPlan.isClockTamperSuspected
     if (!showAnyNotice) return
 
+    val strings = LocalAppStrings.current
     val transportColors = LocalTransportColors.current
 
     InfoCard(modifier = modifier.appTestTag("vehicle_plan_notices_card")) {
@@ -136,11 +138,11 @@ fun VehiclePlanNoticesCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.WarningAmber,
-                        contentDescription = stringResource(R.string.cd_warning_icon),
+                        contentDescription = strings.str(R.string.cd_warning_icon),
                         tint = transportColors.onWarningContainer
                     )
                     Text(
-                        text = stringResource(R.string.plan_over_limit_message),
+                        text = strings.str(R.string.plan_over_limit_message),
                         style = MaterialTheme.typography.bodyMedium,
                         color = transportColors.onWarningContainer,
                         modifier = Modifier.weight(1f)
@@ -162,11 +164,11 @@ fun VehiclePlanNoticesCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Schedule,
-                        contentDescription = stringResource(R.string.cd_warning_icon),
+                        contentDescription = strings.str(R.string.cd_warning_icon),
                         tint = MaterialTheme.colorScheme.onErrorContainer
                     )
                     Text(
-                        text = stringResource(R.string.plan_expired_message),
+                        text = strings.str(R.string.plan_expired_message),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         modifier = Modifier.weight(1f)
@@ -188,11 +190,11 @@ fun VehiclePlanNoticesCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.WarningAmber,
-                        contentDescription = stringResource(R.string.cd_warning_icon),
+                        contentDescription = strings.str(R.string.cd_warning_icon),
                         tint = transportColors.onWarningContainer
                     )
                     Text(
-                        text = stringResource(R.string.plan_clock_tamper_message),
+                        text = strings.str(R.string.plan_clock_tamper_message),
                         style = MaterialTheme.typography.bodySmall,
                         color = transportColors.onWarningContainer,
                         modifier = Modifier.weight(1f)
@@ -209,12 +211,12 @@ fun VehiclePlanNoticesCard(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Info,
-                    contentDescription = stringResource(R.string.cd_info_icon),
+                    contentDescription = strings.str(R.string.cd_info_icon),
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = stringResource(R.string.plan_static_upgrade_notice),
+                    text = strings.str(R.string.plan_static_upgrade_notice),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
@@ -231,6 +233,7 @@ fun RewardedTripGateDialog(
     onContinueFailOpen: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     val transportColors = LocalTransportColors.current
     val eval = state.evaluation
     val required = eval.creditsRequired.coerceAtLeast(1)
@@ -262,7 +265,7 @@ fun RewardedTripGateDialog(
                     modifier = Modifier.size(28.dp)
                 )
                 Text(
-                    text = stringResource(R.string.rewarded_gate_title),
+                    text = strings.str(R.string.rewarded_gate_title),
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
@@ -272,13 +275,13 @@ fun RewardedTripGateDialog(
             }
 
             Text(
-                text = stringResource(R.string.rewarded_gate_body),
+                text = strings.str(R.string.rewarded_gate_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Text(
-                text = stringResource(
+                text = strings.str(
                     R.string.rewarded_gate_progress,
                     eval.creditsEarned,
                     eval.creditsRequired
@@ -301,7 +304,7 @@ fun RewardedTripGateDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = stringResource(R.string.rewarded_gate_fail_open_notice),
+                        text = strings.str(R.string.rewarded_gate_fail_open_notice),
                         style = MaterialTheme.typography.bodyMedium,
                         color = transportColors.onSuccessContainer,
                         modifier = Modifier
@@ -311,7 +314,7 @@ fun RewardedTripGateDialog(
                 }
             } else if (!state.lastFailureMessage.isNullOrBlank()) {
                 Text(
-                    text = stringResource(R.string.rewarded_gate_retry_note, state.lastFailureMessage),
+                    text = strings.str(R.string.rewarded_gate_retry_note, state.lastFailureMessage),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -319,7 +322,7 @@ fun RewardedTripGateDialog(
 
             if (isFailOpenReady) {
                 PrimaryButton(
-                    text = stringResource(R.string.rewarded_gate_continue_button),
+                    text = strings.str(R.string.rewarded_gate_continue_button),
                     onClick = onContinueFailOpen,
                     leadingIcon = Icons.Rounded.PlayArrow,
                     modifier = Modifier
@@ -329,9 +332,9 @@ fun RewardedTripGateDialog(
             } else {
                 PrimaryButton(
                     text = if (state.isWatchingAd) {
-                        stringResource(R.string.rewarded_gate_loading_button)
+                        strings.str(R.string.rewarded_gate_loading_button)
                     } else {
-                        stringResource(R.string.rewarded_gate_watch_button)
+                        strings.str(R.string.rewarded_gate_watch_button)
                     },
                     onClick = onWatchAd,
                     enabled = !state.isWatchingAd,
@@ -344,7 +347,7 @@ fun RewardedTripGateDialog(
             }
 
             SecondaryButton(
-                text = stringResource(R.string.action_cancel),
+                text = strings.str(R.string.action_cancel),
                 onClick = onDismiss,
                 enabled = !state.isWatchingAd,
                 modifier = Modifier

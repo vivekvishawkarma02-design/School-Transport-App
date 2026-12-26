@@ -156,8 +156,10 @@ class InMemoryTripHistoryLocalStore : TripHistoryLocalStore {
     }
 }
 
-class DataStoreTripHistoryLocalStore(context: Context) : TripHistoryLocalStore {
-    private val store = context.applicationContext.tripHistoryDataStore
+class DataStoreTripHistoryLocalStore internal constructor(
+    private val store: DataStore<Preferences>
+) : TripHistoryLocalStore {
+    constructor(context: Context) : this(context.applicationContext.tripHistoryDataStore)
 
     override suspend fun loadPendingTrips(): List<BusTripSummary> {
         val raw = store.data.first()[KEY_PENDING_TRIPS] ?: return emptyList()
@@ -500,7 +502,9 @@ class BusTripRepository(
                         OperationType.CREATE,
                         "organisations/${trip.orgId}/busTrips/${trip.docId}"
                     )
-                    if (failure.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP) {
+                    if (failure.code == LinkErrorCode.NO_ACTIVE_DRIVER_MEMBERSHIP ||
+                        failure.code == LinkErrorCode.PERMISSION_DENIED
+                    ) {
                         pausedByPermission = true
                         onWritePermissionDenied(trip.orgId, "organisations/{orgId}/busTrips")
                         remaining += trip

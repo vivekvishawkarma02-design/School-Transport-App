@@ -557,4 +557,5 @@
     <string name="trip_history_day_count_fmt">%1$d trips</string>
     <string name="link_check_section_hint">Technical details to share with support if sync looks stuck.</string>
     <string name="add_bus_format_helper">Accepts a full link, QR text, or &lt;orgId&gt;~&lt;CODE&gt;.</string>
+    <string name="stop_order_fallback">Stop #%1$d</string>
 </resources>

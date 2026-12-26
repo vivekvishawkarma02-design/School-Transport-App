@@ -481,7 +481,7 @@ fun TripHistoryDetailScreen(
                             if (idx > 0) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                             }
-                            val stopLabel = stopNamesByOrder[rec.order] ?: "Stop #${rec.order}"
+                            val stopLabel = stopNamesByOrder[rec.order] ?: strings.str(R.string.stop_order_fallback, rec.order)
                             val arrived = IstDateClassifier.formatIstTime(rec.arrivedAtMs)
                             val departed = rec.departedAtMs?.let { IstDateClassifier.formatIstTime(it) }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

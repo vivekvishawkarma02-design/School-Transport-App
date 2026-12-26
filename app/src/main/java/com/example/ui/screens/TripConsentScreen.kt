@@ -379,28 +379,30 @@ fun TripConsentContent(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
 
-                val noticeRowMod = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = DesignTouch.minTarget)
-                    .let { m -> if (hasValidUrl) m.clickable(role = Role.Button) { onOpenNoticeUrl(locationNoticeUrl) } else m }
-                val noticeValueText = if (hasValidUrl) locationNoticeUrl else strings.str(R.string.link_not_set_yet)
+                val stackNoticeRow = LocalDensity.current.fontScale >= 1.3f
+                val noticeLabel = strings.str(R.string.trip_consent_school_notice_label)
+                val noticeValue = if (hasValidUrl) locationNoticeUrl else strings.str(R.string.link_not_set_yet)
                 val noticeValueColor = if (hasValidUrl) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 }
-                if (LocalDensity.current.fontScale >= 1.3f) {
+                val noticeModifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = DesignTouch.minTarget)
+                    .let { m -> if (hasValidUrl) m.clickable(role = Role.Button) { onOpenNoticeUrl(locationNoticeUrl) } else m }
+                if (stackNoticeRow) {
                     Column(
-                        modifier = noticeRowMod.padding(vertical = DesignSpacing.xs),
+                        modifier = noticeModifier,
                         verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                     ) {
                         Text(
-                            text = strings.str(R.string.trip_consent_school_notice_label),
+                            text = noticeLabel,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = noticeValueText,
+                            text = noticeValue,
                             style = MaterialTheme.typography.bodySmall,
                             color = noticeValueColor,
                             maxLines = 2,
@@ -409,19 +411,19 @@ fun TripConsentContent(
                     }
                 } else {
                     Row(
-                        modifier = noticeRowMod,
+                        modifier = noticeModifier,
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = strings.str(R.string.trip_consent_school_notice_label),
+                            text = noticeLabel,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(modifier = Modifier.width(DesignSpacing.sm))
                         Text(
-                            text = noticeValueText,
+                            text = noticeValue,
                             style = MaterialTheme.typography.bodySmall,
                             color = noticeValueColor,
                             maxLines = 1,
