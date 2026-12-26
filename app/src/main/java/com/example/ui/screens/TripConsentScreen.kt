@@ -508,7 +508,6 @@ fun TripConsentContent(
                             .appTestTag("trip_safety_mark_all_btn")
                     )
                 }
-                }
             }
         }
 
