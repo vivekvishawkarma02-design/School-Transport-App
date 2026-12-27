@@ -90,7 +90,7 @@ object DriverRouteGameAndCommunityEngine {
             q.contains("offline") || q.contains("network") ->
                 "Offline boarding & end-trip logs stay cached safely on device and upload automatically once connection resumes."
             q.contains("batch") || q.contains("coaching") ->
-                "Switch to Coaching Batch Shuttle mode to track morning batches, doubt slots & evening drop counts across $totalBuses buses."
+                "Coaching Batch Shuttle mode tracks morning batches, doubt slots & evening drops for $studentsCount student(s) across $totalBuses bus(es)."
             q.contains("student") || q.contains("bus") ->
                 "Currently monitoring $totalBuses vehicles covering $studentsCount student links in ${mode.labelEn}."
             else ->
