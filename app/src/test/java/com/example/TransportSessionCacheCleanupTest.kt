@@ -1,6 +1,9 @@
 package com.example
 
 import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppLanguage
 import com.example.data.AppThemeMode
@@ -31,6 +34,25 @@ class TransportSessionCacheCleanupTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var context: Context
+    private val createdStores = mutableListOf<ViewModelStore>()
+
+    private fun newOrgJoinViewModel(): OrgJoinViewModel {
+        val store = ViewModelStore().also { createdStores += it }
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = OrgJoinViewModel(context) as T
+        }
+        return ViewModelProvider(store, factory)[OrgJoinViewModel::class.java]
+    }
+
+    private fun newTransportViewModel(): TransportViewModel {
+        val store = ViewModelStore().also { createdStores += it }
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = TransportViewModel(context) as T
+        }
+        return ViewModelProvider(store, factory)[TransportViewModel::class.java]
+    }
 
     @Before
     fun setUp() {
@@ -40,12 +62,14 @@ class TransportSessionCacheCleanupTest {
 
     @After
     fun tearDown() {
+        createdStores.forEach { it.clear() }
+        createdStores.clear()
         Dispatchers.resetMain()
     }
 
     @Test
     fun `OrgJoinViewModel selectOrganisation triggers org switch cleanup hook only when org changes`() = runTest {
-        val orgVm = OrgJoinViewModel(context)
+        val orgVm = newOrgJoinViewModel()
         var switchCount = 0
         orgVm.onOrgSwitchedHook = { switchCount += 1 }
 
@@ -85,7 +109,7 @@ class TransportSessionCacheCleanupTest {
 
     @Test
     fun `TransportViewModel clearCachesOnOrgSwitch clears org-scoped caches while keeping session and device prefs`() = runTest {
-        val vm = TransportViewModel(context)
+        val vm = newTransportViewModel()
         vm.updateFirebaseSession("driver_uid_a", "Driver A", "driver.a@example.com")
         vm.setLanguage(AppLanguage.HINDI)
         vm.setThemeMode(AppThemeMode.DARK)
@@ -111,7 +135,7 @@ class TransportSessionCacheCleanupTest {
 
     @Test
     fun `TransportViewModel updateFirebaseSession resets caches on UID switch without clearing same UID`() = runTest {
-        val vm = TransportViewModel(context)
+        val vm = newTransportViewModel()
         vm.updateFirebaseSession("driver_uid_a", "Driver A", "driver.a@example.com")
         vm.selectBus("bus_07")
         advanceUntilIdle()
@@ -137,7 +161,7 @@ class TransportSessionCacheCleanupTest {
 
     @Test
     fun `OrgJoinViewModel cleanupPendingRequestsForAccountDeletion runs safely in demo mode`() = runTest {
-        val orgVm = OrgJoinViewModel(context)
+        val orgVm = newOrgJoinViewModel()
         orgVm.syncEnvironment(
             uid = "driver_del_01",
             displayName = "Delete Driver",
@@ -158,7 +182,7 @@ class TransportSessionCacheCleanupTest {
 
     @Test
     fun `OrgJoinViewModel does not leak previous UID fullNameInput after UID switch`() = runTest {
-        val orgVm = OrgJoinViewModel(context)
+        val orgVm = newOrgJoinViewModel()
         orgVm.syncEnvironment(
             uid = "driver_uid_a",
             displayName = "Driver Alpha",

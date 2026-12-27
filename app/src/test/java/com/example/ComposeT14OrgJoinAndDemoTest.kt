@@ -1,6 +1,9 @@
 package com.example
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -154,20 +157,28 @@ class ComposeT14OrgJoinAndDemoTest {
     @Test
     fun `TransportViewModel real sign-in clears demo guest session state`() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val vm = TransportViewModel(ctx)
+        val store = ViewModelStore()
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = TransportViewModel(ctx) as T
+        }
+        val vm = ViewModelProvider(store, factory)[TransportViewModel::class.java]
+        try {
+            vm.enterDemoMode()
+            assertTrue(vm.session.value.isDemoGuest)
+            assertEquals(TransportViewModel.DEMO_DRIVER_UID, vm.session.value.uid)
 
-        vm.enterDemoMode()
-        assertTrue(vm.session.value.isDemoGuest)
-        assertEquals(TransportViewModel.DEMO_DRIVER_UID, vm.session.value.uid)
-
-        vm.updateFirebaseSession(
-            uid = "real_driver_uid_01",
-            displayName = "Driver One",
-            email = "driver@example.org"
-        )
-        assertFalse(vm.session.value.isDemoGuest)
-        assertEquals("real_driver_uid_01", vm.session.value.uid)
-        assertFalse(vm.prefsState.value.demoModeEntered)
+            vm.updateFirebaseSession(
+                uid = "real_driver_uid_01",
+                displayName = "Driver One",
+                email = "driver@example.org"
+            )
+            assertFalse(vm.session.value.isDemoGuest)
+            assertEquals("real_driver_uid_01", vm.session.value.uid)
+            assertFalse(vm.prefsState.value.demoModeEntered)
+        } finally {
+            store.clear()
+        }
     }
 
     @Test

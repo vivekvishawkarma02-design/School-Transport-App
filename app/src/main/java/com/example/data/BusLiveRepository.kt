@@ -11,11 +11,14 @@ import com.example.model.BusLiveStatusNoteCode
 import com.example.model.BusSummary
 import com.example.model.LiveTripStatus
 import com.example.model.RouteShift
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
@@ -511,6 +514,46 @@ class BusLiveRepository(
                 sb.append(TRIP_ID_ALPHABET[RANDOM.nextInt(TRIP_ID_ALPHABET.length)])
             }
             return sb.toString()
+        }
+
+        /**
+         * Publishes a driver dispatch/delay update to `organisations/{orgId}/communityPosts`
+         * inside the whitelisted [BusLiveRepository] writer so all Firestore writes stay centralized.
+         */
+        suspend fun publishDispatchMessage(
+            orgId: String,
+            routeTag: String,
+            driverName: String,
+            message: String
+        ): Result<String> {
+            val uid = runCatching { FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }.getOrDefault("")
+            if (orgId.isBlank() || uid.isBlank()) {
+                return Result.failure(IllegalStateException("Sign in required"))
+            }
+            val db = runCatching { FirebaseFirestore.getInstance() }.getOrNull()
+                ?: return Result.failure(IllegalStateException("offline"))
+            val cleanMsg = message.trim().take(800)
+            if (cleanMsg.isBlank()) return Result.failure(IllegalArgumentException("Empty message"))
+            val col = db.collection("organisations").document(orgId).collection("communityPosts")
+            val docId = col.document().id
+            val payload = hashMapOf<String, Any>(
+                "channel" to "transport",
+                "groupTag" to routeTag.trim().ifBlank { "Route" }.take(60),
+                "authorName" to driverName.trim().ifBlank { "Driver" }.take(80),
+                "authorRole" to "Driver",
+                "authorUid" to uid,
+                "message" to cleanMsg,
+                "likesCount" to 0L,
+                "isCrossSchool" to false,
+                "createdAtMs" to System.currentTimeMillis(),
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            return suspendCancellableCoroutine { cont ->
+                col.document(docId).set(payload)
+                    .addOnSuccessListener { if (cont.isActive) cont.resume(Result.success(docId)) }
+                    .addOnFailureListener { err -> if (cont.isActive) cont.resume(Result.failure(err)) }
+            }
         }
     }
 }

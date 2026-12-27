@@ -33,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.BusLiveRepository
 import com.example.data.TransportChecklistResource
 import com.example.data.TransportSuiteCloudSync
 import com.example.data.TransportSyncedPolicy
@@ -105,10 +105,12 @@ fun DriverOfflineGameAndCommunitySheet(
     var bestScore by remember { mutableIntStateOf(UiPreferencesStore.getRouteGameBestScore(context)) }
 
     // Community & AI state
-    val dispatchMessages = remember {
-        mutableStateListOf(
-            "Admin Desk: Keep morning boarding logs synced before 8:30 AM.",
-            "Coordinator: Coaching batch drop timings updated in shuttle view."
+    var dispatchMessages by remember {
+        mutableStateOf(
+            listOf(
+                "Admin Desk: Keep morning boarding logs synced before 8:30 AM.",
+                "Coordinator: Coaching batch drop timings updated in shuttle view."
+            )
         )
     }
     var msgDraft by remember { mutableStateOf("") }
@@ -131,9 +133,8 @@ fun DriverOfflineGameAndCommunitySheet(
             }
             TransportSuiteCloudSync.fetchDispatchMessages(orgId).onSuccess { remoteMsgs ->
                 if (remoteMsgs.isNotEmpty()) {
-                    dispatchMessages.clear()
-                    remoteMsgs.forEach { m ->
-                        dispatchMessages += "${m.authorName} (${m.groupTag}): ${m.message}"
+                    dispatchMessages = remoteMsgs.map { m ->
+                        "${m.authorName} (${m.groupTag}): ${m.message}"
                     }
                 }
             }
@@ -324,10 +325,10 @@ fun DriverOfflineGameAndCommunitySheet(
                                 FilterChip(
                                     selected = false,
                                     onClick = {
-                                        dispatchMessages.add(0, "Driver ($routeLabel): $quick")
+                                        dispatchMessages = listOf("Driver ($routeLabel): $quick") + dispatchMessages
                                         if (orgId.isNotBlank()) {
                                             coroutineScope.launch {
-                                                TransportSuiteCloudSync.publishDispatchMessage(orgId, routeLabel, "Driver", quick)
+                                                BusLiveRepository.publishDispatchMessage(orgId, routeLabel, "Driver", quick)
                                             }
                                         }
                                     },
@@ -361,11 +362,11 @@ fun DriverOfflineGameAndCommunitySheet(
                             onClick = {
                                 if (msgDraft.isNotBlank()) {
                                     val body = msgDraft.trim()
-                                    dispatchMessages.add(0, "Driver ($routeLabel): $body")
+                                    dispatchMessages = listOf("Driver ($routeLabel): $body") + dispatchMessages
                                     msgDraft = ""
                                     if (orgId.isNotBlank()) {
                                         coroutineScope.launch {
-                                            TransportSuiteCloudSync.publishDispatchMessage(orgId, routeLabel, "Driver", body)
+                                            BusLiveRepository.publishDispatchMessage(orgId, routeLabel, "Driver", body)
                                         }
                                     }
                                 }
