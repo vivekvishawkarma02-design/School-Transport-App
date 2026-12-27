@@ -96,14 +96,21 @@ fun DriverVehicleLogSheet(
             listOf(
                 Triple("FUEL", R.string.vehicle_log_cat_fuel, Icons.Rounded.LocalGasStation),
                 Triple("ODO", R.string.vehicle_log_cat_odo, Icons.Rounded.Speed),
-                Triple("INCIDENT", R.string.vehicle_log_cat_incident, Icons.Rounded.WarningAmber)
+                Triple("INCIDENT", R.string.vehicle_log_cat_incident, Icons.Rounded.WarningAmber),
+                Triple("MAINTENANCE", R.string.vehicle_log_cat_incident, Icons.Rounded.Speed),
+                Triple("TOLL", R.string.vehicle_log_cat_fuel, Icons.Rounded.LocalGasStation)
             ).forEach { (code, labelRes, icon) ->
+                val chipText = when (code) {
+                    "MAINTENANCE" -> if (strings.isHindi) "मरम्मत" else "Maintenance"
+                    "TOLL" -> if (strings.isHindi) "टोल / पार्किंग" else "Toll"
+                    else -> strings.str(labelRes)
+                }
                 FilterChip(
                     selected = category == code,
                     onClick = { category = code },
                     label = {
                         Text(
-                            text = strings.str(labelRes),
+                            text = chipText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -266,7 +273,35 @@ fun DriverVehicleLogSheet(
                             tone = StatusTone.SUCCESS
                         )
                     }
+                    if (analytics.maintenanceTotal > 0.0) {
+                        StatusChip(
+                            text = "Maint: ₹${String.format(Locale.US, "%.0f", analytics.maintenanceTotal)}",
+                            tone = StatusTone.WARNING
+                        )
+                    }
+                    if (analytics.tollTotal > 0.0) {
+                        StatusChip(
+                            text = "Toll: ₹${String.format(Locale.US, "%.0f", analytics.tollTotal)}",
+                            tone = StatusTone.NEUTRAL
+                        )
+                    }
                 }
+                SecondaryButton(
+                    text = if (strings.isHindi) "खर्च सारांश शेयर करें" else "Share Expense Summary",
+                    leadingIcon = Icons.Rounded.Share,
+                    onClick = {
+                        val report = VehicleLogAnalytics.buildExpenseReport(busLabel, entries)
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "$busLabel Vehicle Expense Summary")
+                            putExtra(Intent.EXTRA_TEXT, report)
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .appTestTag("driver_log_expense_report_button")
+                )
                 SecondaryButton(
                     text = strings.str(R.string.vehicle_log_shift_handover),
                     leadingIcon = Icons.Rounded.Share,
@@ -325,7 +360,7 @@ fun DriverVehicleLogSheet(
                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
             ) {
-                listOf("ALL", "FUEL", "ODO", "INCIDENT").forEach { tabCat ->
+                listOf("ALL", "FUEL", "ODO", "MAINTENANCE", "TOLL", "INCIDENT").forEach { tabCat ->
                     FilterChip(
                         selected = filterCat == tabCat,
                         onClick = { filterCat = tabCat },

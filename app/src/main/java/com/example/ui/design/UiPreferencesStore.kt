@@ -285,6 +285,7 @@ object UiPreferencesStore {
     private const val KEY_SCHOOL_DEFAULT_UI_PATTERN = "transport_school_default_ui_pattern"
     private const val KEY_CHECKLIST_COMPLETED_IDS = "transport_checked_checklist_ids"
     private const val KEY_PRETRIP_PREFIX = "transport_pretrip_"
+    private const val KEY_POST_TRIP_SWEEP_PREFIX = "transport_posttrip_sweep_"
 
     fun isUiPatternOverridden(context: Context): Boolean {
         val prefs = context.applicationContext.getSharedPreferences(
@@ -386,6 +387,51 @@ object UiPreferencesStore {
             state.startOdometerKm.replace("|", "").trim().take(12)
         ).joinToString("|")
         prefs.edit().putString("${KEY_PRETRIP_PREFIX}${dayKey}_$cleanBus", encoded).apply()
+    }
+
+    fun getPostTripSweep(
+        context: Context,
+        busKey: String,
+        dateIso: String
+    ): com.example.domain.PostTripSweepState {
+        val cleanBus = busKey.trim().ifBlank { "default" }
+        val cleanDate = dateIso.trim().ifBlank { "today" }
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        val raw = prefs.getString("${KEY_POST_TRIP_SWEEP_PREFIX}${cleanDate}_$cleanBus", null)
+            ?: return com.example.domain.PostTripSweepState()
+        val parts = raw.split("|")
+        return com.example.domain.PostTripSweepState(
+            backSeatsClear = parts.getOrNull(0) == "1",
+            underSeatsClear = parts.getOrNull(1) == "1",
+            sleepingChildChecked = parts.getOrNull(2) == "1",
+            doorsWindowsSecured = parts.getOrNull(3) == "1",
+            verifiedAtMs = parts.getOrNull(4)?.toLongOrNull() ?: 0L
+        )
+    }
+
+    fun savePostTripSweep(
+        context: Context,
+        busKey: String,
+        dateIso: String,
+        state: com.example.domain.PostTripSweepState
+    ) {
+        val cleanBus = busKey.trim().ifBlank { "default" }
+        val cleanDate = dateIso.trim().ifBlank { "today" }
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        val encoded = listOf(
+            if (state.backSeatsClear) "1" else "0",
+            if (state.underSeatsClear) "1" else "0",
+            if (state.sleepingChildChecked) "1" else "0",
+            if (state.doorsWindowsSecured) "1" else "0",
+            state.verifiedAtMs.toString()
+        ).joinToString("|")
+        prefs.edit().putString("${KEY_POST_TRIP_SWEEP_PREFIX}${cleanDate}_$cleanBus", encoded).apply()
     }
 
     @Composable

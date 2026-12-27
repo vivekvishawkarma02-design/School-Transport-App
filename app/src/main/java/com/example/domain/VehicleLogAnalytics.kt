@@ -10,30 +10,37 @@ data class VehicleLogSummary(
     val maxOdometerKm: Int? = null,
     val kmSpan: Int = 0,
     val estimatedKmPerUnit: Double? = null,
-    val incidentCount: Int = 0
+    val incidentCount: Int = 0,
+    val maintenanceTotal: Double = 0.0,
+    val tollTotal: Double = 0.0,
+    val totalExpenseAmount: Double = 0.0
 )
 
 /**
  * Pure domain aggregator for driver fuel entries, odometer span, estimated km/unit,
- * and plain-text Shift Handover summaries shared with the school office or relieving driver.
+ * maintenance/toll expenses, and plain-text Shift Handover summaries shared with the school office.
  */
 object VehicleLogAnalytics {
 
     fun summarize(entries: List<UiPreferencesStore.DriverVehicleLogEntry>): VehicleLogSummary {
         var fuelSum = 0.0
         var fuelCount = 0
+        var maintenanceSum = 0.0
+        var tollSum = 0.0
         var incidents = 0
         val odos = mutableListOf<Int>()
 
         for (entry in entries) {
+            val amount = entry.fuelOrAmount.trim().replace(",", "").toDoubleOrNull()?.takeIf { it > 0.0 } ?: 0.0
             when (entry.category.uppercase(Locale.US)) {
                 "FUEL" -> {
-                    val v = entry.fuelOrAmount.trim().replace(",", "").toDoubleOrNull()
-                    if (v != null && v > 0.0) {
-                        fuelSum += v
+                    if (amount > 0.0) {
+                        fuelSum += amount
                         fuelCount++
                     }
                 }
+                "MAINTENANCE" -> maintenanceSum += amount
+                "TOLL" -> tollSum += amount
                 "INCIDENT" -> incidents++
             }
             val odo = entry.odometerKm.trim().replace(",", "").toDoubleOrNull()?.toInt()
@@ -54,8 +61,30 @@ object VehicleLogAnalytics {
             maxOdometerKm = maxOdo,
             kmSpan = span,
             estimatedKmPerUnit = kmPerUnit,
-            incidentCount = incidents
+            incidentCount = incidents,
+            maintenanceTotal = maintenanceSum,
+            tollTotal = tollSum,
+            totalExpenseAmount = fuelSum + maintenanceSum + tollSum
         )
+    }
+
+    fun buildExpenseReport(
+        busLabel: String,
+        entries: List<UiPreferencesStore.DriverVehicleLogEntry>
+    ): String {
+        val summary = summarize(entries)
+        return buildString {
+            appendLine("=== VEHICLE EXPENSE SUMMARY ===")
+            appendLine("Vehicle: ${busLabel.ifBlank { "School Shuttle" }}")
+            appendLine("Entries: ${entries.size} | Km Span: ${summary.kmSpan} km")
+            appendLine("Fuel: ${String.format(Locale.US, "%.1f", summary.totalFuelLitresOrRupees)}")
+            appendLine("Maintenance: ${String.format(Locale.US, "%.1f", summary.maintenanceTotal)}")
+            appendLine("Toll/Parking: ${String.format(Locale.US, "%.1f", summary.tollTotal)}")
+            appendLine("Combined Total: ${String.format(Locale.US, "%.1f", summary.totalExpenseAmount)}")
+            if (summary.incidentCount > 0) {
+                appendLine("Incidents Flagged: ${summary.incidentCount}")
+            }
+        }.trim()
     }
 
     fun buildShiftHandoverReport(

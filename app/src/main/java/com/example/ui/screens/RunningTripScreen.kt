@@ -803,6 +803,48 @@ fun RunningTripScreen(
                 }
 
                 item {
+                    val stopsRemainingCount = if (isManualMode) {
+                        tripState.stops.count { it.order !in tripState.manualStopOrdersReached }
+                    } else {
+                        tripState.stops.size.coerceAtLeast(1)
+                    }
+                    com.example.ui.components.QuickDelayBroadcastCard(
+                        stopsRemaining = stopsRemainingCount,
+                        distanceKm = null,
+                        isBusy = isSendingEmergency,
+                        onSendPreset = { preset ->
+                            val routeLabel = tripState.busName.ifBlank { tripState.busKey.ifBlank { "Bus" } }
+                            val msg = preset.buildDispatchMessage(routeLabel, tripState.nearestStopName)
+                            if (tripState.isDemoMode || tripState.orgId.isBlank()) {
+                                feedbackController?.showSuccess(
+                                    if (strings.isHindi) "देरी सूचना तैयार (डेमो): +${preset.minutes} मि." else "Delay update logged (demo): +${preset.minutes} min"
+                                )
+                            } else {
+                                isSendingEmergency = true
+                                coroutineScope.launch {
+                                    val result = BusLiveRepository.publishDispatchMessage(
+                                        orgId = tripState.orgId,
+                                        routeTag = routeLabel,
+                                        driverName = "Driver ${tripState.driverUid.takeLast(5)}".trim(),
+                                        message = msg
+                                    )
+                                    isSendingEmergency = false
+                                    if (result.isSuccess) {
+                                        feedbackController?.showSuccess(
+                                            if (strings.isHindi) "देरी सूचना स्कूल डेस्क को भेजी गई।" else "Delay alert (+${preset.minutes} min) sent to School Office."
+                                        )
+                                    } else {
+                                        feedbackController?.showError(
+                                            if (strings.isHindi) "देरी सूचना भेजने में त्रुटि।" else "Failed to send delay update."
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    )
+                }
+
+                item {
                     InfoCard(modifier = Modifier.appTestTag("running_emergency_dispatch_card")) {
                         Text(
                             text = if (strings.isHindi) "आपातकालीन व ब्रेकडाउन डिस्पैच" else "Emergency & Breakdown Dispatch",

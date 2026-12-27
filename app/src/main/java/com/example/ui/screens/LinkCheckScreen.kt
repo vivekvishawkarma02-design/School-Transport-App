@@ -662,6 +662,10 @@ fun LinkCheckScreen(
                     }
                 }
             }
+
+            item {
+                com.example.ui.components.EmergencyHelplinesPocketCard()
+            }
         }
     }
 

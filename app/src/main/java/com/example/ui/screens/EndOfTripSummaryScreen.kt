@@ -87,6 +87,11 @@ fun EndOfTripSummaryScreen(
     val stackStats = LocalDensity.current.fontScale >= 1.4f
     val stopNamesByOrder = remember(routeStops) { routeStops.associate { it.order to it.stopName } }
     var showVehicleLogSheet by remember { mutableStateOf(false) }
+    var sweepState by remember(summary.busKey, summary.date) {
+        mutableStateOf(
+            com.example.ui.design.UiPreferencesStore.getPostTripSweep(context, summary.busKey, summary.date)
+        )
+    }
 
     val checkScale = remember(summary.tripId) {
         Animatable(if (motion.reduceMotion) 1f else 0.7f)
@@ -242,12 +247,13 @@ fun EndOfTripSummaryScreen(
                             )
                         }
                     }
-                    val shareTripReport = remember(summary, busName, shiftLabel, stopNamesByOrder) {
+                    val shareTripReport = remember(summary, busName, shiftLabel, stopNamesByOrder, sweepState) {
                         buildString {
                             appendLine("${busName.ifBlank { summary.busKey }} - Trip Summary")
                             appendLine("Date: ${summary.date} | Shift: $shiftLabel")
                             appendLine("Duration: ${summary.durationMinutes} min | Distance: ${summary.distanceKm} km")
                             appendLine("Boarded: ${summary.boardedCount} | Dropped: ${summary.droppedCount} | Absent: ${summary.absentCount} | Unmarked: ${summary.unmarkedCount}")
+                            appendLine(sweepState.buildStamp(strings.isHindi))
                             if (summary.stopsReached.isNotEmpty()) {
                                 appendLine("Stops Reached (${summary.stopsReached.size}):")
                                 summary.stopsReached.forEach { r ->
@@ -281,6 +287,21 @@ fun EndOfTripSummaryScreen(
                             .appTestTag("trip_summary_quick_log_button")
                     )
                 }
+            }
+
+            item {
+                com.example.ui.components.PostTripChildSweepCard(
+                    sweepState = sweepState,
+                    onSweepChange = { updated ->
+                        sweepState = updated
+                        com.example.ui.design.UiPreferencesStore.savePostTripSweep(
+                            context,
+                            summary.busKey,
+                            summary.date,
+                            updated
+                        )
+                    }
+                )
             }
 
             item {
