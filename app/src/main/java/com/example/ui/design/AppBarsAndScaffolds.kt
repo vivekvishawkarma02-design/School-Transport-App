@@ -190,7 +190,7 @@ fun FloatingActionBar(
     val transportColors = LocalTransportColors.current
     val uiPattern = LocalTransportUiPattern.current
     val barShape = when (uiPattern) {
-        TransportUiPattern.CLEAN_PAPER -> RoundedCornerShape(DesignRadius.sm)
+        TransportUiPattern.CLEAN_PAPER -> RoundedCornerShape(DesignRadius.button)
         TransportUiPattern.ROYAL_CAMPUS -> RoundedCornerShape(DesignRadius.card)
         TransportUiPattern.AURORA_GLASS -> RoundedCornerShape(DesignRadius.floatingActionBar)
     }

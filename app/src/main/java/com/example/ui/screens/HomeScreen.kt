@@ -59,6 +59,7 @@ import com.example.ui.RewardedGateDialogState
 import com.example.ui.components.AccessInactiveTopBanner
 import com.example.ui.components.BatteryOptimizationGuideCard
 import com.example.ui.components.BusSummaryHeaderCard
+import com.example.ui.components.ComplianceVaultCard
 import com.example.ui.components.DriverChecksCard
 import com.example.ui.components.DriverOfflineGameAndCommunitySheet
 import com.example.ui.components.HomeBoardingAndHistoryCard

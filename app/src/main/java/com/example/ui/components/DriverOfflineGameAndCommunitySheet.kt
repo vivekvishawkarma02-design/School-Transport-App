@@ -348,7 +348,7 @@ fun DriverOfflineGameAndCommunitySheet(
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(DesignSpacing.sm),
-                                        verticalArrangement = Arrangement.spacedBy(DesignSpacing.xxs)
+                                        verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                                     ) {
                                         StatusChip(text = "School Circular · ${circ.routeTag}", tone = StatusTone.WARNING)
                                         Text(text = circ.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
@@ -403,7 +403,7 @@ fun DriverOfflineGameAndCommunitySheet(
                             ) {
                                 Column(
                                     modifier = Modifier.padding(DesignSpacing.sm),
-                                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.xxs)
+                                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                                 ) {
                                     if (isOfficeReply) {
                                         StatusChip(

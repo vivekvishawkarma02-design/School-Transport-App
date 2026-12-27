@@ -417,7 +417,7 @@ fun BusSummaryHeaderCard(
                 StatusChip(
                     text = "${compCounts.expiredCount} Docs Expired",
                     icon = Icons.Rounded.WarningAmber,
-                    tone = StatusTone.DANGER
+                    tone = StatusTone.ERROR
                 )
             } else if (compCounts.expiringSoonCount > 0) {
                 StatusChip(

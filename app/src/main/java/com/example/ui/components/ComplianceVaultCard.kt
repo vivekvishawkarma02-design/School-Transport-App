@@ -143,7 +143,7 @@ fun ComplianceVaultCard(
                 StatusChip(
                     text = "${counts.validCount}/${counts.totalDocs} OK",
                     tone = when {
-                        counts.expiredCount > 0 -> StatusTone.DANGER
+                        counts.expiredCount > 0 -> StatusTone.ERROR
                         counts.expiringSoonCount > 0 -> StatusTone.WARNING
                         counts.validCount > 0 -> StatusTone.SUCCESS
                         else -> StatusTone.NEUTRAL
@@ -155,10 +155,10 @@ fun ComplianceVaultCard(
                 val item: VehicleCheckDisplay? = vChecks[type]
                 ComplianceDocRow(
                     label = when (type) {
-                        VehicleCheckType.INSURANCE -> strings.str(R.string.check_insurance)
-                        VehicleCheckType.FITNESS -> strings.str(R.string.check_fitness)
-                        VehicleCheckType.PUC -> strings.str(R.string.check_puc)
-                        VehicleCheckType.PERMIT -> strings.str(R.string.check_permit)
+                        VehicleCheckType.INSURANCE -> strings.str(R.string.doc_insurance)
+                        VehicleCheckType.FITNESS -> strings.str(R.string.doc_fitness)
+                        VehicleCheckType.PUC -> strings.str(R.string.doc_puc)
+                        VehicleCheckType.PERMIT -> strings.str(R.string.doc_permit)
                     },
                     formattedDate = item?.formattedDate,
                     severity = item?.severity,
@@ -178,10 +178,10 @@ fun ComplianceVaultCard(
                 val item: DriverCheckDisplay? = dChecks[type]
                 ComplianceDocRow(
                     label = when (type) {
-                        DriverCheckType.LICENSE -> strings.str(R.string.driver_check_license)
-                        DriverCheckType.MEDICAL -> strings.str(R.string.driver_check_medical)
-                        DriverCheckType.POLICE_VERIFICATION -> strings.str(R.string.driver_check_police)
-                        DriverCheckType.TRAINING -> strings.str(R.string.driver_check_training)
+                        DriverCheckType.LICENSE -> strings.str(R.string.doc_driver_license)
+                        DriverCheckType.MEDICAL -> strings.str(R.string.doc_driver_medical)
+                        DriverCheckType.POLICE_VERIFICATION -> strings.str(R.string.doc_driver_police)
+                        DriverCheckType.TRAINING -> strings.str(R.string.doc_driver_training)
                     },
                     formattedDate = item?.formattedDate,
                     severity = item?.severity,
@@ -231,7 +231,7 @@ private fun ComplianceDocRow(
         else -> strings.str(R.string.compliance_valid_days_fmt, daysDelta)
     }
     val tone = when (severity) {
-        ExpirySeverity.EXPIRED -> StatusTone.DANGER
+        ExpirySeverity.EXPIRED -> StatusTone.ERROR
         ExpirySeverity.EXPIRING_SOON -> StatusTone.WARNING
         ExpirySeverity.VALID -> StatusTone.SUCCESS
         null -> StatusTone.NEUTRAL
@@ -239,7 +239,7 @@ private fun ComplianceDocRow(
     FlowRow(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = com.example.ui.design.DesignSpacing.xxs),
+            .padding(vertical = com.example.ui.design.DesignSpacing.xs),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(com.example.ui.design.DesignSpacing.xs)
     ) {

@@ -465,7 +465,7 @@ fun BoardingScreen(
                                         )
                                         state.sections.forEach { sec ->
                                             if (sec.students.isNotEmpty()) {
-                                                appendLine("\n# Stop ${sec.stop.order}: ${sec.stop.name} (${sec.stop.plannedTime.orEmpty()})")
+                                                appendLine("\n# Stop ${sec.stop.order}: ${sec.stop.stopName} (${sec.stop.plannedTime.orEmpty()})")
                                                 sec.students.forEach { st ->
                                                     val stStatus = state.records[st.childKey]?.status ?: BoardingStatus.WAITING
                                                     appendLine("- ${st.childName} (${st.className} ${st.section}): ${stStatus.name}")
