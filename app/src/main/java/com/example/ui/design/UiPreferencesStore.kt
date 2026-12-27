@@ -128,9 +128,17 @@ object UiPreferencesStore {
 
     fun addVehicleLogEntry(context: Context, entry: DriverVehicleLogEntry) {
         val existing = loadVehicleLogEntries(context).filterNot { it.id == entry.id }
-        val bounded = (listOf(entry) + existing).take(40)
+        saveVehicleLogEntries(context, (listOf(entry) + existing).take(40))
+    }
+
+    fun removeVehicleLogEntry(context: Context, entryId: String) {
+        val remaining = loadVehicleLogEntries(context).filterNot { it.id == entryId }
+        saveVehicleLogEntries(context, remaining)
+    }
+
+    private fun saveVehicleLogEntries(context: Context, entries: List<DriverVehicleLogEntry>) {
         val arr = JSONArray()
-        bounded.forEach { rec ->
+        entries.take(40).forEach { rec ->
             arr.put(
                 JSONObject().apply {
                     put("id", rec.id)

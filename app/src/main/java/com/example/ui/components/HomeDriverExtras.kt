@@ -200,6 +200,7 @@ fun HomeBoardingAndHistoryCard(
     trimmedOfflineCount: Int = 0,
     onRetrySync: (() -> Unit)? = null,
     busLabel: String = "",
+    orgId: String = "",
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -303,7 +304,8 @@ fun HomeBoardingAndHistoryCard(
     if (showVehicleLogSheet) {
         DriverVehicleLogSheet(
             onDismiss = { showVehicleLogSheet = false },
-            busLabel = busLabel
+            busLabel = busLabel,
+            orgId = orgId
         )
     }
 }

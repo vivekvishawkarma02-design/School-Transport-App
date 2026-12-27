@@ -13,6 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
@@ -21,12 +23,15 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.BusLiveRepository
 import com.example.domain.IstDateClassifier
 import com.example.ui.LocalAppStrings
 import com.example.ui.design.AppBottomSheet
@@ -48,20 +54,25 @@ import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 import com.example.ui.design.UiPreferencesStore
 import java.util.UUID
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DriverVehicleLogSheet(
     onDismiss: () -> Unit,
-    busLabel: String = ""
+    busLabel: String = "",
+    orgId: String = ""
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val coroutineScope = rememberCoroutineScope()
     var entries by remember { mutableStateOf(UiPreferencesStore.loadVehicleLogEntries(context)) }
     var category by remember { mutableStateOf("FUEL") }
+    var filterCat by remember { mutableStateOf("ALL") }
     var odometerText by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
     var noteText by remember { mutableStateOf("") }
+    var dispatchSyncedStatus by remember { mutableStateOf<String?>(null) }
 
     AppBottomSheet(
         onDismissRequest = onDismiss,
@@ -226,8 +237,51 @@ fun DriverVehicleLogSheet(
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            if (orgId.isNotBlank() && entries.isNotEmpty()) {
+                val latest = entries.first()
+                SecondaryButton(
+                    text = if (strings.isHindi) "नवीनतम लॉग स्कूल डेस्क को भेजें" else "Send Latest Log to School Dispatch",
+                    onClick = {
+                        val summaryMsg = listOfNotNull(
+                            "[${latest.category}]",
+                            latest.odometerKm.takeIf { it.isNotBlank() }?.let { "Odo ${it}km" },
+                            latest.fuelOrAmount.takeIf { it.isNotBlank() },
+                            latest.note.takeIf { it.isNotBlank() }
+                        ).joinToString(" · ")
+                        coroutineScope.launch {
+                            BusLiveRepository.publishDispatchMessage(
+                                orgId = orgId,
+                                routeTag = busLabel.ifBlank { "Bus" },
+                                driverName = "Driver",
+                                message = summaryMsg
+                            ).onSuccess {
+                                dispatchSyncedStatus = if (strings.isHindi) "स्कूल डेस्क को भेजा गया।" else "Sent to School Dispatch!"
+                            }
+                        }
+                    },
+                    leadingIcon = Icons.AutoMirrored.Rounded.Send,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            dispatchSyncedStatus?.let { msg ->
+                StatusChip(text = msg, tone = StatusTone.SUCCESS)
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+            ) {
+                listOf("ALL", "FUEL", "ODO", "INCIDENT").forEach { tabCat ->
+                    FilterChip(
+                        selected = filterCat == tabCat,
+                        onClick = { filterCat = tabCat },
+                        label = { Text(tabCat) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+            }
+            val visibleEntries = if (filterCat == "ALL") entries else entries.filter { it.category == filterCat }
             Column(verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)) {
-                entries.take(5).forEachIndexed { idx, rec ->
+                visibleEntries.take(8).forEachIndexed { idx, rec ->
                     InfoCard(modifier = Modifier.appTestTag("driver_log_list_item_$idx")) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -238,11 +292,25 @@ fun DriverVehicleLogSheet(
                                 text = rec.category,
                                 tone = if (rec.category == "INCIDENT") StatusTone.WARNING else StatusTone.INFO
                             )
-                            Text(
-                                text = rec.timestampIso,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = rec.timestampIso,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                IconButton(
+                                    onClick = {
+                                        UiPreferencesStore.removeVehicleLogEntry(context, rec.id)
+                                        entries = UiPreferencesStore.loadVehicleLogEntries(context)
+                                    },
+                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = strings.str(R.string.action_close)
+                                    )
+                                }
+                            }
                         }
                         val detail = listOfNotNull(
                             rec.odometerKm.takeIf { it.isNotBlank() }?.let { "Odo: $it km" },

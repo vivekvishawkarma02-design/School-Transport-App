@@ -101,7 +101,11 @@ fun InfoCard(
         TransportUiPattern.CLEAN_PAPER -> 10.dp
         TransportUiPattern.ROYAL_CAMPUS -> 14.dp
     }
-    val strokeWidth = if (uiPattern == TransportUiPattern.ROYAL_CAMPUS) 1.25.dp else 1.dp
+    val strokeWidth = when (uiPattern) {
+        TransportUiPattern.ROYAL_CAMPUS -> 1.5.dp
+        TransportUiPattern.CLEAN_PAPER -> 1.25.dp
+        TransportUiPattern.AURORA_GLASS -> 1.dp
+    }
     val shape = RoundedCornerShape(resolvedRadius)
     val baseModifier = modifier
         .fillMaxWidth()
@@ -145,7 +149,14 @@ fun StatCard(
         modifier = modifier.semantics(mergeDescendants = true) {},
         shape = RoundedCornerShape(cardCorner),
         color = transportColors.cardSurface,
-        border = BorderStroke(if (uiPattern == TransportUiPattern.ROYAL_CAMPUS) 1.25.dp else 1.dp, transportColors.cardBorder),
+        border = BorderStroke(
+            when (uiPattern) {
+                TransportUiPattern.ROYAL_CAMPUS -> 1.5.dp
+                TransportUiPattern.CLEAN_PAPER -> 1.25.dp
+                TransportUiPattern.AURORA_GLASS -> 1.dp
+            },
+            transportColors.cardBorder
+        ),
         tonalElevation = DesignElevation.level1,
         shadowElevation = DesignElevation.level1
     ) {

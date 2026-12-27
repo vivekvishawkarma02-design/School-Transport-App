@@ -70,12 +70,13 @@ fun DriverOfflineGameAndCommunitySheet(
     totalStudents: Int,
     orgId: String = "",
     routeLabel: String = "All Bus Routes",
+    initialTab: Int = 0,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val coroutineScope = rememberCoroutineScope()
-    var activeTab by remember { mutableIntStateOf(0) }
+    var activeTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
     var policy by remember(orgId) { mutableStateOf(TransportSyncedPolicy()) }
     var checklists by remember(orgId) {
         mutableStateOf(

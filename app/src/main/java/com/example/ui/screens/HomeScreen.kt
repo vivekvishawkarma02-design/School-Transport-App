@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -32,8 +34,11 @@ import com.example.data.BoardingSyncDiagnostics
 import com.example.data.DataSourceKind
 import com.example.data.DriverAccessState
 import com.example.data.DriverUiDataState
+import com.example.data.TransportChecklistResource
+import com.example.data.TransportDispatchMessage
 import com.example.data.TransportSuiteCloudSync
 import com.example.data.TransportSyncedPolicy
+import com.example.ui.design.InfoCard
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 import com.example.ui.design.TransportUiPattern
@@ -55,6 +60,7 @@ import com.example.ui.components.AccessInactiveTopBanner
 import com.example.ui.components.BatteryOptimizationGuideCard
 import com.example.ui.components.BusSummaryHeaderCard
 import com.example.ui.components.DriverChecksCard
+import com.example.ui.components.DriverOfflineGameAndCommunitySheet
 import com.example.ui.components.HomeBoardingAndHistoryCard
 import com.example.ui.components.HomeQuickStatsRow
 import com.example.ui.components.HomeUnjoinedOrEmptyCard
@@ -133,11 +139,20 @@ fun HomeScreen(
     val reportOpener = LocalReportProblemOpener.current
     val activeOrgId = selectedBus?.orgId.orEmpty()
     var syncedPolicy by remember(activeOrgId) { mutableStateOf(TransportSyncedPolicy()) }
+    var syncedChecklists by remember(activeOrgId) { mutableStateOf<List<TransportChecklistResource>>(emptyList()) }
+    var syncedDispatch by remember(activeOrgId) { mutableStateOf<List<TransportDispatchMessage>>(emptyList()) }
+    var quickHubTab by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(activeOrgId, isNetworkOnline) {
         if (activeOrgId.isNotBlank() && isNetworkOnline) {
             TransportSuiteCloudSync.fetchSuitePolicy(activeOrgId).onSuccess { remote ->
                 syncedPolicy = remote
                 UiPreferencesStore.setUiPattern(context, TransportUiPattern.fromWire(remote.uiPattern))
+            }
+            TransportSuiteCloudSync.fetchDriverChecklists(activeOrgId).onSuccess { list ->
+                syncedChecklists = list
+            }
+            TransportSuiteCloudSync.fetchDispatchMessages(activeOrgId).onSuccess { msgs ->
+                syncedDispatch = msgs
             }
         }
     }
@@ -401,6 +416,57 @@ fun HomeScreen(
                         )
                     }
 
+                    if (syncedChecklists.isNotEmpty() || syncedDispatch.isNotEmpty()) {
+                        item {
+                            val checkedIds = UiPreferencesStore.getCheckedChecklistIds(context)
+                            val totalSteps = syncedChecklists.sumOf { it.steps.size }
+                            val doneSteps = syncedChecklists.sumOf { cl ->
+                                cl.steps.indices.count { "${cl.id}_$it" in checkedIds }
+                            }
+                            InfoCard(modifier = Modifier.appTestTag("home_live_brief_card")) {
+                                Text(
+                                    text = if (strings.isHindi) "स्कूल डिस्पैच व प्री-ट्रिप ब्रीफ" else "Campus Dispatch & Checklist Brief",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                if (totalSteps > 0) {
+                                    Text(
+                                        text = if (strings.isHindi) {
+                                            "प्री-ट्रिप जाँच पूर्ण: $doneSteps / $totalSteps चरण (${syncedChecklists.first().title})"
+                                        } else {
+                                            "Pre-Trip Progress: $doneSteps / $totalSteps steps (${syncedChecklists.first().title})"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                syncedDispatch.firstOrNull()?.let { latest ->
+                                    Text(
+                                        text = "${latest.authorName} (${latest.groupTag}): ${latest.message}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                                ) {
+                                    SecondaryButton(
+                                        text = if (strings.isHindi) "चेकलिस्ट खोलें" else "Open Checklists",
+                                        onClick = { quickHubTab = 1 }
+                                    )
+                                    SecondaryButton(
+                                        text = if (strings.isHindi) "डिस्पैच चैट" else "Open Dispatch",
+                                        onClick = { quickHubTab = 2 }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     if (planGatingEnabled) {
                         item {
                             VehiclePlanNoticesCard(
@@ -422,7 +488,8 @@ fun HomeScreen(
                                 onOpenHistory = onOpenTripHistory,
                                 trimmedOfflineCount = boardingDiagnostics.trimmedCount + tripHistoryDiagnostics.trimmedCount,
                                 onRetrySync = onRetryBoardingSync,
-                                busLabel = selectedBus.busName.ifBlank { selectedBus.busNumber.ifBlank { selectedBus.busKey } }
+                                busLabel = selectedBus.busName.ifBlank { selectedBus.busNumber.ifBlank { selectedBus.busKey } },
+                                orgId = selectedBus.orgId
                             )
                         }
                     }
@@ -468,6 +535,18 @@ fun HomeScreen(
             onWatchAd = onWatchRewardedAd,
             onContinueFailOpen = onContinueFailOpenGate,
             onDismiss = onDismissRewardedGate
+        )
+    }
+
+    quickHubTab?.let { tabIdx ->
+        DriverOfflineGameAndCommunitySheet(
+            mode = UiPreferencesStore.getTransportServiceMode(context),
+            totalBuses = dataState.buses.size,
+            totalStudents = selectedBus?.childKeys?.size ?: 0,
+            orgId = activeOrgId,
+            routeLabel = selectedBus?.busName?.ifBlank { selectedBus.busNumber } ?: "All Bus Routes",
+            initialTab = tabIdx,
+            onDismiss = { quickHubTab = null }
         )
     }
 }

@@ -210,6 +210,15 @@ fun SchoolTransportTheme(
             TransportUiPattern.CLEAN_PAPER -> Color(0xFF94A3B8)
             TransportUiPattern.AURORA_GLASS -> if (useGlass) GlassBorderLight else SolidBorderLight
         }
+        val cardSurfaceResolved = when (uiPattern) {
+            TransportUiPattern.CLEAN_PAPER -> if (darkTheme) Color(0xFF0F172A) else Color(0xFFFFFFFF)
+            TransportUiPattern.ROYAL_CAMPUS -> if (darkTheme) Color(0xFF141D33) else Color(0xFFFFFCF3)
+            TransportUiPattern.AURORA_GLASS -> if (darkTheme) {
+                if (useGlass) GlassSurfaceDark else SolidSurfaceDark
+            } else {
+                if (useGlass) GlassSurfaceLight else SolidSurfaceLight
+            }
+        }
         if (darkTheme) {
             TransportExtendedColors(
                 success = SuccessDark,
@@ -224,9 +233,9 @@ fun SchoolTransportTheme(
                 onInfo = OnInfoDark,
                 infoContainer = InfoContainerDark,
                 onInfoContainer = OnInfoContainerDark,
-                cardSurface = if (useGlass) GlassSurfaceDark else SolidSurfaceDark,
+                cardSurface = cardSurfaceResolved,
                 cardBorder = patternBorderDark,
-                floatingBarSurface = if (useGlass) GlassSurfaceDark else SolidSurfaceDark,
+                floatingBarSurface = cardSurfaceResolved,
                 floatingBarBorder = patternBorderDark,
                 useLiquidGlass = useGlass,
                 isDark = true
@@ -245,9 +254,9 @@ fun SchoolTransportTheme(
                 onInfo = OnInfoLight,
                 infoContainer = InfoContainerLight,
                 onInfoContainer = OnInfoContainerLight,
-                cardSurface = if (useGlass) GlassSurfaceLight else SolidSurfaceLight,
+                cardSurface = cardSurfaceResolved,
                 cardBorder = patternBorderLight,
-                floatingBarSurface = if (useGlass) GlassSurfaceLight else SolidSurfaceLight,
+                floatingBarSurface = cardSurfaceResolved,
                 floatingBarBorder = patternBorderLight,
                 useLiquidGlass = useGlass,
                 isDark = false

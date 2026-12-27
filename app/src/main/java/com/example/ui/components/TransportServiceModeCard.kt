@@ -20,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,6 +53,7 @@ fun TransportServiceModeCard(
     val strings = LocalAppStrings.current
     val mode by UiPreferencesStore.rememberTransportServiceMode(context)
     var showHubSheet by remember { mutableStateOf(false) }
+    var hubInitialTab by remember { mutableIntStateOf(0) }
     val slots = remember(mode, totalBuses, totalStudents) {
         TransportServiceModePlanner.buildSlotSummaries(mode, totalBuses, totalStudents)
     }
@@ -135,9 +137,45 @@ fun TransportServiceModeCard(
                 }
             }
 
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+            ) {
+                FilterChip(
+                    selected = false,
+                    onClick = {
+                        hubInitialTab = 1
+                        showHubSheet = true
+                    },
+                    label = { Text(if (strings.isHindi) "प्री-ट्रिप चेकलिस्ट" else "Checklists") },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = {
+                        hubInitialTab = 2
+                        showHubSheet = true
+                    },
+                    label = { Text(if (strings.isHindi) "डिस्पैच चैट" else "Dispatch Chat") },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = {
+                        hubInitialTab = 3
+                        showHubSheet = true
+                    },
+                    label = { Text(if (strings.isHindi) "AI व वीडियो" else "AI & Video") },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
+            }
+
             SecondaryButton(
                 text = if (strings.isHindi) "वाहन गेम, कम्युनिटी व भाषा हब" else "Offline Vehicle Game, Chat & AI Hub",
-                onClick = { showHubSheet = true },
+                onClick = {
+                    hubInitialTab = 0
+                    showHubSheet = true
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .appTestTag("transport_open_hub_button")
@@ -152,6 +190,7 @@ fun TransportServiceModeCard(
             totalStudents = totalStudents,
             orgId = orgId,
             routeLabel = routeLabel,
+            initialTab = hubInitialTab,
             onDismiss = { showHubSheet = false }
         )
     }

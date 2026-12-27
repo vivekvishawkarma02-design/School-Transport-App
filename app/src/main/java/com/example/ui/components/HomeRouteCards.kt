@@ -202,16 +202,30 @@ fun RoutesSection(
         }
 
         val currentRoute = routes[safeIndex]
+        val gpsReadyCount = currentRoute.stops.count { it.hasCoordinates }
+        val routeStudentsCount = currentRoute.stops.sumOf { it.students.size }
         Text(
             text = currentRoute.routeName,
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary
         )
-        Text(
-            text = strings.str(R.string.stops_count_label, currentRoute.stops.size),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+        ) {
+            StatusChip(
+                text = strings.str(R.string.stops_count_label, currentRoute.stops.size),
+                tone = StatusTone.INFO
+            )
+            StatusChip(
+                text = if (strings.isHindi) "GPS मैप्ड: $gpsReadyCount/${currentRoute.stops.size}" else "GPS Mapped: $gpsReadyCount/${currentRoute.stops.size}",
+                tone = if (gpsReadyCount == currentRoute.stops.size && currentRoute.stops.isNotEmpty()) StatusTone.SUCCESS else StatusTone.WARNING
+            )
+            StatusChip(
+                text = strings.str(R.string.students_count_label, routeStudentsCount),
+                tone = StatusTone.NEUTRAL
+            )
+        }
 
         if (currentRoute.stops.isEmpty()) {
             Text(

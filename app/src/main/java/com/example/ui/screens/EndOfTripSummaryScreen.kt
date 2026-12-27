@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -49,6 +52,7 @@ import com.example.ui.design.FloatingActionBar
 import com.example.ui.design.InfoCard
 import com.example.ui.design.PrimaryButton
 import com.example.ui.design.ScreenScaffold
+import com.example.ui.design.SecondaryButton
 import com.example.ui.design.StatCard
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
@@ -72,6 +76,7 @@ fun EndOfTripSummaryScreen(
 ) {
     BackHandler(onBack = onDone)
 
+    val context = LocalContext.current
     val strings = LocalAppStrings.current
     val transportColors = LocalTransportColors.current
     val motion = LocalMotionPolicy.current
@@ -232,6 +237,36 @@ fun EndOfTripSummaryScreen(
                             )
                         }
                     }
+                    val shareTripReport = remember(summary, busName, shiftLabel, stopNamesByOrder) {
+                        buildString {
+                            appendLine("${busName.ifBlank { summary.busKey }} - Trip Summary")
+                            appendLine("Date: ${summary.date} | Shift: $shiftLabel")
+                            appendLine("Duration: ${summary.durationMinutes} min | Distance: ${summary.distanceKm} km")
+                            appendLine("Boarded: ${summary.boardedCount} | Dropped: ${summary.droppedCount} | Absent: ${summary.absentCount} | Unmarked: ${summary.unmarkedCount}")
+                            if (summary.stopsReached.isNotEmpty()) {
+                                appendLine("Stops Reached (${summary.stopsReached.size}):")
+                                summary.stopsReached.forEach { r ->
+                                    val stopTitle = stopNamesByOrder[r.order] ?: "Stop #${r.order}"
+                                    appendLine("  • $stopTitle @ ${IstDateClassifier.formatIstTime(r.arrivedAtMs)}")
+                                }
+                            }
+                        }.trim()
+                    }
+                    SecondaryButton(
+                        text = if (strings.isHindi) "ट्रिप रिपोर्ट शेयर करें" else "Share Trip Report",
+                        leadingIcon = Icons.Rounded.Share,
+                        onClick = {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "${busName.ifBlank { summary.busKey }} Trip Summary")
+                                putExtra(Intent.EXTRA_TEXT, shareTripReport)
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("trip_summary_share_button")
+                    )
                 }
             }
 

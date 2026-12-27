@@ -17,7 +17,9 @@ import com.example.data.TripLifecyclePhase
 import com.example.data.TripSessionState
 import com.example.model.BusStop
 import com.example.model.BusStudent
+import com.example.model.BusTripSummary
 import com.example.model.RouteShift
+import com.example.model.TripEndedBy
 import com.example.model.TripMode
 import com.example.ui.ProvideAppLanguage
 import com.example.ui.components.DriverVehicleLogSheet
@@ -25,6 +27,7 @@ import com.example.ui.components.HomeBoardingAndHistoryCard
 import com.example.ui.design.UiPreferencesStore
 import com.example.ui.screens.BoardingScreen
 import com.example.ui.screens.BoardingScreenState
+import com.example.ui.screens.EndOfTripSummaryScreen
 import com.example.ui.screens.RunningTripScreen
 import com.example.ui.screens.StudentReadOnlyCard
 import com.example.ui.screens.TripConsentContent
@@ -212,5 +215,48 @@ class TransportStudentCardAndTokensTest {
         val entries = UiPreferencesStore.loadVehicleLogEntries(ctx)
         assertTrue(entries.any { it.odometerKm == "48210" && it.fuelOrAmount == "20L" })
         composeRule.onNodeWithTag("driver_log_list_item_0").performScrollTo().assertIsDisplayed()
+
+        val savedId = entries.first { it.odometerKm == "48210" }.id
+        UiPreferencesStore.removeVehicleLogEntry(ctx, savedId)
+        assertTrue(UiPreferencesStore.loadVehicleLogEntries(ctx).none { it.id == savedId })
+    }
+
+    @Test
+    fun `EndOfTripSummaryScreen exposes share trip report button`() {
+        val nowMs = 1_766_800_000_000L
+        composeRule.setContent {
+            ProvideAppLanguage(language = AppLanguage.ENGLISH) {
+                SchoolTransportTheme {
+                    EndOfTripSummaryScreen(
+                        summary = BusTripSummary(
+                            orgId = "org_1",
+                            busKey = "bus_7",
+                            tripId = "trip_1",
+                            driverUid = "drv_1",
+                            shift = RouteShift.MORNING,
+                            date = "2026-12-27",
+                            startedAtMs = nowMs - 35 * 60_000L,
+                            endedAtMs = nowMs,
+                            endedBy = TripEndedBy.DRIVER,
+                            distanceKm = 14.5,
+                            pingsSent = 18,
+                            stopsReached = emptyList(),
+                            boardedCount = 24,
+                            droppedCount = 24,
+                            absentCount = 1,
+                            expireAtMs = nowMs + 8 * 86_400_000L,
+                            isPendingUpload = false,
+                            hasStopCoordinates = true,
+                            unmarkedCount = 0
+                        ),
+                        busName = "Bus 07",
+                        routeStops = emptyList(),
+                        onDone = {}
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("trip_summary_share_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("trip_summary_done_button").assertIsDisplayed()
     }
 }
