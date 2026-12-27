@@ -60,7 +60,7 @@ fun PostTripChildSweepCard(
             ) {
                 Icon(
                     imageVector = if (sweepState.isComplete) Icons.Rounded.CheckCircle else Icons.Rounded.Security,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = if (sweepState.isComplete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 )
                 Text(
@@ -168,7 +168,7 @@ fun QuickDelayBroadcastCard(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Schedule,
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Text(
@@ -222,7 +222,7 @@ fun EmergencyHelplinesPocketCard(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Call,
-                contentDescription = null,
+                contentDescription = null, // decorative
                 tint = MaterialTheme.colorScheme.error,
             )
             Text(
@@ -252,7 +252,7 @@ fun EmergencyHelplinesPocketCard(
                         runCatching { context.startActivity(intent) }
                     },
                     leadingIcon = {
-                        Icon(imageVector = Icons.Rounded.Call, contentDescription = null)
+                        Icon(imageVector = Icons.Rounded.Call, contentDescription = null /* decorative */)
                     },
                     label = {
                         Text(
