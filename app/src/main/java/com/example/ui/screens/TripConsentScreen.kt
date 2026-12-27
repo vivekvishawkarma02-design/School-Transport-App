@@ -188,6 +188,7 @@ fun TripConsentFlowScreen(
             TripGateStep.CONSENT -> {
                 TripConsentContent(
                     busLabel = bus.busName.ifBlank { bus.busNumber.ifBlank { bus.busKey } },
+                    busKey = bus.busKey,
                     shift = shift,
                     locationNoticeUrl = locationNoticeUrl,
                     onOpenNoticeUrl = { url -> openExternalHttpsUrl(context, url) },
@@ -303,9 +304,17 @@ fun TripConsentContent(
     onAgreeClick: () -> Unit,
     onCancel: () -> Unit,
     tripMode: TripMode = TripMode.GPS,
+    busKey: String = "",
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val savedPreTrip = remember(busKey, busLabel) {
+        com.example.ui.design.UiPreferencesStore.getPreTripChecklist(
+            context = context,
+            busKey = busKey.ifBlank { busLabel }
+        )
+    }
     val shiftText = when (shift) {
         RouteShift.MORNING -> strings.str(R.string.shift_morning)
         RouteShift.EVENING -> strings.str(R.string.shift_evening)
@@ -435,11 +444,33 @@ fun TripConsentContent(
         }
 
         item {
-            var brakesOk by remember { mutableStateOf(false) }
-            var kitOk by remember { mutableStateOf(false) }
-            var doorsOk by remember { mutableStateOf(false) }
-            var helplineOk by remember { mutableStateOf(false) }
+            var brakesOk by remember { mutableStateOf(savedPreTrip.brakesOk) }
+            var kitOk by remember { mutableStateOf(savedPreTrip.kitOk) }
+            var doorsOk by remember { mutableStateOf(savedPreTrip.doorsOk) }
+            var helplineOk by remember { mutableStateOf(savedPreTrip.helplineOk) }
+            var startOdo by remember { mutableStateOf(savedPreTrip.startOdometerKm) }
             val readyCount = listOf(brakesOk, kitOk, doorsOk, helplineOk).count { it }
+            val effectiveKey = busKey.ifBlank { busLabel }
+
+            fun persistChecklist(
+                b: Boolean = brakesOk,
+                k: Boolean = kitOk,
+                d: Boolean = doorsOk,
+                h: Boolean = helplineOk,
+                odo: String = startOdo
+            ) {
+                com.example.ui.design.UiPreferencesStore.savePreTripChecklist(
+                    context = context,
+                    busKey = effectiveKey,
+                    state = com.example.ui.design.PreTripChecklistState(
+                        brakesOk = b,
+                        kitOk = k,
+                        doorsOk = d,
+                        helplineOk = h,
+                        startOdometerKm = odo
+                    )
+                )
+            }
 
             InfoCard(modifier = Modifier.appTestTag("trip_safety_checklist_card")) {
                 Row(
@@ -467,10 +498,22 @@ fun TripConsentContent(
                 }
 
                 listOf(
-                    Triple(brakesOk, R.string.trip_safety_brakes) { v: Boolean -> brakesOk = v },
-                    Triple(kitOk, R.string.trip_safety_first_aid) { v: Boolean -> kitOk = v },
-                    Triple(doorsOk, R.string.trip_safety_doors) { v: Boolean -> doorsOk = v },
-                    Triple(helplineOk, R.string.trip_safety_helpline) { v: Boolean -> helplineOk = v }
+                    Triple(brakesOk, R.string.trip_safety_brakes) { v: Boolean ->
+                        brakesOk = v
+                        persistChecklist(b = v)
+                    },
+                    Triple(kitOk, R.string.trip_safety_first_aid) { v: Boolean ->
+                        kitOk = v
+                        persistChecklist(k = v)
+                    },
+                    Triple(doorsOk, R.string.trip_safety_doors) { v: Boolean ->
+                        doorsOk = v
+                        persistChecklist(d = v)
+                    },
+                    Triple(helplineOk, R.string.trip_safety_helpline) { v: Boolean ->
+                        helplineOk = v
+                        persistChecklist(h = v)
+                    }
                 ).forEachIndexed { idx, (checked, labelRes, onChange) ->
                     Row(
                         modifier = Modifier
@@ -494,6 +537,18 @@ fun TripConsentContent(
                     }
                 }
 
+                com.example.ui.design.FormField(
+                    value = startOdo,
+                    onValueChange = { next ->
+                        val cleaned = next.filter { it.isDigit() || it == '.' }.take(10)
+                        startOdo = cleaned
+                        persistChecklist(odo = cleaned)
+                    },
+                    label = strings.str(R.string.trip_safety_odometer_label),
+                    singleLine = true,
+                    modifier = Modifier.appTestTag("trip_safety_odometer_input")
+                )
+
                 if (readyCount < 4) {
                     SecondaryButton(
                         text = strings.str(R.string.trip_safety_mark_all),
@@ -502,6 +557,7 @@ fun TripConsentContent(
                             kitOk = true
                             doorsOk = true
                             helplineOk = true
+                            persistChecklist(b = true, k = true, d = true, h = true)
                         },
                         modifier = Modifier
                             .fillMaxWidth()

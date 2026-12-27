@@ -146,7 +146,7 @@ fun HomeScreen(
         if (activeOrgId.isNotBlank() && isNetworkOnline) {
             TransportSuiteCloudSync.fetchSuitePolicy(activeOrgId).onSuccess { remote ->
                 syncedPolicy = remote
-                UiPreferencesStore.setUiPattern(context, TransportUiPattern.fromWire(remote.uiPattern))
+                UiPreferencesStore.setSchoolDefaultUiPattern(context, TransportUiPattern.fromWire(remote.uiPattern))
             }
             TransportSuiteCloudSync.fetchDriverChecklists(activeOrgId).onSuccess { list ->
                 syncedChecklists = list
@@ -494,18 +494,11 @@ fun HomeScreen(
                         }
                     }
 
-                    val checks = VehicleExpiryClassifier.classifyAll(selectedBus.vehicleChecks, nowMs)
-                    if (checks.isNotEmpty()) {
-                        item {
-                            VehicleChecksCard(checks = checks)
-                        }
-                    }
-
-                    val driverChecks = DriverChecksClassifier.classifyAll(selectedBus.driverChecks, nowMs)
-                    if (driverChecks.isNotEmpty()) {
-                        item {
-                            DriverChecksCard(checks = driverChecks)
-                        }
+                    item {
+                        ComplianceVaultCard(
+                            bus = selectedBus,
+                            nowMs = nowMs
+                        )
                     }
 
                     item {

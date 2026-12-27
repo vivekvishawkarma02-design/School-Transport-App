@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
@@ -27,7 +28,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -82,6 +86,7 @@ fun EndOfTripSummaryScreen(
     val motion = LocalMotionPolicy.current
     val stackStats = LocalDensity.current.fontScale >= 1.4f
     val stopNamesByOrder = remember(routeStops) { routeStops.associate { it.order to it.stopName } }
+    var showVehicleLogSheet by remember { mutableStateOf(false) }
 
     val checkScale = remember(summary.tripId) {
         Animatable(if (motion.reduceMotion) 1f else 0.7f)
@@ -267,6 +272,14 @@ fun EndOfTripSummaryScreen(
                             .fillMaxWidth()
                             .appTestTag("trip_summary_share_button")
                     )
+                    SecondaryButton(
+                        text = strings.str(R.string.trip_summary_quick_log),
+                        leadingIcon = Icons.Rounded.LocalGasStation,
+                        onClick = { showVehicleLogSheet = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("trip_summary_quick_log_button")
+                    )
                 }
             }
 
@@ -422,5 +435,15 @@ fun EndOfTripSummaryScreen(
                 }
             }
         }
+    }
+
+    if (showVehicleLogSheet) {
+        val preTrip = com.example.ui.design.UiPreferencesStore.getPreTripChecklist(context, summary.busKey)
+        com.example.ui.components.DriverVehicleLogSheet(
+            onDismiss = { showVehicleLogSheet = false },
+            busLabel = busName.ifBlank { summary.busKey },
+            orgId = summary.orgId,
+            startOdometerKm = preTrip.startOdometerKm
+        )
     }
 }

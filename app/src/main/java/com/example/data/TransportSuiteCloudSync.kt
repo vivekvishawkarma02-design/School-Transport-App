@@ -15,18 +15,23 @@ data class TransportSyncedPolicy(
 
 data class TransportChecklistResource(
     val id: String,
+    val kind: String = "STUDY_CARD",
+    val targetAudience: String = "ALL",
     val title: String,
     val routeTag: String,
+    val body: String = "",
     val steps: List<String>,
     val authorName: String
 )
 
 data class TransportDispatchMessage(
     val id: String,
+    val channel: String = "transport",
     val authorName: String,
     val authorRole: String,
     val groupTag: String,
-    val message: String
+    val message: String,
+    val createdAtMs: Long = 0L
 )
 
 data class TransportVideoRoom(
@@ -37,6 +42,25 @@ data class TransportVideoRoom(
 )
 
 object TransportSuiteCloudSync {
+
+    fun isAudioRoomTopic(topic: String): Boolean =
+        topic.contains("[Audio", ignoreCase = true)
+
+    fun roomModeLabel(topic: String, isHindi: Boolean): String = when {
+        isAudioRoomTopic(topic) -> if (isHindi) "ऑडियो कॉल" else "Audio Call"
+        topic.contains("[Live", ignoreCase = true) -> if (isHindi) "लाइव क्लास" else "Live Class"
+        else -> if (isHindi) "वीडियो कॉल" else "Video Call"
+    }
+
+    fun resolveLaunchUriString(topic: String, joinUrl: String): String {
+        val clean = joinUrl.trim()
+        if (clean.isBlank()) return ""
+        return if (isAudioRoomTopic(topic) && !clean.contains("#config.")) {
+            "$clean#config.startWithVideoMuted=true"
+        } else {
+            clean
+        }
+    }
 
     private fun dbOrNull(): FirebaseFirestore? = runCatching {
         FirebaseFirestore.getInstance()
@@ -78,12 +102,12 @@ object TransportSuiteCloudSync {
             db.collection("organisations").document(orgId)
                 .collection("studyResources")
                 .orderBy("createdAtMs", Query.Direction.DESCENDING)
-                .limit(15)
+                .limit(24)
                 .get()
                 .addOnSuccessListener { snap ->
                     if (!cont.isActive) return@addOnSuccessListener
                     val items = snap.documents.mapNotNull { doc ->
-                        val audience = doc.getString("targetAudience").orEmpty().uppercase()
+                        val audience = doc.getString("targetAudience").orEmpty().uppercase().ifBlank { "ALL" }
                         if (audience == "PARENT") return@mapNotNull null
                         val title = doc.getString("title")?.trim().orEmpty()
                         val body = doc.getString("body")?.trim().orEmpty()
@@ -94,8 +118,11 @@ object TransportSuiteCloudSync {
                             .ifEmpty { listOf(body) }
                         TransportChecklistResource(
                             id = doc.id,
+                            kind = doc.getString("kind").orEmpty().ifBlank { "STUDY_CARD" },
+                            targetAudience = audience,
                             title = title,
                             routeTag = doc.getString("subjectOrRoute").orEmpty().ifBlank { "All Routes" },
+                            body = body,
                             steps = parsedSteps,
                             authorName = doc.getString("createdByName").orEmpty().ifBlank { "Transport Desk" }
                         )
@@ -113,23 +140,25 @@ object TransportSuiteCloudSync {
             db.collection("organisations").document(orgId)
                 .collection("communityPosts")
                 .orderBy("createdAtMs", Query.Direction.DESCENDING)
-                .limit(15)
+                .limit(24)
                 .get()
                 .addOnSuccessListener { snap ->
                     if (!cont.isActive) return@addOnSuccessListener
                     val items = snap.documents.mapNotNull { doc ->
-                        val ch = doc.getString("channel").orEmpty()
+                        val ch = doc.getString("channel").orEmpty().lowercase()
                         if (ch != "transport" && ch != "campus") return@mapNotNull null
                         val msg = doc.getString("message")?.trim().orEmpty()
                         if (msg.isBlank()) return@mapNotNull null
                         TransportDispatchMessage(
                             id = doc.id,
+                            channel = ch,
                             authorName = doc.getString("authorName").orEmpty().ifBlank { "Dispatch" },
                             authorRole = doc.getString("authorRole").orEmpty().ifBlank { "Staff" },
                             groupTag = doc.getString("groupTag").orEmpty().ifBlank { "All Routes" },
-                            message = msg
+                            message = msg,
+                            createdAtMs = doc.getLong("createdAtMs") ?: 0L
                         )
-                    }
+                    }.sortedByDescending { it.createdAtMs }
                     cont.resume(Result.success(items))
                 }
                 .addOnFailureListener { err -> if (cont.isActive) cont.resume(Result.failure(err)) }

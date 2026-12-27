@@ -45,6 +45,7 @@ import com.example.ui.components.DemoDataChip
 import com.example.ui.components.TransportBackdrop
 import com.example.ui.components.appTestTag
 import com.example.ui.theme.LocalTransportColors
+import com.example.ui.theme.LocalTransportUiPattern
 
 /**
  * Shared AppTopBar used on every screen.
@@ -62,6 +63,12 @@ fun AppTopBar(
 ) {
     val strings = LocalAppStrings.current
     val transportColors = LocalTransportColors.current
+    val uiPattern = LocalTransportUiPattern.current
+    val topBarColor = when (uiPattern) {
+        TransportUiPattern.CLEAN_PAPER -> MaterialTheme.colorScheme.surface.copy(alpha = 0.98f)
+        TransportUiPattern.ROYAL_CAMPUS -> transportColors.cardSurface.copy(alpha = 0.97f)
+        TransportUiPattern.AURORA_GLASS -> transportColors.cardSurface.copy(alpha = 0.94f)
+    }
 
     Surface(
         modifier = modifier
@@ -70,7 +77,7 @@ fun AppTopBar(
                 isTraversalGroup = true
                 traversalIndex = -2f
             },
-        color = transportColors.cardSurface.copy(alpha = 0.94f),
+        color = topBarColor,
         tonalElevation = DesignElevation.level1,
         shadowElevation = DesignElevation.level0
     ) {
@@ -181,6 +188,12 @@ fun FloatingActionBar(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val transportColors = LocalTransportColors.current
+    val uiPattern = LocalTransportUiPattern.current
+    val barShape = when (uiPattern) {
+        TransportUiPattern.CLEAN_PAPER -> RoundedCornerShape(DesignRadius.sm)
+        TransportUiPattern.ROYAL_CAMPUS -> RoundedCornerShape(DesignRadius.card)
+        TransportUiPattern.AURORA_GLASS -> RoundedCornerShape(DesignRadius.floatingActionBar)
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -193,9 +206,12 @@ fun FloatingActionBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = DesignTouch.maxContentWidth),
-            shape = RoundedCornerShape(DesignRadius.floatingActionBar),
+            shape = barShape,
             color = containerColor ?: transportColors.floatingBarSurface,
-            border = BorderStroke(1.dp, transportColors.floatingBarBorder),
+            border = BorderStroke(
+                if (uiPattern == TransportUiPattern.ROYAL_CAMPUS) 1.5.dp else 1.dp,
+                transportColors.floatingBarBorder
+            ),
             tonalElevation = DesignElevation.level6,
             shadowElevation = DesignElevation.level6
         ) {

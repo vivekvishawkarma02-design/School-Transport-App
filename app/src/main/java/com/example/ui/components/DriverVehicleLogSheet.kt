@@ -43,7 +43,9 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.BusLiveRepository
 import com.example.domain.IstDateClassifier
+import com.example.domain.VehicleLogAnalytics
 import com.example.ui.LocalAppStrings
+import java.util.Locale
 import com.example.ui.design.AppBottomSheet
 import com.example.ui.design.DesignSpacing
 import com.example.ui.design.FormField
@@ -61,7 +63,8 @@ import kotlinx.coroutines.launch
 fun DriverVehicleLogSheet(
     onDismiss: () -> Unit,
     busLabel: String = "",
-    orgId: String = ""
+    orgId: String = "",
+    startOdometerKm: String = ""
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
@@ -69,7 +72,7 @@ fun DriverVehicleLogSheet(
     var entries by remember { mutableStateOf(UiPreferencesStore.loadVehicleLogEntries(context)) }
     var category by remember { mutableStateOf("FUEL") }
     var filterCat by remember { mutableStateOf("ALL") }
-    var odometerText by remember { mutableStateOf("") }
+    var odometerText by remember { mutableStateOf(startOdometerKm) }
     var amountText by remember { mutableStateOf("") }
     var noteText by remember { mutableStateOf("") }
     var dispatchSyncedStatus by remember { mutableStateOf<String?>(null) }
@@ -235,6 +238,58 @@ fun DriverVehicleLogSheet(
                         tone = StatusTone.NEUTRAL
                     )
                 }
+            }
+            val analytics = remember(entries) { VehicleLogAnalytics.summarize(entries) }
+            InfoCard(modifier = Modifier.appTestTag("driver_log_analytics_card")) {
+                Text(
+                    text = strings.str(R.string.vehicle_log_analytics_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                ) {
+                    StatusChip(
+                        text = "Fuel Total: ${String.format(Locale.US, "%.1f", analytics.totalFuelLitresOrRupees)}",
+                        tone = StatusTone.INFO
+                    )
+                    if (analytics.kmSpan > 0) {
+                        StatusChip(
+                            text = "Span: ${analytics.kmSpan} km",
+                            tone = StatusTone.SUCCESS
+                        )
+                    }
+                    analytics.estimatedKmPerUnit?.let { eff ->
+                        StatusChip(
+                            text = "Avg: ${String.format(Locale.US, "%.2f", eff)} km/u",
+                            tone = StatusTone.SUCCESS
+                        )
+                    }
+                }
+                SecondaryButton(
+                    text = strings.str(R.string.vehicle_log_shift_handover),
+                    leadingIcon = Icons.Rounded.Share,
+                    onClick = {
+                        val handoverText = VehicleLogAnalytics.buildShiftHandoverReport(
+                            busLabel = busLabel,
+                            mode = UiPreferencesStore.getTransportServiceMode(context),
+                            entries = entries,
+                            startOdometerKm = startOdometerKm
+                        )
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "$busLabel Shift Handover")
+                            putExtra(Intent.EXTRA_TEXT, handoverText)
+                        }
+                        runCatching {
+                            context.startActivity(Intent.createChooser(intent, strings.str(R.string.vehicle_log_shift_handover)))
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .appTestTag("driver_log_shift_handover_button")
+                )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
             if (orgId.isNotBlank() && entries.isNotEmpty()) {

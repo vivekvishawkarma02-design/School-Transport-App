@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.PeopleOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -134,6 +136,13 @@ data class BoardingScreenState(
     val isChildKeysTruncated: Boolean = false
 )
 
+private enum class BoardingStatusFilter {
+    ALL,
+    WAITING,
+    BOARDED,
+    ABSENT
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BoardingScreen(
@@ -159,6 +168,7 @@ fun BoardingScreen(
     BackHandler(onBack = onBack)
 
     val strings = LocalAppStrings.current
+    val context = LocalContext.current
     val transportColors = LocalTransportColors.current
     val haptics = LocalHapticFeedback.current
     val vibrationEnabled = LocalVibrationEnabled.current
@@ -169,24 +179,37 @@ fun BoardingScreen(
         !state.isBlockedByOtherDriver
 
     var query by rememberSaveable { mutableStateOf("") }
+    var statusFilter by rememberSaveable { mutableStateOf(BoardingStatusFilter.ALL) }
     var sheetTarget by remember { mutableStateOf<Pair<BusStudent, Int?>?>(null) }
     var confirmStopBulk by remember { mutableStateOf<BusStop?>(null) }
     var confirmSchoolDrop by remember { mutableStateOf(false) }
 
-    val orderedSections = remember(state.sections, state.nearestStopOrder, initialFocusStopOrder, query) {
+    val orderedSections = remember(
+        state.sections,
+        state.records,
+        state.nearestStopOrder,
+        initialFocusStopOrder,
+        query,
+        statusFilter
+    ) {
         val trimmed = query.trim().lowercase()
         val filtered = state.sections.mapNotNull { section ->
-            val matchingStudents = if (trimmed.isEmpty()) {
-                section.students
-            } else {
-                section.students.filter { st ->
+            val matchingStudents = section.students.filter { st ->
+                val matchesQuery = trimmed.isEmpty() ||
                     st.childName.lowercase().contains(trimmed) ||
-                        st.className.lowercase().contains(trimmed) ||
-                        st.section.lowercase().contains(trimmed) ||
-                        (st.rollNo?.lowercase()?.contains(trimmed) == true)
+                    st.className.lowercase().contains(trimmed) ||
+                    st.section.lowercase().contains(trimmed) ||
+                    (st.rollNo?.lowercase()?.contains(trimmed) == true)
+                val status = state.records[st.childKey]?.status ?: BoardingStatus.WAITING
+                val matchesStatus = when (statusFilter) {
+                    BoardingStatusFilter.ALL -> true
+                    BoardingStatusFilter.WAITING -> status == BoardingStatus.WAITING || status == BoardingStatus.NOT_BOARDED
+                    BoardingStatusFilter.BOARDED -> status == BoardingStatus.BOARDED || status == BoardingStatus.DROPPED
+                    BoardingStatusFilter.ABSENT -> status == BoardingStatus.ABSENT
                 }
+                matchesQuery && matchesStatus
             }
-            if (trimmed.isNotEmpty() && matchingStudents.isEmpty()) {
+            if ((trimmed.isNotEmpty() || statusFilter != BoardingStatusFilter.ALL) && matchingStudents.isEmpty()) {
                 null
             } else {
                 section.copy(students = matchingStudents)
@@ -410,6 +433,64 @@ fun BoardingScreen(
                             modifier = Modifier.appTestTag("boarding_counters_text")
                         )
 
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                BoardingStatusFilter.ALL to R.string.boarding_filter_all,
+                                BoardingStatusFilter.WAITING to R.string.boarding_filter_waiting,
+                                BoardingStatusFilter.BOARDED to R.string.boarding_filter_boarded,
+                                BoardingStatusFilter.ABSENT to R.string.boarding_filter_absent
+                            ).forEach { (filterOption, resId) ->
+                                FilterChip(
+                                    selected = statusFilter == filterOption,
+                                    onClick = { statusFilter = filterOption },
+                                    label = { Text(strings.str(resId), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .appTestTag("boarding_status_filter_${filterOption.name.lowercase()}")
+                                )
+                            }
+                        }
+
+                        if (state.sections.any { it.students.isNotEmpty() }) {
+                            SecondaryButton(
+                                text = strings.str(R.string.boarding_share_manifest),
+                                onClick = {
+                                    val manifestText = buildString {
+                                        appendLine("${state.busName.ifBlank { "School Bus" }} - ${state.shift.name} Manifest")
+                                        appendLine(
+                                            "Boarded: ${state.counters.boarded} | Dropped: ${state.counters.dropped} | Waiting: ${state.counters.waiting} | Absent: ${state.counters.absent}"
+                                        )
+                                        state.sections.forEach { sec ->
+                                            if (sec.students.isNotEmpty()) {
+                                                appendLine("\n# Stop ${sec.stop.order}: ${sec.stop.name} (${sec.stop.plannedTime.orEmpty()})")
+                                                sec.students.forEach { st ->
+                                                    val stStatus = state.records[st.childKey]?.status ?: BoardingStatus.WAITING
+                                                    appendLine("- ${st.childName} (${st.className} ${st.section}): ${stStatus.name}")
+                                                }
+                                            }
+                                        }
+                                    }.trim()
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(android.content.Intent.EXTRA_SUBJECT, "${state.busName} Boarding Manifest")
+                                        putExtra(android.content.Intent.EXTRA_TEXT, manifestText)
+                                    }
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent.createChooser(intent, strings.str(R.string.boarding_share_manifest))
+                                        )
+                                    }
+                                },
+                                leadingIcon = Icons.Rounded.Share,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .appTestTag("boarding_share_manifest_button")
+                            )
+                        }
+
                         if ((state.syncDiagnostics.failedCount > 0 || state.syncDiagnostics.pendingCount > 0) &&
                             state.isNetworkOnline &&
                             !state.syncDiagnostics.isSyncing
@@ -575,7 +656,7 @@ fun BoardingScreen(
                     }
                 } else if (screenState is ScreenState.Empty || orderedSections.all { it.students.isEmpty() }) {
                     val isSearchEmpty = (screenState as? ScreenState.Empty)?.reason == EmptyReason.NO_SEARCH_MATCH ||
-                        (query.isNotBlank() && state.sections.any { it.students.isNotEmpty() })
+                        ((query.isNotBlank() || statusFilter != BoardingStatusFilter.ALL) && state.sections.any { it.students.isNotEmpty() })
                     item {
                         EmptyState(
                             icon = if (isSearchEmpty) Icons.Rounded.Search else Icons.Rounded.DirectionsBus,
@@ -590,7 +671,14 @@ fun BoardingScreen(
                             actionLabel = strings.str(
                                 if (isSearchEmpty) R.string.action_clear else R.string.action_retry
                             ),
-                            onAction = if (isSearchEmpty) ({ query = "" }) else onRefresh,
+                            onAction = if (isSearchEmpty) {
+                                {
+                                    query = ""
+                                    statusFilter = BoardingStatusFilter.ALL
+                                }
+                            } else {
+                                onRefresh
+                            },
                             actionTestTag = if (isSearchEmpty) "boarding_clear_search_button" else "boarding_empty_retry_button",
                             modifier = Modifier.appTestTag("boarding_empty_card")
                         )

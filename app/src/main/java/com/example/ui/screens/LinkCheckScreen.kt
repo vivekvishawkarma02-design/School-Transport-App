@@ -313,6 +313,17 @@ fun LinkCheckScreen(
                     val pendingLabel = orgJoinState.waitingRequest?.status
                         ?: orgJoinState.activePendingOrRejectedRequest?.status
                         ?: "NONE"
+                    selectedBus?.let { bus ->
+                        val compCounts = com.example.ui.components.ComplianceVaultHelper.summarize(
+                            vehicleChecks = bus.vehicleChecks,
+                            driverChecks = bus.driverChecks,
+                            nowMs = nowMs
+                        )
+                        DiagRow(
+                            "Compliance (8 docs)",
+                            "${compCounts.validCount} valid, ${compCounts.expiringSoonCount} soon, ${compCounts.expiredCount} expired, ${compCounts.unsetCount} unset"
+                        )
+                    }
                     DiagRow("Join UID tail", joinUidTail)
                     DiagRow("Selected orgId tail", orgJoinState.selectedOrgIdTail)
                     DiagRow("Membership status", membershipLabel)

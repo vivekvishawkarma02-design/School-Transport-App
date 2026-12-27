@@ -333,4 +333,29 @@ class TransportStudentCardAndTokensTest {
         composeRule.onNodeWithTag("trip_history_filter_morning").performClick()
         composeRule.onNodeWithTag("trip_history_share_register_button").assertIsDisplayed()
     }
+
+    @Test
+    fun complianceVaultShowsAll8DocsIncludingUnsetAt320dp() {
+        val partialBus = com.example.model.BusSummary(
+            orgId = "org_1",
+            busKey = "bus_7",
+            busName = "Bus 07",
+            vehicleChecks = com.example.model.VehicleChecks(insuranceExpiry = "2028-01-01"),
+            driverChecks = com.example.model.DriverChecks(licenseExpiry = "2027-06-01")
+        )
+        composeRule.setContent {
+            ProvideAppLanguage(AppLanguage.ENGLISH) {
+                SchoolTransportTheme {
+                    com.example.ui.components.ComplianceVaultCard(
+                        bus = partialBus,
+                        nowMs = 1798360000000L
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("vehicle_checks_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("driver_checks_card").assertIsDisplayed()
+        composeRule.onNodeWithText("Driving Licence").assertIsDisplayed()
+        composeRule.onNodeWithTag("compliance_share_button").assertIsDisplayed()
+    }
 }

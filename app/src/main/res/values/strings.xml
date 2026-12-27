@@ -581,4 +581,23 @@
     <string name="vehicle_log_share">Share Report</string>
     <string name="vehicle_log_empty">No log entries recorded yet.</string>
     <string name="stop_order_fallback">Stop #%1$d</string>
+    <string name="ui_pattern_follow_school">Follow School</string>
+    <string name="mode_school_shuttle">School Bus</string>
+    <string name="mode_academy_shuttle">Academic Shuttle</string>
+    <string name="mode_coaching_shuttle">Coaching Batch Van</string>
+    <string name="compliance_vault_title">Fleet &amp; Driver Compliance Vault</string>
+    <string name="compliance_not_set">Not Set</string>
+    <string name="compliance_share_report">Share Compliance Report</string>
+    <string name="compliance_expired_days_fmt">Expired %1$dd ago</string>
+    <string name="compliance_expiring_days_fmt">%1$dd left</string>
+    <string name="compliance_valid_days_fmt">Valid (%1$dd)</string>
+    <string name="boarding_filter_all">All</string>
+    <string name="boarding_filter_waiting">Waiting</string>
+    <string name="boarding_filter_boarded">Boarded</string>
+    <string name="boarding_filter_absent">Absent</string>
+    <string name="boarding_share_manifest">Share Manifest</string>
+    <string name="trip_safety_odometer_label">Start Odometer (km)</string>
+    <string name="trip_summary_quick_log">Log Fuel / Incident</string>
+    <string name="vehicle_log_analytics_title">Trip Fuel &amp; Km Summary</string>
+    <string name="vehicle_log_shift_handover">Share Shift Handover</string>
 </resources>

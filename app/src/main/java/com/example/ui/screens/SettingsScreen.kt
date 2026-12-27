@@ -298,6 +298,9 @@ fun SettingsScreen(
                         }
 
                         val currentUiPattern by UiPreferencesStore.rememberUiPattern(context)
+                        var isUiPatternOverridden by remember {
+                            mutableStateOf(UiPreferencesStore.isUiPatternOverridden(context))
+                        }
                         Text(
                             text = if (strings.isHindi) "सूट UI स्टाइल पैटर्न" else "Suite UI Pattern",
                             style = MaterialTheme.typography.titleMedium,
@@ -308,11 +311,32 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
                             verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                         ) {
+                            FilterChip(
+                                selected = !isUiPatternOverridden,
+                                onClick = {
+                                    UiPreferencesStore.clearUiPatternOverride(context)
+                                    isUiPatternOverridden = false
+                                },
+                                label = {
+                                    Text(
+                                        text = strings.str(R.string.ui_pattern_follow_school),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .chipA11y(!isUiPatternOverridden, selLabel, notSelLabel)
+                                    .appTestTag("transport_ui_pattern_follow_school")
+                            )
                             TransportUiPattern.entries.forEach { pattern ->
-                                val isSel = currentUiPattern == pattern
+                                val isSel = isUiPatternOverridden && currentUiPattern == pattern
                                 FilterChip(
                                     selected = isSel,
-                                    onClick = { UiPreferencesStore.setUiPattern(context, pattern) },
+                                    onClick = {
+                                        UiPreferencesStore.setUiPatternOverride(context, pattern)
+                                        isUiPatternOverridden = true
+                                    },
                                     label = {
                                         Text(
                                             text = if (strings.isHindi) pattern.labelHi else pattern.labelEn,

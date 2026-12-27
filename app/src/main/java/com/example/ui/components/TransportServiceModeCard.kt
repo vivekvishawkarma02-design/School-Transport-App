@@ -70,10 +70,10 @@ fun TransportServiceModeCard(
                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
             ) {
                 Icon(
-                    imageVector = if (mode == TransportServiceMode.COACHING_BATCH_SHUTTLE) {
-                        Icons.Rounded.AutoAwesome
-                    } else {
-                        Icons.Rounded.DirectionsBus
+                    imageVector = when (mode) {
+                        TransportServiceMode.COACHING_BATCH_SHUTTLE -> Icons.Rounded.AutoAwesome
+                        TransportServiceMode.ACADEMY_SHUTTLE -> Icons.Rounded.DirectionsBus
+                        TransportServiceMode.SCHOOL_SHUTTLE -> Icons.Rounded.DirectionsBus
                     },
                     contentDescription = null, // decorative
                     tint = MaterialTheme.colorScheme.primary

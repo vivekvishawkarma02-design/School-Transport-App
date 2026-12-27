@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.PhoneInTalk
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VideoCall
@@ -95,6 +96,7 @@ fun DriverOfflineGameAndCommunitySheet(
             )
         )
     }
+    var emergencyCirculars by remember(orgId) { mutableStateOf<List<TransportChecklistResource>>(emptyList()) }
     var checkedStepIds by remember { mutableStateOf(UiPreferencesStore.getCheckedChecklistIds(context)) }
     var videoRooms by remember { mutableStateOf<List<TransportVideoRoom>>(emptyList()) }
 
@@ -109,8 +111,22 @@ fun DriverOfflineGameAndCommunitySheet(
     var dispatchMessages by remember {
         mutableStateOf(
             listOf(
-                "Admin Desk: Keep morning boarding logs synced before 8:30 AM.",
-                "Coordinator: Coaching batch drop timings updated in shuttle view."
+                com.example.data.TransportDispatchMessage(
+                    id = "seed_1",
+                    channel = "transport",
+                    authorName = "Admin Desk",
+                    authorRole = "Admin",
+                    groupTag = routeLabel,
+                    message = "Keep morning boarding logs synced before 8:30 AM."
+                ),
+                com.example.data.TransportDispatchMessage(
+                    id = "seed_2",
+                    channel = "transport",
+                    authorName = "Coordinator",
+                    authorRole = "Staff",
+                    groupTag = routeLabel,
+                    message = "Coaching batch drop timings updated in shuttle view."
+                )
             )
         )
     }
@@ -127,16 +143,21 @@ fun DriverOfflineGameAndCommunitySheet(
         if (orgId.isNotBlank()) {
             TransportSuiteCloudSync.fetchSuitePolicy(orgId).onSuccess { remote ->
                 policy = remote
-                UiPreferencesStore.setUiPattern(context, TransportUiPattern.fromWire(remote.uiPattern))
+                UiPreferencesStore.setSchoolDefaultUiPattern(context, TransportUiPattern.fromWire(remote.uiPattern))
             }
             TransportSuiteCloudSync.fetchDriverChecklists(orgId).onSuccess { remoteLists ->
-                if (remoteLists.isNotEmpty()) checklists = remoteLists
+                val circulars = remoteLists.filter {
+                    it.kind.equals("CIRCULAR", ignoreCase = true) ||
+                        it.targetAudience == "ALL" ||
+                        it.targetAudience == "TRANSPORT"
+                }
+                emergencyCirculars = circulars
+                val onlyChecklists = remoteLists.filterNot { it.kind.equals("CIRCULAR", ignoreCase = true) }
+                if (onlyChecklists.isNotEmpty()) checklists = onlyChecklists
             }
             TransportSuiteCloudSync.fetchDispatchMessages(orgId).onSuccess { remoteMsgs ->
                 if (remoteMsgs.isNotEmpty()) {
-                    dispatchMessages = remoteMsgs.map { m ->
-                        "${m.authorName} (${m.groupTag}): ${m.message}"
-                    }
+                    dispatchMessages = remoteMsgs
                 }
             }
             TransportSuiteCloudSync.fetchActiveVideoRooms(orgId).onSuccess { remoteRooms ->
@@ -318,6 +339,24 @@ fun DriverOfflineGameAndCommunitySheet(
                             tone = StatusTone.WARNING
                         )
                     } else {
+                        if (emergencyCirculars.isNotEmpty()) {
+                            emergencyCirculars.take(2).forEach { circ ->
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(DesignSpacing.sm),
+                                        verticalArrangement = Arrangement.spacedBy(DesignSpacing.xxs)
+                                    ) {
+                                        StatusChip(text = "School Circular · ${circ.routeTag}", tone = StatusTone.WARNING)
+                                        Text(text = circ.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        Text(text = circ.body.ifBlank { circ.steps.joinToString("; ") }, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
                             verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
@@ -326,7 +365,17 @@ fun DriverOfflineGameAndCommunitySheet(
                                 FilterChip(
                                     selected = false,
                                     onClick = {
-                                        dispatchMessages = listOf("Driver ($routeLabel): $quick") + dispatchMessages
+                                        dispatchMessages = listOf(
+                                            com.example.data.TransportDispatchMessage(
+                                                id = "d_${System.currentTimeMillis()}",
+                                                channel = "transport",
+                                                authorName = "Driver",
+                                                authorRole = "Driver",
+                                                groupTag = routeLabel,
+                                                message = quick,
+                                                createdAtMs = System.currentTimeMillis()
+                                            )
+                                        ) + dispatchMessages
                                         if (orgId.isNotBlank()) {
                                             coroutineScope.launch {
                                                 BusLiveRepository.publishDispatchMessage(orgId, routeLabel, "Driver", quick)
@@ -338,17 +387,35 @@ fun DriverOfflineGameAndCommunitySheet(
                                 )
                             }
                         }
-                        dispatchMessages.take(5).forEach { msg ->
+                        dispatchMessages.take(6).forEach { msg ->
+                            val isOfficeReply = msg.authorRole.equals("Owner", ignoreCase = true) ||
+                                msg.authorRole.equals("Admin", ignoreCase = true) ||
+                                msg.authorRole.equals("Staff", ignoreCase = true) ||
+                                msg.message.startsWith("[", ignoreCase = true)
                             Surface(
                                 shape = MaterialTheme.shapes.small,
-                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                color = if (isOfficeReply) {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(
-                                    text = msg,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(DesignSpacing.sm)
-                                )
+                                Column(
+                                    modifier = Modifier.padding(DesignSpacing.sm),
+                                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.xxs)
+                                ) {
+                                    if (isOfficeReply) {
+                                        StatusChip(
+                                            text = "Office Dispatch Reply (${msg.authorRole})",
+                                            tone = StatusTone.SUCCESS
+                                        )
+                                    }
+                                    Text(
+                                        text = "${msg.authorName} (${msg.groupTag}): ${msg.message}",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
                             }
                         }
                         FormField(
@@ -363,7 +430,17 @@ fun DriverOfflineGameAndCommunitySheet(
                             onClick = {
                                 if (msgDraft.isNotBlank()) {
                                     val body = msgDraft.trim()
-                                    dispatchMessages = listOf("Driver ($routeLabel): $body") + dispatchMessages
+                                    dispatchMessages = listOf(
+                                        com.example.data.TransportDispatchMessage(
+                                            id = "d_${System.currentTimeMillis()}",
+                                            channel = "transport",
+                                            authorName = "Driver",
+                                            authorRole = "Driver",
+                                            groupTag = routeLabel,
+                                            message = body,
+                                            createdAtMs = System.currentTimeMillis()
+                                        )
+                                    ) + dispatchMessages
                                     msgDraft = ""
                                     if (orgId.isNotBlank()) {
                                         coroutineScope.launch {
@@ -396,13 +473,18 @@ fun DriverOfflineGameAndCommunitySheet(
                     )
                     StatusChip(text = aiReply, tone = StatusTone.INFO)
                     if (videoRooms.isNotEmpty()) {
-                        videoRooms.take(2).forEach { room ->
+                        videoRooms.take(4).forEach { room ->
+                            val isAudio = TransportSuiteCloudSync.isAudioRoomTopic(room.topic)
+                            val modeTag = TransportSuiteCloudSync.roomModeLabel(room.topic, strings.isHindi)
                             SecondaryButton(
-                                text = "Join: ${room.topic}",
-                                leadingIcon = Icons.Rounded.VideoCall,
+                                text = "$modeTag · ${room.topic}",
+                                leadingIcon = if (isAudio) Icons.Rounded.PhoneInTalk else Icons.Rounded.VideoCall,
                                 onClick = {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(room.joinUrl)))
+                                    val uriString = TransportSuiteCloudSync.resolveLaunchUriString(room.topic, room.joinUrl)
+                                    if (uriString.isNotBlank()) {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uriString)))
+                                        }
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth()

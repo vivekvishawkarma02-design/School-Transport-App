@@ -281,22 +281,111 @@ object UiPreferencesStore {
     }
 
     private const val KEY_TRANSPORT_UI_PATTERN = "transport_ui_pattern"
+    private const val KEY_UI_PATTERN_OVERRIDE = "transport_ui_pattern_override"
+    private const val KEY_SCHOOL_DEFAULT_UI_PATTERN = "transport_school_default_ui_pattern"
     private const val KEY_CHECKLIST_COMPLETED_IDS = "transport_checked_checklist_ids"
+    private const val KEY_PRETRIP_PREFIX = "transport_pretrip_"
+
+    fun isUiPatternOverridden(context: Context): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        return prefs.getBoolean(KEY_UI_PATTERN_OVERRIDE, false)
+    }
+
+    fun setSchoolDefaultUiPattern(context: Context, pattern: TransportUiPattern) {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        prefs.edit().putString(KEY_SCHOOL_DEFAULT_UI_PATTERN, pattern.wireValue).apply()
+    }
 
     fun getUiPattern(context: Context): TransportUiPattern {
         val prefs = context.applicationContext.getSharedPreferences(
             DriverPreferences.PREFS_NAME,
             Context.MODE_PRIVATE
         )
+        if (prefs.getBoolean(KEY_UI_PATTERN_OVERRIDE, false)) {
+            return TransportUiPattern.fromWire(prefs.getString(KEY_TRANSPORT_UI_PATTERN, null))
+        }
+        val schoolDefault = prefs.getString(KEY_SCHOOL_DEFAULT_UI_PATTERN, null)
+        if (!schoolDefault.isNullOrBlank()) {
+            return TransportUiPattern.fromWire(schoolDefault)
+        }
         return TransportUiPattern.fromWire(prefs.getString(KEY_TRANSPORT_UI_PATTERN, null))
     }
 
-    fun setUiPattern(context: Context, pattern: TransportUiPattern) {
+    fun setUiPatternOverride(context: Context, pattern: TransportUiPattern) {
         val prefs = context.applicationContext.getSharedPreferences(
             DriverPreferences.PREFS_NAME,
             Context.MODE_PRIVATE
         )
-        prefs.edit().putString(KEY_TRANSPORT_UI_PATTERN, pattern.wireValue).apply()
+        prefs.edit()
+            .putString(KEY_TRANSPORT_UI_PATTERN, pattern.wireValue)
+            .putBoolean(KEY_UI_PATTERN_OVERRIDE, true)
+            .apply()
+    }
+
+    fun setUiPattern(context: Context, pattern: TransportUiPattern) {
+        setUiPatternOverride(context, pattern)
+    }
+
+    fun clearUiPatternOverride(context: Context) {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        prefs.edit()
+            .putBoolean(KEY_UI_PATTERN_OVERRIDE, false)
+            .remove(KEY_TRANSPORT_UI_PATTERN)
+            .apply()
+    }
+
+    fun getPreTripChecklist(
+        context: Context,
+        busKey: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): PreTripChecklistState {
+        val cleanBus = busKey.trim().ifBlank { "default" }
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        val dayKey = com.example.domain.IstDateClassifier.todayIst(nowMs).toIsoString()
+        val raw = prefs.getString("${KEY_PRETRIP_PREFIX}${dayKey}_$cleanBus", null)
+            ?: return PreTripChecklistState()
+        val parts = raw.split("|")
+        return PreTripChecklistState(
+            brakesOk = parts.getOrNull(0) == "1",
+            kitOk = parts.getOrNull(1) == "1",
+            doorsOk = parts.getOrNull(2) == "1",
+            helplineOk = parts.getOrNull(3) == "1",
+            startOdometerKm = parts.getOrNull(4).orEmpty()
+        )
+    }
+
+    fun savePreTripChecklist(
+        context: Context,
+        busKey: String,
+        state: PreTripChecklistState,
+        nowMs: Long = System.currentTimeMillis()
+    ) {
+        val cleanBus = busKey.trim().ifBlank { "default" }
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        val dayKey = com.example.domain.IstDateClassifier.todayIst(nowMs).toIsoString()
+        val encoded = listOf(
+            if (state.brakesOk) "1" else "0",
+            if (state.kitOk) "1" else "0",
+            if (state.doorsOk) "1" else "0",
+            if (state.helplineOk) "1" else "0",
+            state.startOdometerKm.replace("|", "").trim().take(12)
+        ).joinToString("|")
+        prefs.edit().putString("${KEY_PRETRIP_PREFIX}${dayKey}_$cleanBus", encoded).apply()
     }
 
     @Composable
@@ -313,7 +402,11 @@ object UiPreferencesStore {
                 Context.MODE_PRIVATE
             )
             val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
-                if (changedKey == null || changedKey == KEY_TRANSPORT_UI_PATTERN) {
+                if (changedKey == null ||
+                    changedKey == KEY_TRANSPORT_UI_PATTERN ||
+                    changedKey == KEY_UI_PATTERN_OVERRIDE ||
+                    changedKey == KEY_SCHOOL_DEFAULT_UI_PATTERN
+                ) {
                     state.value = getUiPattern(appContext)
                 }
             }
@@ -358,6 +451,14 @@ enum class TransportUiPattern(
             entries.firstOrNull { it.wireValue.equals(raw?.trim(), ignoreCase = true) } ?: AURORA_GLASS
     }
 }
+
+data class PreTripChecklistState(
+    val brakesOk: Boolean = false,
+    val kitOk: Boolean = false,
+    val doorsOk: Boolean = false,
+    val helplineOk: Boolean = false,
+    val startOdometerKm: String = ""
+)
 
 @Composable
 fun rememberVibrationEnabled(context: Context = LocalContext.current.applicationContext): MutableState<Boolean> =

@@ -409,6 +409,23 @@ fun BusSummaryHeaderCard(
                     tone = StatusTone.WARNING
                 )
             }
+
+            val compCounts = remember(bus.vehicleChecks, bus.driverChecks, nowMs) {
+                ComplianceVaultHelper.summarize(bus.vehicleChecks, bus.driverChecks, nowMs)
+            }
+            if (compCounts.expiredCount > 0) {
+                StatusChip(
+                    text = "${compCounts.expiredCount} Docs Expired",
+                    icon = Icons.Rounded.WarningAmber,
+                    tone = StatusTone.DANGER
+                )
+            } else if (compCounts.expiringSoonCount > 0) {
+                StatusChip(
+                    text = "${compCounts.expiringSoonCount} Docs Due Soon",
+                    icon = Icons.Rounded.WarningAmber,
+                    tone = StatusTone.WARNING
+                )
+            }
         }
 
         VehiclePlanStatusChips(

@@ -581,4 +581,23 @@
     <string name="vehicle_log_share">रिपोर्ट भेजें</string>
     <string name="vehicle_log_empty">अभी तक कोई लॉग दर्ज नहीं है।</string>
     <string name="stop_order_fallback">स्टॉप #%1$d</string>
+    <string name="ui_pattern_follow_school">स्कूल डिफ़ॉल्ट</string>
+    <string name="mode_school_shuttle">स्कूल बस</string>
+    <string name="mode_academy_shuttle">एकेडमिक शटल</string>
+    <string name="mode_coaching_shuttle">कोचिंग बैच वैन</string>
+    <string name="compliance_vault_title">वाहन व ड्राइवर दस्तावेज़ स्थिति</string>
+    <string name="compliance_not_set">दर्ज नहीं</string>
+    <string name="compliance_share_report">दस्तावेज़ रिपोर्ट साझा करें</string>
+    <string name="compliance_expired_days_fmt">%1$d दिन पहले समाप्त</string>
+    <string name="compliance_expiring_days_fmt">%1$d दिन शेष</string>
+    <string name="compliance_valid_days_fmt">वैध (%1$d दिन)</string>
+    <string name="boarding_filter_all">सभी</string>
+    <string name="boarding_filter_waiting">प्रतीक्षा</string>
+    <string name="boarding_filter_boarded">सवार</string>
+    <string name="boarding_filter_absent">अनुपस्थित</string>
+    <string name="boarding_share_manifest">सूची भेजें</string>
+    <string name="trip_safety_odometer_label">प्रारंभिक ओडोमीटर (किमी)</string>
+    <string name="trip_summary_quick_log">ईंधन / नोट दर्ज करें</string>
+    <string name="vehicle_log_analytics_title">ईंधन व किमी सारांश</string>
+    <string name="vehicle_log_shift_handover">शिफ़्ट हैंडओवर साझा करें</string>
 </resources>
