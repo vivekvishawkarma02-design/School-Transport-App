@@ -20,7 +20,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,6 +35,7 @@ import com.example.ui.LocalAppStrings
 import com.example.ui.design.DesignSpacing
 import com.example.ui.design.DesignTouch
 import com.example.ui.design.InfoCard
+import com.example.ui.design.SecondaryButton
 import com.example.ui.design.UiPreferencesStore
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -46,6 +49,7 @@ fun TransportServiceModeCard(
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val mode by UiPreferencesStore.rememberTransportServiceMode(context)
+    var showHubSheet by remember { mutableStateOf(false) }
     val slots = remember(mode, totalBuses, totalStudents) {
         TransportServiceModePlanner.buildSlotSummaries(mode, totalBuses, totalStudents)
     }
@@ -67,7 +71,7 @@ fun TransportServiceModeCard(
                     } else {
                         Icons.Rounded.DirectionsBus
                     },
-                    contentDescription = null,
+                    contentDescription = null, // decorative
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
@@ -95,7 +99,7 @@ fun TransportServiceModeCard(
                             )
                         },
                         leadingIcon = if (selected) {
-                            { Icon(Icons.Rounded.Check, contentDescription = null) }
+                            { Icon(Icons.Rounded.Check, contentDescription = null) } // decorative
                         } else {
                             null
                         },
@@ -128,6 +132,23 @@ fun TransportServiceModeCard(
                     }
                 }
             }
+
+            SecondaryButton(
+                text = if (strings.isHindi) "वाहन गेम, कम्युनिटी व भाषा हब" else "Offline Vehicle Game, Chat & AI Hub",
+                onClick = { showHubSheet = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .appTestTag("transport_open_hub_button")
+            )
         }
+    }
+
+    if (showHubSheet) {
+        DriverOfflineGameAndCommunitySheet(
+            mode = mode,
+            totalBuses = totalBuses,
+            totalStudents = totalStudents,
+            onDismiss = { showHubSheet = false }
+        )
     }
 }

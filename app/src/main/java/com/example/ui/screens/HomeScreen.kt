@@ -223,14 +223,6 @@ fun HomeScreen(
                     }
                 }
 
-                item {
-                    TransportServiceModeCard(
-                        totalBuses = dataState.buses.size,
-                        totalStudents = selectedBus?.childKeys?.size ?: 0,
-                        showSlotGrouping = dataState.buses.isNotEmpty()
-                    )
-                }
-
                 dataState.removedBusNoticeName?.takeIf { it.isNotBlank() }?.let { removedName ->
                     item {
                         RemovedBusNoticeCard(
@@ -422,6 +414,14 @@ fun HomeScreen(
                         RoutesSection(
                             routes = selectedBus.routes,
                             onOpenStop = onOpenStop
+                        )
+                    }
+
+                    item {
+                        TransportServiceModeCard(
+                            totalBuses = dataState.buses.size,
+                            totalStudents = selectedBus.childKeys.size,
+                            showSlotGrouping = true
                         )
                     }
                 }

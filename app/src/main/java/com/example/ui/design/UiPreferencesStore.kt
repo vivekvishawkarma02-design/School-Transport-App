@@ -203,6 +203,40 @@ object UiPreferencesStore {
         )
     }
 
+    fun getRegionalLangCode(context: Context): String {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        return prefs.getString("transport_regional_lang_code", "en")?.ifBlank { "en" } ?: "en"
+    }
+
+    fun setRegionalLangCode(context: Context, code: String) {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        prefs.edit().putString("transport_regional_lang_code", code.trim().lowercase().ifBlank { "en" }).apply()
+    }
+
+    fun getRouteGameBestScore(context: Context): Int {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        return prefs.getInt("driver_route_game_best", 0)
+    }
+
+    fun saveRouteGameBestScore(context: Context, score: Int) {
+        if (score > getRouteGameBestScore(context)) {
+            val prefs = context.applicationContext.getSharedPreferences(
+                DriverPreferences.PREFS_NAME,
+                Context.MODE_PRIVATE
+            )
+            prefs.edit().putInt("driver_route_game_best", score).apply()
+        }
+    }
+
     fun setTransportServiceMode(
         context: Context,
         mode: com.example.domain.TransportServiceMode
