@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.BusLiveRepository
 import com.example.data.DriverAccessState
 import com.example.data.SharedWriteBudget
 import com.example.data.TripLifecyclePhase
@@ -96,6 +98,7 @@ import com.example.ui.design.DesignTouch
 import com.example.ui.design.DestructiveButton
 import com.example.ui.design.FloatingActionBar
 import com.example.ui.design.InfoCard
+import com.example.ui.design.LocalFeedbackController
 import com.example.ui.design.LocalVibrationEnabled
 import com.example.ui.design.OfflineBanner
 import com.example.ui.design.PrimaryButton
@@ -109,6 +112,7 @@ import com.example.ui.design.performConfirmHapticIfEnabled
 import com.example.ui.design.performLightHapticIfEnabled
 import com.example.ui.theme.LocalTransportColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -160,7 +164,11 @@ fun RunningTripScreen(
         }
     }
 
+    val coroutineScope = rememberCoroutineScope()
+    val feedbackController = LocalFeedbackController.current
     var showEndConfirmDialog by remember { mutableStateOf(false) }
+    var showEmergencyConfirmDialog by remember { mutableStateOf(false) }
+    var isSendingEmergency by remember { mutableStateOf(false) }
 
     val startedAt = tripState.startedAtMs ?: nowMs
     val elapsedSec = ((nowMs - startedAt) / 1000L).coerceAtLeast(0L)
@@ -793,6 +801,38 @@ fun RunningTripScreen(
                         }
                     }
                 }
+
+                item {
+                    InfoCard(modifier = Modifier.appTestTag("running_emergency_dispatch_card")) {
+                        Text(
+                            text = if (strings.isHindi) "आपातकालीन व ब्रेकडाउन डिस्पैच" else "Emergency & Breakdown Dispatch",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (strings.isHindi) {
+                                "टायर पंचर, ट्रैफिक या वाहन खराबी पर तुरंत स्कूल कार्यालय को सचेत करें।"
+                            } else {
+                                "Immediately alert School Office in case of vehicle breakdown, flat tyre, or major route blockage."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        DestructiveButton(
+                            text = if (strings.isHindi) {
+                                if (isSendingEmergency) "सूचना भेजी जा रही है…" else "आपातकालीन अलर्ट भेजें"
+                            } else {
+                                if (isSendingEmergency) "Sending Alert…" else "Broadcast Emergency / Breakdown"
+                            },
+                            leadingIcon = Icons.Rounded.WarningAmber,
+                            enabled = !isSendingEmergency,
+                            onClick = { showEmergencyConfirmDialog = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .appTestTag("running_emergency_broadcast_button")
+                        )
+                    }
+                }
             }
         }
     }
@@ -892,6 +932,53 @@ fun RunningTripScreen(
                 onDismiss = { showEndConfirmDialog = false }
             )
         }
+    }
+
+    if (showEmergencyConfirmDialog) {
+        ConfirmDialog(
+            title = if (strings.isHindi) "आपातकालीन / ब्रेकडाउन अलर्ट भेजें?" else "Send Emergency / Breakdown Alert?",
+            message = if (strings.isHindi) {
+                "यह स्कूल एडमिन डेस्क को तुरंत सूचित करेगा कि इस वाहन को मार्ग सहायता या बैकअप की आवश्यकता है।"
+            } else {
+                "This alerts School Office immediately that this vehicle needs backup or delay assistance on route."
+            },
+            confirmText = if (strings.isHindi) "अलर्ट भेजें" else "Send Alert Now",
+            cancelText = strings.str(R.string.action_cancel),
+            isDestructive = true,
+            onConfirm = {
+                showEmergencyConfirmDialog = false
+                val routeLabel = tripState.busName.ifBlank { tripState.busKey.ifBlank { "Bus" } }
+                val stopHint = tripState.nearestStopName?.takeIf { it.isNotBlank() }?.let { " Near $it." }.orEmpty()
+                if (tripState.isDemoMode || tripState.orgId.isBlank()) {
+                    feedbackController?.showSuccess(
+                        if (strings.isHindi) "आपातकालीन डिस्पैच अलर्ट तैयार (डेमो)।" else "Emergency dispatch alert logged (demo preview).",
+                        isCritical = true
+                    )
+                } else {
+                    isSendingEmergency = true
+                    coroutineScope.launch {
+                        val result = BusLiveRepository.publishDispatchMessage(
+                            orgId = tripState.orgId,
+                            routeTag = routeLabel,
+                            driverName = "Driver ${tripState.driverUid.takeLast(5)}".trim(),
+                            message = "URGENT BREAKDOWN / EMERGENCY ALERT on $routeLabel (${tripState.shift.name}).$stopHint Please contact driver or dispatch backup."
+                        )
+                        isSendingEmergency = false
+                        if (result.isSuccess) {
+                            feedbackController?.showSuccess(
+                                if (strings.isHindi) "आपातकालीन सूचना स्कूल कार्यालय को भेजी गई।" else "Emergency dispatch alert sent to School Office.",
+                                isCritical = true
+                            )
+                        } else {
+                            feedbackController?.showError(
+                                if (strings.isHindi) "अलर्ट भेजने में नेटवर्क त्रुटि।" else "Failed to send emergency dispatch alert."
+                            )
+                        }
+                    }
+                }
+            },
+            onDismiss = { showEmergencyConfirmDialog = false }
+        )
     }
 }
 

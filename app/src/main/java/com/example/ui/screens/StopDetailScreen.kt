@@ -1,8 +1,12 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,8 +20,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.PeopleOutline
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,16 +33,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.BusLiveRepository
 import com.example.model.BusStop
 import com.example.model.BusStudent
 import com.example.ui.LocalAppStrings
@@ -48,9 +57,15 @@ import com.example.ui.design.EmptyState
 import com.example.ui.design.FloatingActionBar
 import com.example.ui.design.FormField
 import com.example.ui.design.InfoCard
+import com.example.ui.design.LocalFeedbackController
 import com.example.ui.design.PrimaryButton
 import com.example.ui.design.ScreenScaffold
+import com.example.ui.design.SecondaryButton
+import com.example.ui.design.StatusChip
+import com.example.ui.design.StatusTone
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StopDetailScreen(
     stop: BusStop?,
@@ -58,12 +73,19 @@ fun StopDetailScreen(
     onBack: () -> Unit,
     onOpenBoardingAtStop: (() -> Unit)? = null,
     isDemoMode: Boolean = false,
+    orgId: String = "",
+    busName: String = "",
+    driverName: String = "Driver",
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
+    val feedback = LocalFeedbackController.current
+    val coroutineScope = rememberCoroutineScope()
     val strings = LocalAppStrings.current
     var query by rememberSaveable { mutableStateOf("") }
+    var isSendingDelay by remember { mutableStateOf(false) }
 
     val filteredStudents = remember(stop, query) {
         val list = stop?.students.orEmpty()
@@ -128,6 +150,84 @@ fun StopDetailScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        StatusChip(
+                            text = if (stop.hasCoordinates) {
+                                if (strings.isHindi) "GPS निर्देशांक उपलब्ध" else "GPS Mapped"
+                            } else {
+                                if (strings.isHindi) "GPS पिन लंबित" else "GPS Pin Pending"
+                            },
+                            tone = if (stop.hasCoordinates) StatusTone.SUCCESS else StatusTone.WARNING,
+                            icon = Icons.Rounded.LocationOn,
+                            modifier = Modifier.appTestTag("stop_gps_status_chip")
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                        ) {
+                            SecondaryButton(
+                                text = if (strings.isHindi) "मैप में खोलें" else "Open in Maps",
+                                leadingIcon = Icons.Rounded.LocationOn,
+                                onClick = {
+                                    val geoUri = if (stop.hasCoordinates) {
+                                        val label = Uri.encode("${stop.lat},${stop.lng} (${stop.stopName.ifBlank { "Stop #${stop.order}" }})")
+                                        Uri.parse("geo:${stop.lat},${stop.lng}?q=$label")
+                                    } else {
+                                        Uri.parse("geo:0,0?q=${Uri.encode(stop.stopName.ifBlank { routeName })}")
+                                    }
+                                    val opened = runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, geoUri))
+                                        true
+                                    }.getOrElse { false }
+                                    if (!opened) {
+                                        feedback?.showError(
+                                            if (strings.isHindi) "डिवाइस पर मैप्स ऐप उपलब्ध नहीं है।" else "No maps application available on device."
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.appTestTag("stop_open_maps_button")
+                            )
+                            SecondaryButton(
+                                text = if (strings.isHindi) {
+                                    if (isSendingDelay) "भेजा जा रहा है…" else "स्टॉप देरी सूचित करें"
+                                } else {
+                                    if (isSendingDelay) "Sending…" else "Notify Stop Delay"
+                                },
+                                leadingIcon = Icons.Rounded.WarningAmber,
+                                enabled = !isSendingDelay,
+                                onClick = {
+                                    if (isDemoMode || orgId.isBlank()) {
+                                        feedback?.showSuccess(
+                                            if (strings.isHindi) "स्टॉप देरी सूचना तैयार (डेमो पूर्वावलोकन)।" else "Stop delay alert prepared (demo preview).",
+                                            isCritical = true
+                                        )
+                                    } else {
+                                        isSendingDelay = true
+                                        coroutineScope.launch {
+                                            val routeTag = busName.ifBlank { routeName.ifBlank { "Route" } }
+                                            val msg = "Stop #${stop.order} (${stop.stopName.ifBlank { routeName }}): Bus holding ~10 mins due to traffic."
+                                            val res = BusLiveRepository.publishDispatchMessage(
+                                                orgId = orgId,
+                                                routeTag = routeTag,
+                                                driverName = driverName.ifBlank { "Driver" },
+                                                message = msg
+                                            )
+                                            isSendingDelay = false
+                                            if (res.isSuccess) {
+                                                feedback?.showSuccess(
+                                                    if (strings.isHindi) "देरी सूचना स्कूल डेस्क को भेज दी गई।" else "Stop delay notice sent to school office.",
+                                                    isCritical = true
+                                                )
+                                            } else {
+                                                feedback?.showError(
+                                                    if (strings.isHindi) "सूचना भेजने में त्रुटि।" else "Could not send stop delay notice."
+                                                )
+                                            }
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.appTestTag("stop_notify_delay_button")
+                            )
+                        }
                     }
                     val totalAtStop = stop?.students?.size ?: 0
                     FormField(

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,17 +22,23 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +63,7 @@ import com.example.ui.design.LoadingSkeletonGroup
 import com.example.ui.design.OfflineBanner
 import com.example.ui.design.ScreenScaffold
 import com.example.ui.design.ScreenState
+import com.example.ui.design.SecondaryButton
 import com.example.ui.design.SectionHeader
 import com.example.ui.design.StatCard
 import com.example.ui.design.StatusChip
@@ -87,15 +95,24 @@ fun TripHistoryScreen(
     if (onBack != null) {
         BackHandler(onBack = onBack)
     }
+    val context = LocalContext.current
     val strings = LocalAppStrings.current
     val reportOpener = LocalReportProblemOpener.current
+    var selectedShiftFilter by remember { mutableStateOf("ALL") }
     val screenState = mapTripHistoryState(
         historyState = historyState,
         diagnostics = diagnostics,
         accessState = accessState
     )
-    val groupedTrips = remember(historyState.trips) {
-        historyState.trips.groupBy { trip ->
+    val filteredTrips = remember(historyState.trips, selectedShiftFilter) {
+        when (selectedShiftFilter) {
+            "MORNING" -> historyState.trips.filter { it.shift == RouteShift.MORNING }
+            "EVENING" -> historyState.trips.filter { it.shift == RouteShift.EVENING }
+            else -> historyState.trips
+        }
+    }
+    val groupedTrips = remember(filteredTrips) {
+        filteredTrips.groupBy { trip ->
             IstDateClassifier.parseIsoDateOrNull(trip.date)
                 ?.let { IstDateClassifier.formatIstDate(it) }
                 ?: trip.date
@@ -204,6 +221,74 @@ fun TripHistoryScreen(
                         }
                     }
                     else -> {
+                    item(key = "fleet_summary_bar") {
+                        val totalDistanceKm = remember(filteredTrips) { filteredTrips.sumOf { it.distanceKm } }
+                        val totalBoarded = remember(filteredTrips) { filteredTrips.sumOf { it.boardedCount } }
+                        InfoCard(modifier = Modifier.appTestTag("trip_history_fleet_summary_card")) {
+                            Text(
+                                text = if (strings.isHindi) {
+                                    "फ्लीट लॉग रजिस्टर: ${filteredTrips.size} ट्रिप · ${"%.1f".format(totalDistanceKm)} किमी · $totalBoarded बोर्डिंग"
+                                } else {
+                                    "Fleet Register: ${filteredTrips.size} trip(s) · ${"%.1f".format(totalDistanceKm)} km · $totalBoarded boarded"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                                verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                            ) {
+                                listOf(
+                                    Triple("ALL", strings.str(R.string.filter_all), "trip_history_filter_all"),
+                                    Triple("MORNING", strings.str(R.string.shift_morning), "trip_history_filter_morning"),
+                                    Triple("EVENING", strings.str(R.string.shift_evening), "trip_history_filter_evening")
+                                ).forEach { (key, label, tag) ->
+                                    FilterChip(
+                                        selected = selectedShiftFilter == key,
+                                        onClick = { selectedShiftFilter = key },
+                                        label = { Text(label) },
+                                        modifier = Modifier.appTestTag(tag)
+                                    )
+                                }
+                            }
+                            if (filteredTrips.isNotEmpty()) {
+                                SecondaryButton(
+                                    text = if (strings.isHindi) "ट्रिप रजिस्टर शेयर करें" else "Share Trip Register",
+                                    leadingIcon = Icons.Rounded.Share,
+                                    onClick = {
+                                        val exportText = buildString {
+                                            appendLine("${busName.ifBlank { "School Bus" }} — Trip Register ($selectedShiftFilter)")
+                                            appendLine("Trips: ${filteredTrips.size} | Distance: ${"%.1f".format(totalDistanceKm)} km | Total Boarded: $totalBoarded")
+                                            appendLine("---")
+                                            filteredTrips.take(30).forEach { t ->
+                                                appendLine("${t.date} [${t.shift.name}] ${IstDateClassifier.formatIstTime(t.startedAtMs)}–${IstDateClassifier.formatIstTime(t.endedAtMs)} | ${"%.1f".format(t.distanceKm)} km | Boarded ${t.boardedCount}, Dropped ${t.droppedCount}")
+                                            }
+                                        }
+                                        runCatching {
+                                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_SUBJECT, "Trip Register - $busName")
+                                                putExtra(Intent.EXTRA_TEXT, exportText)
+                                            }
+                                            context.startActivity(Intent.createChooser(sendIntent, null))
+                                        }
+                                    },
+                                    modifier = Modifier.appTestTag("trip_history_share_register_button")
+                                )
+                            }
+                        }
+                    }
+                    if (groupedTrips.isEmpty() && historyState.trips.isNotEmpty()) {
+                        item(key = "filtered_empty") {
+                            EmptyState(
+                                icon = Icons.Rounded.History,
+                                title = strings.str(R.string.trip_history_empty_title),
+                                message = if (strings.isHindi) "चयनित शिफ्ट में कोई ट्रिप रिकॉर्ड नहीं है।" else "No trips logged in selected shift filter.",
+                                actionLabel = strings.str(R.string.filter_all),
+                                onAction = { selectedShiftFilter = "ALL" }
+                            )
+                        }
+                    }
                     groupedTrips.forEach { (dateLabel, tripsForDate) ->
                         item(key = "header_$dateLabel") {
                             val countText = if (tripsForDate.size == 1) {
@@ -351,6 +436,7 @@ fun TripHistoryDetailScreen(
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
+    val detailContext = LocalContext.current
     val strings = LocalAppStrings.current
     val transportColors = LocalTransportColors.current
     val stackStats = LocalDensity.current.fontScale >= 1.4f
@@ -400,6 +486,31 @@ fun TripHistoryDetailScreen(
                         } – ${IstDateClassifier.formatIstTime(trip.endedAtMs)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    SecondaryButton(
+                        text = if (strings.isHindi) "ट्रिप रिपोर्ट शेयर करें" else "Share Trip Detail",
+                        leadingIcon = Icons.Rounded.Share,
+                        onClick = {
+                            val detailText = buildString {
+                                appendLine("${busName.ifBlank { trip.busKey }} — Trip Report")
+                                appendLine("Date: ${trip.date} ($shiftLabel)")
+                                appendLine("Time: ${IstDateClassifier.formatIstTime(trip.startedAtMs)} – ${IstDateClassifier.formatIstTime(trip.endedAtMs)}")
+                                appendLine("Duration: ${trip.durationMinutes} min | Distance: ${"%.1f".format(trip.distanceKm)} km")
+                                appendLine("Students: Boarded ${trip.boardedCount}, Dropped ${trip.droppedCount}, Absent ${trip.absentCount}")
+                                if (trip.stopsReached.isNotEmpty()) {
+                                    appendLine("Stops Reached: ${trip.stopsReached.joinToString { stopNamesByOrder[it.order] ?: "#${it.order}" }}")
+                                }
+                            }
+                            runCatching {
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "Trip Report - ${trip.date}")
+                                    putExtra(Intent.EXTRA_TEXT, detailText)
+                                }
+                                detailContext.startActivity(Intent.createChooser(sendIntent, null))
+                            }
+                        },
+                        modifier = Modifier.appTestTag("trip_history_detail_share_button")
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                     if (stackStats) {

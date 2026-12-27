@@ -29,8 +29,11 @@ import com.example.ui.screens.BoardingScreen
 import com.example.ui.screens.BoardingScreenState
 import com.example.ui.screens.EndOfTripSummaryScreen
 import com.example.ui.screens.RunningTripScreen
+import com.example.ui.screens.StopDetailScreen
 import com.example.ui.screens.StudentReadOnlyCard
 import com.example.ui.screens.TripConsentContent
+import com.example.ui.screens.TripHistoryScreen
+import com.example.ui.screens.TripHistoryUiState
 import com.example.ui.theme.SchoolTransportTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -258,5 +261,74 @@ class TransportStudentCardAndTokensTest {
         }
         composeRule.onNodeWithTag("trip_summary_share_button").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("trip_summary_done_button").assertIsDisplayed()
+    }
+
+    @Test
+    fun stopDetailAndTripHistoryExposeMapsDelayAndFleetRegisterActions() {
+        val sampleStop = BusStop(
+            order = 2,
+            stopName = "Civil Lines Gate",
+            plannedTime = "07:45 AM",
+            students = listOf(
+                BusStudent(childKey = "c1", childName = "Aarav", className = "6", section = "A", guardianCount = 1)
+            ),
+            lat = 26.85,
+            lng = 80.95
+        )
+        composeRule.setContent {
+            ProvideAppLanguage(AppLanguage.ENGLISH) {
+                SchoolTransportTheme {
+                    StopDetailScreen(
+                        stop = sampleStop,
+                        routeName = "North Route",
+                        onBack = {},
+                        isDemoMode = true
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("stop_gps_status_chip").assertIsDisplayed()
+        composeRule.onNodeWithTag("stop_open_maps_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("stop_notify_delay_button").assertIsDisplayed()
+    }
+
+    @Test
+    fun tripHistoryShowsFleetSummaryShiftFiltersAndShareRegister() {
+        val nowMs = 1798360000000L
+        val sampleTrip = BusTripSummary(
+            orgId = "org_1",
+            busKey = "bus_7",
+            tripId = "trip_hist_1",
+            driverUid = "drv_1",
+            shift = RouteShift.MORNING,
+            date = "2026-12-27",
+            startedAtMs = nowMs - 40 * 60_000L,
+            endedAtMs = nowMs,
+            endedBy = TripEndedBy.DRIVER,
+            distanceKm = 11.2,
+            pingsSent = 14,
+            stopsReached = emptyList(),
+            boardedCount = 19,
+            droppedCount = 19,
+            absentCount = 0,
+            expireAtMs = nowMs + 8 * 86_400_000L
+        )
+        composeRule.setContent {
+            ProvideAppLanguage(AppLanguage.ENGLISH) {
+                SchoolTransportTheme {
+                    TripHistoryScreen(
+                        historyState = TripHistoryUiState(trips = listOf(sampleTrip)),
+                        busName = "Bus 07",
+                        isDemoMode = true,
+                        onRefresh = {},
+                        onSelectTrip = {}
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("trip_history_fleet_summary_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("trip_history_filter_all").assertIsDisplayed()
+        composeRule.onNodeWithTag("trip_history_filter_morning").performClick()
+        composeRule.onNodeWithTag("trip_history_share_register_button").assertIsDisplayed()
     }
 }

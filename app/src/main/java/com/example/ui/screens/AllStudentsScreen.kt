@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -60,6 +63,9 @@ import com.example.ui.design.LoadingSkeletonGroup
 import com.example.ui.design.OfflineBanner
 import com.example.ui.design.ScreenScaffold
 import com.example.ui.design.ScreenState
+import com.example.ui.design.SecondaryButton
+import com.example.ui.design.StatusChip
+import com.example.ui.design.StatusTone
 import com.example.ui.mapAllStudentsState
 
 private data class StudentWithStopInfo(
@@ -320,6 +326,53 @@ fun AllStudentsScreen(
                                 text = strings.str(R.string.students_count_label, allEntries.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (allEntries.isNotEmpty()) {
+                        val rosterContext = LocalContext.current
+                        val linkedGuardiansCount = remember(allEntries) {
+                            allEntries.count { (it.student.guardianCount ?: 0) > 0 }
+                        }
+                        val pendingGuardiansCount = (allEntries.size - linkedGuardiansCount).coerceAtLeast(0)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                        ) {
+                            StatusChip(
+                                text = if (strings.isHindi) "अभिभावक जुड़े: $linkedGuardiansCount" else "Parent Linked: $linkedGuardiansCount",
+                                tone = StatusTone.SUCCESS,
+                                modifier = Modifier.appTestTag("all_students_linked_count_chip")
+                            )
+                            StatusChip(
+                                text = if (strings.isHindi) "लिंक लंबित: $pendingGuardiansCount" else "Link Pending: $pendingGuardiansCount",
+                                tone = if (pendingGuardiansCount == 0) StatusTone.NEUTRAL else StatusTone.WARNING,
+                                modifier = Modifier.appTestTag("all_students_pending_count_chip")
+                            )
+                            SecondaryButton(
+                                text = if (strings.isHindi) "सूची शेयर करें" else "Share Roster",
+                                leadingIcon = Icons.Rounded.Share,
+                                onClick = {
+                                    val rosterText = buildString {
+                                        appendLine("${selectedBus.busName.ifBlank { selectedBus.busNumber }} — Bus Student Roster (${allEntries.size})")
+                                        appendLine("Parent App Linked: $linkedGuardiansCount | Pending Link: $pendingGuardiansCount")
+                                        appendLine("---")
+                                        allEntries.take(60).forEachIndexed { idx, entry ->
+                                            val st = entry.student
+                                            val linkTag = if ((st.guardianCount ?: 0) > 0) "Linked" else "Pending"
+                                            appendLine("${idx + 1}. ${st.childName} (Class ${st.className}-${st.section}) · ${entry.stopLabels.joinToString(", ")} [$linkTag]")
+                                        }
+                                    }
+                                    runCatching {
+                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, "Bus Roster - ${selectedBus.busName}")
+                                            putExtra(Intent.EXTRA_TEXT, rosterText)
+                                        }
+                                        rosterContext.startActivity(Intent.createChooser(sendIntent, null))
+                                    }
+                                },
+                                modifier = Modifier.appTestTag("all_students_share_roster_button")
                             )
                         }
                     }
