@@ -277,6 +277,14 @@ fun StudentReadOnlyCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                } else {
+                    Text(
+                        text = if (strings.isHindi) "माता-पिता ऐप लिंक उपलब्ध नहीं" else "Parent app link pending",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

@@ -107,6 +107,7 @@ import com.example.ui.design.ScreenScaffold
 import com.example.ui.design.SecondaryButton
 import com.example.ui.design.SectionHeader
 import com.example.ui.design.TextActionButton
+import com.example.ui.design.TransportUiPattern
 import com.example.ui.design.UiPreferencesStore
 import com.example.ui.design.performLightHapticIfEnabled
 import kotlinx.coroutines.launch
@@ -294,6 +295,37 @@ fun SettingsScreen(
                                 label = { Text(strings.str(R.string.theme_dark), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                 modifier = Modifier.heightIn(min = 48.dp).chipA11y(prefs.themeMode == AppThemeMode.DARK, selLabel, notSelLabel)
                             )
+                        }
+
+                        val currentUiPattern by UiPreferencesStore.rememberUiPattern(context)
+                        Text(
+                            text = if (strings.isHindi) "सूट UI स्टाइल पैटर्न" else "Suite UI Pattern",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                        ) {
+                            TransportUiPattern.entries.forEach { pattern ->
+                                val isSel = currentUiPattern == pattern
+                                FilterChip(
+                                    selected = isSel,
+                                    onClick = { UiPreferencesStore.setUiPattern(context, pattern) },
+                                    label = {
+                                        Text(
+                                            text = if (strings.isHindi) pattern.labelHi else pattern.labelEn,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .chipA11y(isSel, selLabel, notSelLabel)
+                                        .appTestTag("transport_ui_pattern_${pattern.wireValue}")
+                                )
+                            }
                         }
                     }
 

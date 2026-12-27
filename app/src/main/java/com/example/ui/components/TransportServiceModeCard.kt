@@ -44,6 +44,8 @@ fun TransportServiceModeCard(
     totalBuses: Int = 0,
     totalStudents: Int = 0,
     showSlotGrouping: Boolean = true,
+    orgId: String = "",
+    routeLabel: String = "All Bus Routes",
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -148,6 +150,8 @@ fun TransportServiceModeCard(
             mode = mode,
             totalBuses = totalBuses,
             totalStudents = totalStudents,
+            orgId = orgId,
+            routeLabel = routeLabel,
             onDismiss = { showHubSheet = false }
         )
     }

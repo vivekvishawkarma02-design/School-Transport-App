@@ -197,6 +197,34 @@ fun DriverVehicleLogSheet(
                 modifier = Modifier.padding(top = DesignSpacing.xs)
             )
         } else {
+            val fuelCount = entries.count { it.category == "FUEL" }
+            val incidentCount = entries.count { it.category == "INCIDENT" }
+            val latestOdo = entries.firstOrNull { it.odometerKm.isNotBlank() }?.odometerKm
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+            ) {
+                StatusChip(
+                    text = if (strings.isHindi) "कुल लॉग: ${entries.size}" else "Total Logs: ${entries.size}",
+                    tone = StatusTone.INFO
+                )
+                StatusChip(
+                    text = if (strings.isHindi) "ईंधन: $fuelCount" else "Fuel: $fuelCount",
+                    tone = StatusTone.SUCCESS
+                )
+                if (incidentCount > 0) {
+                    StatusChip(
+                        text = if (strings.isHindi) "घटनाएँ: $incidentCount" else "Incidents: $incidentCount",
+                        tone = StatusTone.WARNING
+                    )
+                }
+                if (!latestOdo.isNullOrBlank()) {
+                    StatusChip(
+                        text = "Odo: $latestOdo km",
+                        tone = StatusTone.NEUTRAL
+                    )
+                }
+            }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
             Column(verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)) {
                 entries.take(5).forEachIndexed { idx, rec ->

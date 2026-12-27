@@ -73,6 +73,7 @@ import com.example.ui.LocalAppStrings
 import com.example.ui.components.appTestTag
 import com.example.ui.theme.LocalMotionPolicy
 import com.example.ui.theme.LocalTransportColors
+import com.example.ui.theme.LocalTransportUiPattern
 
 enum class StatusTone {
     SUCCESS,
@@ -94,7 +95,14 @@ fun InfoCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val transportColors = LocalTransportColors.current
-    val shape = RoundedCornerShape(DesignRadius.card)
+    val uiPattern = LocalTransportUiPattern.current
+    val resolvedRadius = when (uiPattern) {
+        TransportUiPattern.AURORA_GLASS -> DesignRadius.card
+        TransportUiPattern.CLEAN_PAPER -> 10.dp
+        TransportUiPattern.ROYAL_CAMPUS -> 14.dp
+    }
+    val strokeWidth = if (uiPattern == TransportUiPattern.ROYAL_CAMPUS) 1.25.dp else 1.dp
+    val shape = RoundedCornerShape(resolvedRadius)
     val baseModifier = modifier
         .fillMaxWidth()
         .widthIn(max = DesignTouch.maxContentWidth)
@@ -106,7 +114,7 @@ fun InfoCard(
         modifier = baseModifier,
         shape = shape,
         color = containerColor ?: transportColors.cardSurface,
-        border = BorderStroke(1.dp, borderColor ?: transportColors.cardBorder),
+        border = BorderStroke(strokeWidth, borderColor ?: transportColors.cardBorder),
         tonalElevation = DesignElevation.level1,
         shadowElevation = DesignElevation.level1
     ) {
@@ -127,11 +135,17 @@ fun StatCard(
     accentColor: Color = MaterialTheme.colorScheme.primary
 ) {
     val transportColors = LocalTransportColors.current
+    val uiPattern = LocalTransportUiPattern.current
+    val cardCorner = when (uiPattern) {
+        TransportUiPattern.AURORA_GLASS -> DesignRadius.card
+        TransportUiPattern.CLEAN_PAPER -> 10.dp
+        TransportUiPattern.ROYAL_CAMPUS -> 14.dp
+    }
     Surface(
         modifier = modifier.semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(DesignRadius.card),
+        shape = RoundedCornerShape(cardCorner),
         color = transportColors.cardSurface,
-        border = BorderStroke(1.dp, transportColors.cardBorder),
+        border = BorderStroke(if (uiPattern == TransportUiPattern.ROYAL_CAMPUS) 1.25.dp else 1.dp, transportColors.cardBorder),
         tonalElevation = DesignElevation.level1,
         shadowElevation = DesignElevation.level1
     ) {

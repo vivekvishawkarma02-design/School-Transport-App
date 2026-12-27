@@ -15,8 +15,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,6 +32,12 @@ import com.example.data.BoardingSyncDiagnostics
 import com.example.data.DataSourceKind
 import com.example.data.DriverAccessState
 import com.example.data.DriverUiDataState
+import com.example.data.TransportSuiteCloudSync
+import com.example.data.TransportSyncedPolicy
+import com.example.ui.design.StatusChip
+import com.example.ui.design.StatusTone
+import com.example.ui.design.TransportUiPattern
+import com.example.ui.design.UiPreferencesStore
 import com.example.data.TripHistoryDiagnostics
 import com.example.data.TripSessionState
 import com.example.domain.DriverChecksClassifier
@@ -117,7 +129,18 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val context = LocalContext.current
     val reportOpener = LocalReportProblemOpener.current
+    val activeOrgId = selectedBus?.orgId.orEmpty()
+    var syncedPolicy by remember(activeOrgId) { mutableStateOf(TransportSyncedPolicy()) }
+    LaunchedEffect(activeOrgId, isNetworkOnline) {
+        if (activeOrgId.isNotBlank() && isNetworkOnline) {
+            TransportSuiteCloudSync.fetchSuitePolicy(activeOrgId).onSuccess { remote ->
+                syncedPolicy = remote
+                UiPreferencesStore.setUiPattern(context, TransportUiPattern.fromWire(remote.uiPattern))
+            }
+        }
+    }
     val nowMs = timeProvider.nowMs()
     val showDemo = isDemoSource || dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO
     val screenState = mapHomeAndBusesState(
@@ -343,6 +366,14 @@ fun HomeScreen(
                 }
 
                 if (selectedBus != null) {
+                    if (syncedPolicy.announcementBanner.isNotBlank()) {
+                        item {
+                            StatusChip(
+                                text = syncedPolicy.announcementBanner,
+                                tone = StatusTone.INFO
+                            )
+                        }
+                    }
                     item {
                         BusSummaryHeaderCard(
                             bus = selectedBus,
@@ -421,7 +452,9 @@ fun HomeScreen(
                         TransportServiceModeCard(
                             totalBuses = dataState.buses.size,
                             totalStudents = selectedBus.childKeys.size,
-                            showSlotGrouping = true
+                            showSlotGrouping = true,
+                            orgId = selectedBus.orgId,
+                            routeLabel = selectedBus.routeName.ifBlank { selectedBus.busNumber }
                         )
                     }
                 }

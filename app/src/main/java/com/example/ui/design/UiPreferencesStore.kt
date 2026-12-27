@@ -271,6 +271,84 @@ object UiPreferencesStore {
         }
         return state
     }
+
+    private const val KEY_TRANSPORT_UI_PATTERN = "transport_ui_pattern"
+    private const val KEY_CHECKLIST_COMPLETED_IDS = "transport_checked_checklist_ids"
+
+    fun getUiPattern(context: Context): TransportUiPattern {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        return TransportUiPattern.fromWire(prefs.getString(KEY_TRANSPORT_UI_PATTERN, null))
+    }
+
+    fun setUiPattern(context: Context, pattern: TransportUiPattern) {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        prefs.edit().putString(KEY_TRANSPORT_UI_PATTERN, pattern.wireValue).apply()
+    }
+
+    @Composable
+    fun rememberUiPattern(
+        context: Context = LocalContext.current.applicationContext
+    ): MutableState<TransportUiPattern> {
+        val appContext = context.applicationContext
+        val state = remember(appContext) {
+            mutableStateOf(getUiPattern(appContext))
+        }
+        DisposableEffect(appContext) {
+            val prefs = appContext.getSharedPreferences(
+                DriverPreferences.PREFS_NAME,
+                Context.MODE_PRIVATE
+            )
+            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+                if (changedKey == null || changedKey == KEY_TRANSPORT_UI_PATTERN) {
+                    state.value = getUiPattern(appContext)
+                }
+            }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
+        return state
+    }
+
+    fun getCheckedChecklistIds(context: Context): Set<String> {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        return prefs.getStringSet(KEY_CHECKLIST_COMPLETED_IDS, emptySet())?.toSet().orEmpty()
+    }
+
+    fun toggleChecklistItem(context: Context, id: String) {
+        val clean = id.trim()
+        if (clean.isEmpty()) return
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        val cur = getCheckedChecklistIds(context)
+        val next = if (clean in cur) cur - clean else cur + clean
+        prefs.edit().putStringSet(KEY_CHECKLIST_COMPLETED_IDS, next).apply()
+    }
+}
+
+enum class TransportUiPattern(
+    val wireValue: String,
+    val labelEn: String,
+    val labelHi: String
+) {
+    AURORA_GLASS("AURORA_GLASS", "Aurora Glass", "ऑरोरा ग्लास"),
+    CLEAN_PAPER("CLEAN_PAPER", "Clean Paper", "क्लीन पेपर"),
+    ROYAL_CAMPUS("ROYAL_CAMPUS", "Royal Campus", "रॉयल कैंपस");
+
+    companion object {
+        fun fromWire(raw: String?): TransportUiPattern =
+            entries.firstOrNull { it.wireValue.equals(raw?.trim(), ignoreCase = true) } ?: AURORA_GLASS
+    }
 }
 
 @Composable

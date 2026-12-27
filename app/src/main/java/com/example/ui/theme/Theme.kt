@@ -13,12 +13,15 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.data.AppThemeMode
+import com.example.ui.design.TransportUiPattern
+import com.example.ui.design.UiPreferencesStore
 
 private val LightColorScheme = lightColorScheme(
     primary = LightPrimary,
@@ -134,6 +137,7 @@ val LocalTransportColors = staticCompositionLocalOf {
 }
 
 val LocalMotionPolicy = staticCompositionLocalOf { TransportMotionPolicy() }
+val LocalTransportUiPattern = staticCompositionLocalOf { TransportUiPattern.AURORA_GLASS }
 
 fun isLiquidGlassSupported(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
@@ -170,12 +174,42 @@ fun SchoolTransportTheme(
         AppThemeMode.DARK -> true
     }
     val context = LocalContext.current
-    val useGlass = remember(context) { isLiquidGlassSupported(context) }
+    val uiPattern by UiPreferencesStore.rememberUiPattern(context)
+    val useGlass = remember(context, uiPattern) {
+        isLiquidGlassSupported(context) && uiPattern != TransportUiPattern.CLEAN_PAPER
+    }
     val motionPolicy = remember(context) { readMotionPolicy(context) }
     val typography = remember(isHindi) { transportTypography(isHindi) }
+    val resolvedShapes = remember(uiPattern) {
+        when (uiPattern) {
+            TransportUiPattern.AURORA_GLASS -> TransportShapes
+            TransportUiPattern.CLEAN_PAPER -> Shapes(
+                small = RoundedCornerShape(6.dp),
+                medium = RoundedCornerShape(10.dp),
+                large = RoundedCornerShape(12.dp),
+                extraLarge = RoundedCornerShape(16.dp)
+            )
+            TransportUiPattern.ROYAL_CAMPUS -> Shapes(
+                small = RoundedCornerShape(10.dp),
+                medium = RoundedCornerShape(12.dp),
+                large = RoundedCornerShape(16.dp),
+                extraLarge = RoundedCornerShape(22.dp)
+            )
+        }
+    }
 
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    val extended = remember(darkTheme, useGlass) {
+    val extended = remember(darkTheme, useGlass, uiPattern) {
+        val patternBorderDark = when (uiPattern) {
+            TransportUiPattern.ROYAL_CAMPUS -> Color(0xFFD9B25F)
+            TransportUiPattern.CLEAN_PAPER -> Color(0xFF475569)
+            TransportUiPattern.AURORA_GLASS -> if (useGlass) GlassBorderDark else SolidBorderDark
+        }
+        val patternBorderLight = when (uiPattern) {
+            TransportUiPattern.ROYAL_CAMPUS -> Color(0xFFB48228)
+            TransportUiPattern.CLEAN_PAPER -> Color(0xFF94A3B8)
+            TransportUiPattern.AURORA_GLASS -> if (useGlass) GlassBorderLight else SolidBorderLight
+        }
         if (darkTheme) {
             TransportExtendedColors(
                 success = SuccessDark,
@@ -191,9 +225,9 @@ fun SchoolTransportTheme(
                 infoContainer = InfoContainerDark,
                 onInfoContainer = OnInfoContainerDark,
                 cardSurface = if (useGlass) GlassSurfaceDark else SolidSurfaceDark,
-                cardBorder = if (useGlass) GlassBorderDark else SolidBorderDark,
+                cardBorder = patternBorderDark,
                 floatingBarSurface = if (useGlass) GlassSurfaceDark else SolidSurfaceDark,
-                floatingBarBorder = if (useGlass) GlassBorderDark else SolidBorderDark,
+                floatingBarBorder = patternBorderDark,
                 useLiquidGlass = useGlass,
                 isDark = true
             )
@@ -212,9 +246,9 @@ fun SchoolTransportTheme(
                 infoContainer = InfoContainerLight,
                 onInfoContainer = OnInfoContainerLight,
                 cardSurface = if (useGlass) GlassSurfaceLight else SolidSurfaceLight,
-                cardBorder = if (useGlass) GlassBorderLight else SolidBorderLight,
+                cardBorder = patternBorderLight,
                 floatingBarSurface = if (useGlass) GlassSurfaceLight else SolidSurfaceLight,
-                floatingBarBorder = if (useGlass) GlassBorderLight else SolidBorderLight,
+                floatingBarBorder = patternBorderLight,
                 useLiquidGlass = useGlass,
                 isDark = false
             )
@@ -223,12 +257,13 @@ fun SchoolTransportTheme(
 
     CompositionLocalProvider(
         LocalTransportColors provides extended,
-        LocalMotionPolicy provides motionPolicy
+        LocalMotionPolicy provides motionPolicy,
+        LocalTransportUiPattern provides uiPattern
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,
-            shapes = TransportShapes,
+            shapes = resolvedShapes,
             content = content
         )
     }
