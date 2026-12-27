@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -247,6 +248,45 @@ fun BoardingScreen(
                 backTestTag = "boarding_back_button",
                 showDemoChip = state.isDemoMode,
                 actions = {
+                    if (state.sections.any { it.students.isNotEmpty() }) {
+                        IconButton(
+                            onClick = {
+                                val manifestText = buildString {
+                                    appendLine("${state.busName.ifBlank { "School Bus" }} - ${state.shift.name} Manifest")
+                                    appendLine(
+                                        "Boarded: ${state.counters.boarded} | Dropped: ${state.counters.dropped} | Waiting: ${state.counters.waiting} | Absent: ${state.counters.absent}"
+                                    )
+                                    state.sections.forEach { sec ->
+                                        if (sec.students.isNotEmpty()) {
+                                            appendLine("\n# Stop ${sec.stop.order}: ${sec.stop.stopName} (${sec.stop.plannedTime.orEmpty()})")
+                                            sec.students.forEach { st ->
+                                                val stStatus = state.records[st.childKey]?.status ?: BoardingStatus.WAITING
+                                                appendLine("- ${st.childName} (${st.className} ${st.section}): ${stStatus.name}")
+                                            }
+                                        }
+                                    }
+                                }.trim()
+                                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_SUBJECT, "${state.busName} Boarding Manifest")
+                                    putExtra(android.content.Intent.EXTRA_TEXT, manifestText)
+                                }
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent.createChooser(intent, strings.str(R.string.boarding_share_manifest))
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .appTestTag("boarding_share_manifest_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = strings.str(R.string.boarding_share_manifest)
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = onRefresh,
                         modifier = Modifier
@@ -433,62 +473,30 @@ fun BoardingScreen(
                             modifier = Modifier.appTestTag("boarding_counters_text")
                         )
 
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf(
-                                BoardingStatusFilter.ALL to R.string.boarding_filter_all,
-                                BoardingStatusFilter.WAITING to R.string.boarding_filter_waiting,
-                                BoardingStatusFilter.BOARDED to R.string.boarding_filter_boarded,
-                                BoardingStatusFilter.ABSENT to R.string.boarding_filter_absent
-                            ).forEach { (filterOption, resId) ->
-                                FilterChip(
-                                    selected = statusFilter == filterOption,
-                                    onClick = { statusFilter = filterOption },
-                                    label = { Text(strings.str(resId), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .appTestTag("boarding_status_filter_${filterOption.name.lowercase()}")
-                                )
+                        if (state.sections.sumOf { it.students.size } > 1 || statusFilter != BoardingStatusFilter.ALL) {
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                items(
+                                    items = listOf(
+                                        BoardingStatusFilter.ALL to R.string.boarding_filter_all,
+                                        BoardingStatusFilter.WAITING to R.string.boarding_filter_waiting,
+                                        BoardingStatusFilter.BOARDED to R.string.boarding_filter_boarded,
+                                        BoardingStatusFilter.ABSENT to R.string.boarding_filter_absent
+                                    ),
+                                    key = { it.first.name }
+                                ) { (filterOption, resId) ->
+                                    FilterChip(
+                                        selected = statusFilter == filterOption,
+                                        onClick = { statusFilter = filterOption },
+                                        label = { Text(strings.str(resId), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .appTestTag("boarding_status_filter_${filterOption.name.lowercase()}")
+                                    )
+                                }
                             }
-                        }
-
-                        if (state.sections.any { it.students.isNotEmpty() }) {
-                            SecondaryButton(
-                                text = strings.str(R.string.boarding_share_manifest),
-                                onClick = {
-                                    val manifestText = buildString {
-                                        appendLine("${state.busName.ifBlank { "School Bus" }} - ${state.shift.name} Manifest")
-                                        appendLine(
-                                            "Boarded: ${state.counters.boarded} | Dropped: ${state.counters.dropped} | Waiting: ${state.counters.waiting} | Absent: ${state.counters.absent}"
-                                        )
-                                        state.sections.forEach { sec ->
-                                            if (sec.students.isNotEmpty()) {
-                                                appendLine("\n# Stop ${sec.stop.order}: ${sec.stop.stopName} (${sec.stop.plannedTime.orEmpty()})")
-                                                sec.students.forEach { st ->
-                                                    val stStatus = state.records[st.childKey]?.status ?: BoardingStatus.WAITING
-                                                    appendLine("- ${st.childName} (${st.className} ${st.section}): ${stStatus.name}")
-                                                }
-                                            }
-                                        }
-                                    }.trim()
-                                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(android.content.Intent.EXTRA_SUBJECT, "${state.busName} Boarding Manifest")
-                                        putExtra(android.content.Intent.EXTRA_TEXT, manifestText)
-                                    }
-                                    runCatching {
-                                        context.startActivity(
-                                            android.content.Intent.createChooser(intent, strings.str(R.string.boarding_share_manifest))
-                                        )
-                                    }
-                                },
-                                leadingIcon = Icons.Rounded.Share,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .appTestTag("boarding_share_manifest_button")
-                            )
                         }
 
                         if ((state.syncDiagnostics.failedCount > 0 || state.syncDiagnostics.pendingCount > 0) &&

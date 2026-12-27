@@ -1,5 +1,9 @@
 package com.example
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
@@ -346,16 +350,20 @@ class TransportStudentCardAndTokensTest {
         composeRule.setContent {
             ProvideAppLanguage(AppLanguage.ENGLISH) {
                 SchoolTransportTheme {
-                    com.example.ui.components.ComplianceVaultCard(
-                        bus = partialBus,
-                        nowMs = 1798360000000L
-                    )
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState())
+                    ) {
+                        com.example.ui.components.ComplianceVaultCard(
+                            bus = partialBus,
+                            nowMs = 1798360000000L
+                        )
+                    }
                 }
             }
         }
-        composeRule.onNodeWithTag("vehicle_checks_card").assertIsDisplayed()
-        composeRule.onNodeWithTag("driver_checks_card").assertIsDisplayed()
-        composeRule.onNodeWithText("Driving Licence").assertIsDisplayed()
-        composeRule.onNodeWithTag("compliance_share_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("vehicle_checks_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("driver_checks_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Driving Licence").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("compliance_share_button").performScrollTo().assertIsDisplayed()
     }
 }
