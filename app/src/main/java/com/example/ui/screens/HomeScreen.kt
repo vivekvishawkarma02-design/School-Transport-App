@@ -454,7 +454,7 @@ fun HomeScreen(
                             totalStudents = selectedBus.childKeys.size,
                             showSlotGrouping = true,
                             orgId = selectedBus.orgId,
-                            routeLabel = selectedBus.routeName.ifBlank { selectedBus.busNumber }
+                            routeLabel = selectedBus.busName.ifBlank { selectedBus.busNumber }
                         )
                     }
                 }
