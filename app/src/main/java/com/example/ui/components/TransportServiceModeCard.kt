@@ -135,39 +135,39 @@ fun TransportServiceModeCard(
                         }
                     }
                 }
-            }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
-                verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
-            ) {
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        hubInitialTab = 1
-                        showHubSheet = true
-                    },
-                    label = { Text(if (strings.isHindi) "प्री-ट्रिप चेकलिस्ट" else "Checklists") },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        hubInitialTab = 2
-                        showHubSheet = true
-                    },
-                    label = { Text(if (strings.isHindi) "डिस्पैच चैट" else "Dispatch Chat") },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        hubInitialTab = 3
-                        showHubSheet = true
-                    },
-                    label = { Text(if (strings.isHindi) "AI व वीडियो" else "AI & Video") },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                ) {
+                    FilterChip(
+                        selected = false,
+                        onClick = {
+                            hubInitialTab = 1
+                            showHubSheet = true
+                        },
+                        label = { Text(if (strings.isHindi) "प्री-ट्रिप चेकलिस्ट" else "Checklists") },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                    FilterChip(
+                        selected = false,
+                        onClick = {
+                            hubInitialTab = 2
+                            showHubSheet = true
+                        },
+                        label = { Text(if (strings.isHindi) "डिस्पैच चैट" else "Dispatch Chat") },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                    FilterChip(
+                        selected = false,
+                        onClick = {
+                            hubInitialTab = 3
+                            showHubSheet = true
+                        },
+                        label = { Text(if (strings.isHindi) "AI व वीडियो" else "AI & Video") },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
             }
 
             SecondaryButton(
