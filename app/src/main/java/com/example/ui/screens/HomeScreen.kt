@@ -50,6 +50,7 @@ import com.example.ui.components.LocalReportProblemOpener
 import com.example.ui.components.RemovedBusNoticeCard
 import com.example.ui.components.RewardedTripGateDialog
 import com.example.ui.components.RoutesSection
+import com.example.ui.components.TransportServiceModeCard
 import com.example.ui.components.TripRecoveryCard
 import com.example.ui.components.VehicleChecksCard
 import com.example.ui.components.VehiclePlanNoticesCard

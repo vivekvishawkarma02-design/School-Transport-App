@@ -49,6 +49,7 @@ import com.example.data.GoogleSignInOutcome
 import com.example.ui.LocalAppStrings
 import com.example.ui.components.LogoLoadingCard
 import com.example.ui.components.TransportBackdrop
+import com.example.ui.components.TransportServiceModeCard
 import com.example.ui.components.appTestTag
 import com.example.ui.design.DesignRadius
 import com.example.ui.design.DesignSpacing
