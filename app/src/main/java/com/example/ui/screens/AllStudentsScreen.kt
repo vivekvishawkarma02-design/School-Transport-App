@@ -360,7 +360,7 @@ fun AllStudentsScreen(
                                         allEntries.take(60).forEachIndexed { idx, entry ->
                                             val st = entry.student
                                             val linkTag = if ((st.guardianCount ?: 0) > 0) "Linked" else "Pending"
-                                            appendLine("${idx + 1}. ${st.childName} (Class ${st.className}-${st.section}) · ${entry.stopLabels.joinToString(", ")} [$linkTag]")
+                                            appendLine("${idx + 1}. ${st.childName} (Class ${st.className}-${st.section}) · ${entry.stopInfo} [$linkTag]")
                                         }
                                     }
                                     runCatching {
