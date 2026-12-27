@@ -287,9 +287,11 @@ class TransportStudentCardAndTokensTest {
                 }
             }
         }
+        composeRule.onNodeWithTag("stop_detail_screen")
+            .performScrollToNode(hasTestTag("stop_gps_status_chip"))
         composeRule.onNodeWithTag("stop_gps_status_chip").assertIsDisplayed()
-        composeRule.onNodeWithTag("stop_open_maps_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("stop_notify_delay_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("stop_open_maps_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("stop_notify_delay_button").performScrollTo().assertIsDisplayed()
     }
 
     @Test

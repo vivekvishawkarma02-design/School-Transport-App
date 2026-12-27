@@ -150,6 +150,65 @@ fun StopDetailScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                    val totalAtStop = stop?.students?.size ?: 0
+                    FormField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = strings.str(R.string.search_students_hint),
+                        supportingText = if (query.isNotBlank() && totalAtStop > 0) {
+                            strings.str(R.string.students_showing_count_fmt, filteredStudents.size, totalAtStop)
+                        } else null,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null /* decorative */) },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { query = "" },
+                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Clear,
+                                        contentDescription = strings.str(R.string.action_clear)
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.appTestTag("stop_student_search_input")
+                    )
+                }
+            }
+
+            if (stop == null || stop.students.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = Icons.Rounded.Groups,
+                        title = strings.str(R.string.stop_detail_title),
+                        message = strings.str(R.string.no_students_at_stop)
+                    )
+                }
+            } else if (filteredStudents.isEmpty()) {
+                item {
+                    EmptyState(
+                        icon = Icons.Rounded.Search,
+                        title = strings.str(R.string.all_students_empty_search_title),
+                        message = strings.str(R.string.no_matching_students),
+                        actionLabel = strings.str(R.string.action_clear),
+                        onAction = { query = "" }
+                    )
+                }
+            } else {
+                items(
+                    items = filteredStudents,
+                    key = { "${it.childKey}_${it.childName}" }
+                ) { student ->
+                    StudentReadOnlyCard(student = student)
+                }
+            }
+
+            if (stop != null) {
+                item(key = "stop_gps_and_dispatch") {
+                    InfoCard {
                         StatusChip(
                             text = if (stop.hasCoordinates) {
                                 if (strings.isHindi) "GPS निर्देशांक उपलब्ध" else "GPS Mapped"
@@ -229,58 +288,6 @@ fun StopDetailScreen(
                             )
                         }
                     }
-                    val totalAtStop = stop?.students?.size ?: 0
-                    FormField(
-                        value = query,
-                        onValueChange = { query = it },
-                        label = strings.str(R.string.search_students_hint),
-                        supportingText = if (query.isNotBlank() && totalAtStop > 0) {
-                            strings.str(R.string.students_showing_count_fmt, filteredStudents.size, totalAtStop)
-                        } else null,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null /* decorative */) },
-                        trailingIcon = {
-                            if (query.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { query = "" },
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Clear,
-                                        contentDescription = strings.str(R.string.action_clear)
-                                    )
-                                }
-                            }
-                        },
-                        modifier = Modifier.appTestTag("stop_student_search_input")
-                    )
-                }
-            }
-
-            if (stop == null || stop.students.isEmpty()) {
-                item {
-                    EmptyState(
-                        icon = Icons.Rounded.Groups,
-                        title = strings.str(R.string.stop_detail_title),
-                        message = strings.str(R.string.no_students_at_stop)
-                    )
-                }
-            } else if (filteredStudents.isEmpty()) {
-                item {
-                    EmptyState(
-                        icon = Icons.Rounded.Search,
-                        title = strings.str(R.string.all_students_empty_search_title),
-                        message = strings.str(R.string.no_matching_students),
-                        actionLabel = strings.str(R.string.action_clear),
-                        onAction = { query = "" }
-                    )
-                }
-            } else {
-                items(
-                    items = filteredStudents,
-                    key = { "${it.childKey}_${it.childName}" }
-                ) { student ->
-                    StudentReadOnlyCard(student = student)
                 }
             }
 

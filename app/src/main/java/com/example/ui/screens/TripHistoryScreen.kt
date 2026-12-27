@@ -487,31 +487,6 @@ fun TripHistoryDetailScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    SecondaryButton(
-                        text = if (strings.isHindi) "ट्रिप रिपोर्ट शेयर करें" else "Share Trip Detail",
-                        leadingIcon = Icons.Rounded.Share,
-                        onClick = {
-                            val detailText = buildString {
-                                appendLine("${busName.ifBlank { trip.busKey }} — Trip Report")
-                                appendLine("Date: ${trip.date} ($shiftLabel)")
-                                appendLine("Time: ${IstDateClassifier.formatIstTime(trip.startedAtMs)} – ${IstDateClassifier.formatIstTime(trip.endedAtMs)}")
-                                appendLine("Duration: ${trip.durationMinutes} min | Distance: ${"%.1f".format(trip.distanceKm)} km")
-                                appendLine("Students: Boarded ${trip.boardedCount}, Dropped ${trip.droppedCount}, Absent ${trip.absentCount}")
-                                if (trip.stopsReached.isNotEmpty()) {
-                                    appendLine("Stops Reached: ${trip.stopsReached.joinToString { stopNamesByOrder[it.order] ?: "#${it.order}" }}")
-                                }
-                            }
-                            runCatching {
-                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Trip Report - ${trip.date}")
-                                    putExtra(Intent.EXTRA_TEXT, detailText)
-                                }
-                                detailContext.startActivity(Intent.createChooser(sendIntent, null))
-                            }
-                        },
-                        modifier = Modifier.appTestTag("trip_history_detail_share_button")
-                    )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                     if (stackStats) {
                         Column(
@@ -613,6 +588,43 @@ fun TripHistoryDetailScreen(
                             }
                         }
                     }
+                }
+            }
+
+            item {
+                val shiftLabelBottom = if (trip.shift == RouteShift.EVENING) {
+                    strings.str(R.string.shift_evening)
+                } else {
+                    strings.str(R.string.shift_morning)
+                }
+                InfoCard {
+                    SecondaryButton(
+                        text = if (strings.isHindi) "ट्रिप रिपोर्ट शेयर करें" else "Share Trip Detail",
+                        leadingIcon = Icons.Rounded.Share,
+                        onClick = {
+                            val detailText = buildString {
+                                appendLine("${busName.ifBlank { trip.busKey }} — Trip Report")
+                                appendLine("Date: ${trip.date} ($shiftLabelBottom)")
+                                appendLine("Time: ${IstDateClassifier.formatIstTime(trip.startedAtMs)} – ${IstDateClassifier.formatIstTime(trip.endedAtMs)}")
+                                appendLine("Duration: ${trip.durationMinutes} min | Distance: ${"%.1f".format(trip.distanceKm)} km")
+                                appendLine("Students: Boarded ${trip.boardedCount}, Dropped ${trip.droppedCount}, Absent ${trip.absentCount}")
+                                if (trip.stopsReached.isNotEmpty()) {
+                                    appendLine("Stops Reached: ${trip.stopsReached.joinToString { stopNamesByOrder[it.order] ?: "#${it.order}" }}")
+                                }
+                            }
+                            runCatching {
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "Trip Report - ${trip.date}")
+                                    putExtra(Intent.EXTRA_TEXT, detailText)
+                                }
+                                detailContext.startActivity(Intent.createChooser(sendIntent, null))
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("trip_history_detail_share_button")
+                    )
                 }
             }
         }
