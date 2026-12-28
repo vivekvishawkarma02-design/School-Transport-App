@@ -1100,12 +1100,12 @@ class ComposeScreensTest {
                 SchoolTransportTheme(themeMode = AppThemeMode.LIGHT) {
                     ProvideAppLanguage(language = AppLanguage.HINDI) {
                         Surface(modifier = Modifier.width(320.dp).height(260.dp)) {
-                            FeedbackHost(
-                                controller = controller,
-                                isTripRunning = false,
-                                bottomInsetPadding = 16.dp
-                            ) {
-                                Box(modifier = Modifier.fillMaxSize())
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                FeedbackHost(
+                                    controller = controller,
+                                    isTripRunning = false,
+                                    bottomInsetPadding = 16.dp
+                                )
                             }
                         }
                     }
