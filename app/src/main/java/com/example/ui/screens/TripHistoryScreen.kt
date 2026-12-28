@@ -229,9 +229,14 @@ fun TripHistoryScreen(
                         val totalDistanceKm = remember(filteredTrips) { filteredTrips.sumOf { it.distanceKm } }
                         val totalBoarded = remember(filteredTrips) { filteredTrips.sumOf { it.boardedCount } }
                         InfoCard(modifier = Modifier.appTestTag("trip_history_fleet_summary_card")) {
-                            DriverFleetStatsBarCard(
-                                trips = filteredTrips,
-                                isHindi = strings.isHindi
+                            Text(
+                                text = if (strings.isHindi) {
+                                    "फ्लीट लॉग रजिस्टर: ${filteredTrips.size} ट्रिप · ${"%.1f".format(totalDistanceKm)} किमी · $totalBoarded बोर्डिंग"
+                                } else {
+                                    "Fleet Register: ${filteredTrips.size} trip(s) · ${"%.1f".format(totalDistanceKm)} km · $totalBoarded boarded"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
                             )
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
@@ -255,12 +260,6 @@ fun TripHistoryScreen(
                                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
                                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                             ) {
-                                SecondaryButton(
-                                    text = strings.str(R.string.vehicle_log_button),
-                                    leadingIcon = Icons.Rounded.Speed,
-                                    onClick = { showVehicleLogs = true },
-                                    modifier = Modifier.appTestTag("trip_history_open_logs_button")
-                                )
                                 if (filteredTrips.isNotEmpty()) {
                                     SecondaryButton(
                                         text = if (strings.isHindi) "ट्रिप रजिस्टर शेयर करें" else "Share Trip Register",
@@ -286,6 +285,12 @@ fun TripHistoryScreen(
                                         modifier = Modifier.appTestTag("trip_history_share_register_button")
                                     )
                                 }
+                                SecondaryButton(
+                                    text = strings.str(R.string.vehicle_log_button),
+                                    leadingIcon = Icons.Rounded.Speed,
+                                    onClick = { showVehicleLogs = true },
+                                    modifier = Modifier.appTestTag("trip_history_open_logs_button")
+                                )
                             }
                         }
                     }
@@ -451,6 +456,14 @@ fun TripHistoryScreen(
                             }
                         }
                     }
+                    }
+                    if (filteredTrips.isNotEmpty()) {
+                        item(key = "fleet_kpi_stats_card") {
+                            DriverFleetStatsBarCard(
+                                trips = filteredTrips,
+                                isHindi = strings.isHindi
+                            )
+                        }
                     }
                 }
             }
@@ -626,6 +639,14 @@ fun TripHistoryDetailScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                        }
+                    }
+                    if (filteredTrips.isNotEmpty()) {
+                        item(key = "fleet_kpi_stats_card") {
+                            DriverFleetStatsBarCard(
+                                trips = filteredTrips,
+                                isHindi = strings.isHindi
+                            )
                         }
                     }
                 }

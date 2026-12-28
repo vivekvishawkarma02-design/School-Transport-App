@@ -904,32 +904,23 @@ private fun StopBoardingCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() }
                     )
-                    if (!section.stop.plannedTime.isNullOrBlank()) {
-                        Text(
-                            text = section.stop.plannedTime,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
-                verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
-            ) {
-                if (isNearest) {
-                    StatusPill(
-                        text = strings.str(R.string.trip_nearest_stop_badge),
-                        icon = Icons.Rounded.GpsFixed,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    val stopMeta = listOfNotNull(
+                        section.stop.plannedTime?.takeIf { it.isNotBlank() },
+                        "$stopHandledCount/${section.students.size} · $stopLinkedCount linked"
+                    ).joinToString(" · ")
+                    Text(
+                        text = stopMeta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
+            }
+            if (isNearest) {
                 StatusPill(
-                    text = "$stopHandledCount/${section.students.size} · $stopLinkedCount linked",
-                    icon = Icons.Rounded.PeopleOutline,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = strings.str(R.string.trip_nearest_stop_badge),
+                    icon = Icons.Rounded.GpsFixed,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             }
         }
@@ -1097,9 +1088,14 @@ private fun BoardingStudentRow(
                     val rollPart = student.rollNo?.takeIf { it.isNotBlank() }?.let {
                         strings.str(R.string.roll_no_prefix, it)
                     }
+                    val guardians = student.guardianCount ?: 0
+                    val linkHint = if (guardians == 0) {
+                        if (strings.isHindi) "लिंक लंबित" else "Link pending"
+                    } else null
                     val metaLine = listOfNotNull(
                         classSection.takeIf { it.isNotBlank() },
-                        rollPart
+                        rollPart,
+                        linkHint
                     ).joinToString(" · ")
                     if (metaLine.isNotBlank()) {
                         Text(
@@ -1110,30 +1106,25 @@ private fun BoardingStudentRow(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    val guardians = student.guardianCount ?: 0
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PeopleOutline,
-                            contentDescription = null, // decorative
-                            tint = if (guardians > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = if (guardians > 0) {
-                                strings.str(R.string.boarding_guardian_linked_count, guardians)
-                            } else if (strings.isHindi) {
-                                "माता-पिता ऐप लिंक लंबित"
-                            } else {
-                                "Parent link pending"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (guardians > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    if (guardians > 0) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PeopleOutline,
+                                contentDescription = null, // decorative
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = strings.str(R.string.boarding_guardian_linked_count, guardians),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
