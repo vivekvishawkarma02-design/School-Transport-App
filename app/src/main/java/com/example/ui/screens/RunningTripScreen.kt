@@ -795,7 +795,6 @@ fun RunningTripScreen(
                     item {
                         val effectiveReached = remember(
                             tripState.manualStopOrdersReached,
-                            tripState.stopsReachedCount,
                             tripState.nearestStopOrder,
                             tripState.stops
                         ) {
