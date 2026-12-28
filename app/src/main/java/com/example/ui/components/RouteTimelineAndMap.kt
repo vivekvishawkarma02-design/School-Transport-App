@@ -29,6 +29,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.model.BusStop
@@ -118,10 +120,16 @@ fun RouteMapCanvasCard(
                 )
             }
 
+            val mapSummaryCd = if (isHindi) {
+                "रूट मानचित्र: ${orderedStops.size} स्टॉप, ${reachedOrders.size} पूर्ण"
+            } else {
+                "Route map: ${orderedStops.size} stops, ${reachedOrders.size} reached"
+            }
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(86.dp),
+                    .height(86.dp)
+                    .semantics { contentDescription = mapSummaryCd },
             ) {
                 val padX = 22.dp.toPx()
                 val padY = 18.dp.toPx()

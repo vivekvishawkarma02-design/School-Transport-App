@@ -26,21 +26,37 @@ data class VehicleLogSummary(
 object VehicleLogAnalytics {
 
     private val numberRegex = Regex("""(\d+(?:\.\d+)?)""")
+    private val litrePairRegex = Regex("""(\d+(?:\.\d+)?)\s*(?:l|ltr|ltrs|litre|litres|liter|liters)\b""", RegexOption.IGNORE_CASE)
+    private val rupeePrefixRegex = Regex("""(?:₹|\brs\.?|\binr)\s*(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+    private val rupeeSuffixRegex = Regex("""(\d+(?:\.\d+)?)\s*(?:₹|\brs\.?|\binr)\b""", RegexOption.IGNORE_CASE)
 
-    data class ParsedAmount(val value: Double, val isLitres: Boolean, val isRupees: Boolean)
+    data class ParsedAmount(
+        val value: Double,
+        val isLitres: Boolean,
+        val isRupees: Boolean,
+        val litres: Double = if (isLitres) value else 0.0,
+        val rupees: Double = if (isRupees) value else 0.0,
+    )
 
     fun parseAmount(raw: String, category: String): ParsedAmount {
         val cleaned = raw.trim().replace(",", "")
         if (cleaned.isEmpty()) return ParsedAmount(0.0, isLitres = false, isRupees = false)
+        val litreMatch = litrePairRegex.find(cleaned)?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+        val rupeeMatch = (rupeePrefixRegex.find(cleaned) ?: rupeeSuffixRegex.find(cleaned))
+            ?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 }
+        if (litreMatch != null || rupeeMatch != null) {
+            return ParsedAmount(
+                value = rupeeMatch ?: litreMatch ?: 0.0,
+                isLitres = litreMatch != null,
+                isRupees = rupeeMatch != null,
+                litres = litreMatch ?: 0.0,
+                rupees = rupeeMatch ?: 0.0,
+            )
+        }
         val match = numberRegex.find(cleaned) ?: return ParsedAmount(0.0, isLitres = false, isRupees = false)
         val num = match.groupValues[1].toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
-        val lower = cleaned.lowercase(Locale.US)
-        val isLitreToken = lower.contains("l") && !lower.contains("toll")
-        val isRupeeToken = lower.contains("₹") || lower.contains("rs") || lower.contains("inr")
         val cat = category.uppercase(Locale.US)
         return when {
-            isRupeeToken -> ParsedAmount(num, isLitres = false, isRupees = true)
-            isLitreToken -> ParsedAmount(num, isLitres = true, isRupees = false)
             cat == "MAINTENANCE" || cat == "TOLL" -> ParsedAmount(num, isLitres = false, isRupees = true)
             cat == "FUEL" && num <= 200.0 -> ParsedAmount(num, isLitres = true, isRupees = false)
             cat == "FUEL" -> ParsedAmount(num, isLitres = false, isRupees = true)
@@ -62,11 +78,11 @@ object VehicleLogAnalytics {
             val parsed = parseAmount(entry.fuelOrAmount, entry.category)
             when (entry.category.uppercase(Locale.US)) {
                 "FUEL" -> {
-                    if (parsed.value > 0.0) {
-                        fuelAnySum += parsed.value
+                    if (parsed.litres > 0.0 || parsed.rupees > 0.0 || parsed.value > 0.0) {
+                        fuelAnySum += if (parsed.litres > 0.0) parsed.litres else parsed.value
                         fuelCount++
-                        if (parsed.isLitres) fuelLitres += parsed.value
-                        if (parsed.isRupees) fuelRupees += parsed.value
+                        fuelLitres += parsed.litres
+                        fuelRupees += parsed.rupees
                     }
                 }
                 "MAINTENANCE" -> maintenanceSum += parsed.value

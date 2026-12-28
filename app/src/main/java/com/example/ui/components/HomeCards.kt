@@ -190,7 +190,7 @@ fun HomeQuickStatsRow(
     val totalStops = remember(selectedBus) {
         selectedBus.routes.sumOf { it.stops.size }
     }
-    val lastTripValue = remember(lastTripSummary) {
+    val lastTripValue = remember(lastTripSummary, strings.isHindi) {
         if (lastTripSummary == null) {
             strings.str(R.string.home_stat_no_trip_yet)
         } else {
@@ -415,13 +415,21 @@ fun BusSummaryHeaderCard(
             }
             if (compCounts.expiredCount > 0) {
                 StatusChip(
-                    text = "${compCounts.expiredCount} Docs Expired",
+                    text = if (strings.isHindi) {
+                        "${compCounts.expiredCount} दस्तावेज़ समाप्त"
+                    } else {
+                        "${compCounts.expiredCount} Docs Expired"
+                    },
                     icon = Icons.Rounded.WarningAmber,
                     tone = StatusTone.ERROR
                 )
             } else if (compCounts.expiringSoonCount > 0) {
                 StatusChip(
-                    text = "${compCounts.expiringSoonCount} Docs Due Soon",
+                    text = if (strings.isHindi) {
+                        "${compCounts.expiringSoonCount} दस्तावेज़ जल्द समाप्त"
+                    } else {
+                        "${compCounts.expiringSoonCount} Docs Due Soon"
+                    },
                     icon = Icons.Rounded.WarningAmber,
                     tone = StatusTone.WARNING
                 )

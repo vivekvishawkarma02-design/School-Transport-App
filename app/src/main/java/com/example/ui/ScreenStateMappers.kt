@@ -124,7 +124,8 @@ fun mapAllStudentsState(
     isDemoSource: Boolean = false,
     errorCode: String? = null,
     isPausedForAccess: Boolean = false,
-    failureCode: LinkErrorCode? = null
+    failureCode: LinkErrorCode? = null,
+    hasActiveFilter: Boolean = query.isNotBlank()
 ): ScreenState {
     if (isLoading && selectedBus == null) {
         return ScreenState.Loading
@@ -155,7 +156,7 @@ fun mapAllStudentsState(
     }
 
     if (filteredStudentCount == 0) {
-        val reason = if (query.isNotBlank() && totalStudentCount > 0) {
+        val reason = if ((query.isNotBlank() || hasActiveFilter) && totalStudentCount > 0) {
             EmptyReason.NO_SEARCH_MATCH
         } else {
             EmptyReason.NO_STUDENTS_ON_BUS

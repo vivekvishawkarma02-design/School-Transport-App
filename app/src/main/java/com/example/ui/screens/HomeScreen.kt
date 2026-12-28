@@ -422,22 +422,22 @@ fun HomeScreen(
 
                     item {
                         val todayIso = remember(nowMs) { IstDateClassifier.todayIst(nowMs).toIsoString() }
-                        val vehicleChecks = remember(selectedBus.vehicleChecks, nowMs) {
-                            VehicleExpiryClassifier.classifyAll(selectedBus.vehicleChecks, nowMs)
+                        val allChecks = remember(selectedBus.vehicleChecks, selectedBus.driverChecks, nowMs) {
+                            VehicleExpiryClassifier.classifyAll(selectedBus.vehicleChecks + selectedBus.driverChecks, nowMs)
                         }
-                        val validChecksCount = vehicleChecks.count { it.severity != ExpirySeverity.EXPIRED }
+                        val validChecksCount = allChecks.count { it.severity != ExpirySeverity.EXPIRED }
                         val sweepDone = remember(context, selectedBus.busKey, todayIso) {
                             UiPreferencesStore.getPostTripSweep(context, selectedBus.busKey, todayIso).isComplete
                         }
                         val readinessSnapshot = remember(
                             validChecksCount,
-                            vehicleChecks.size,
+                            allChecks.size,
                             selectedBus.routes,
                             sweepDone
                         ) {
                             StopEtaAndSafetyEngine.computeSafetyReadiness(
                                 validChecks = validChecksCount,
-                                totalChecks = vehicleChecks.size,
+                                totalChecks = allChecks.size,
                                 routeCount = selectedBus.routes.size,
                                 stopsCount = selectedBus.routes.sumOf { it.stops.size },
                                 sweepComplete = sweepDone,

@@ -129,7 +129,7 @@ object StopEtaAndSafetyEngine {
         val safeStops = stopsCount.coerceAtLeast(0)
         val hasRoute = routeCount > 0 && safeStops > 0
 
-        val checksScore = if (safeTotalChecks == 0) 60 else ((safeValidChecks * 60.0) / safeTotalChecks).roundToInt()
+        val checksScore = if (safeTotalChecks == 0) 0 else ((safeValidChecks * 60.0) / safeTotalChecks).roundToInt()
         val routeScore = if (hasRoute) 20 else 0
         val sweepScore = if (sweepComplete) 20 else 0
         return SafetyReadinessSnapshot(

@@ -182,7 +182,8 @@ fun AllStudentsScreen(
         isDemoSource = isDemoSource,
         errorCode = errorCode,
         isPausedForAccess = isPausedForAccess,
-        failureCode = failureCode
+        failureCode = failureCode,
+        hasActiveFilter = query.isNotBlank() || onlyLinkPending || (hasMultipleShifts && selectedShiftFilter != "ALL")
     )
 
     ScreenScaffold(
@@ -486,6 +487,7 @@ fun AllStudentsScreen(
                             onAction = {
                                 query = ""
                                 selectedShiftFilter = "ALL"
+                                onlyLinkPending = false
                             },
                             actionTestTag = "all_students_clear_search_button",
                             modifier = Modifier.appTestTag("all_students_empty_search_card")

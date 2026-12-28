@@ -315,12 +315,16 @@ fun DriverSafetyReadinessCard(
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
         ) {
             StatusChip(
-                text = if (strings.isHindi) {
-                    "कागज़ात: ${snapshot.checksReady}/${snapshot.checksTotal}"
-                } else {
-                    "Checks: ${snapshot.checksReady}/${snapshot.checksTotal}"
+                text = when {
+                    snapshot.checksTotal == 0 -> if (strings.isHindi) "कागज़ात जोड़ना शेष" else "Checks Unset"
+                    strings.isHindi -> "कागज़ात: ${snapshot.checksReady}/${snapshot.checksTotal}"
+                    else -> "Checks: ${snapshot.checksReady}/${snapshot.checksTotal}"
                 },
-                tone = if (snapshot.checksTotal == 0 || snapshot.checksReady == snapshot.checksTotal) StatusTone.SUCCESS else StatusTone.WARNING,
+                tone = when {
+                    snapshot.checksTotal == 0 -> StatusTone.NEUTRAL
+                    snapshot.checksReady == snapshot.checksTotal -> StatusTone.SUCCESS
+                    else -> StatusTone.WARNING
+                },
             )
             StatusChip(
                 text = if (snapshot.hasAssignedRoute) {

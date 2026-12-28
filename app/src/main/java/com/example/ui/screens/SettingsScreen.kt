@@ -51,11 +51,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -171,8 +175,18 @@ fun SettingsScreen(
 
     var flagSecureEnabled by UiPreferencesStore.rememberFlagSecureEnabled(context)
     var crashlyticsEnabled by UiPreferencesStore.rememberCrashlyticsEnabled(context)
-    val isBatteryUnrestricted = remember(context) {
-        DeviceLocationHelpers.isIgnoringBatteryOptimizations(context)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isBatteryUnrestricted by remember(context) {
+        mutableStateOf(DeviceLocationHelpers.isIgnoringBatteryOptimizations(context))
+    }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isBatteryUnrestricted = DeviceLocationHelpers.isIgnoringBatteryOptimizations(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val canUseDeviceAuth = remember(context) {

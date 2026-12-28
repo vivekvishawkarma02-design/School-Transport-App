@@ -79,7 +79,7 @@ fun DriverOfflineGameAndCommunitySheet(
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val coroutineScope = rememberCoroutineScope()
-    var activeTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
+    var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
     var policy by remember(orgId) { mutableStateOf(TransportSyncedPolicy()) }
     var checklists by remember(orgId) {
         mutableStateOf(
@@ -140,30 +140,39 @@ fun DriverOfflineGameAndCommunitySheet(
         )
     }
     var selectedLang by remember { mutableStateOf(UiPreferencesStore.getRegionalLangCode(context)) }
+    var syncNotice by remember { mutableStateOf<Pair<StatusTone, String>?>(null) }
 
     LaunchedEffect(orgId) {
         if (orgId.isNotBlank()) {
+            var firstErr: String? = null
             TransportSuiteCloudSync.fetchSuitePolicy(orgId).onSuccess { remote ->
                 policy = remote
                 UiPreferencesStore.setSchoolDefaultUiPattern(context, TransportUiPattern.fromWire(remote.uiPattern))
-            }
+            }.onFailure { if (firstErr == null) firstErr = it.message }
             TransportSuiteCloudSync.fetchDriverChecklists(orgId).onSuccess { remoteLists ->
                 val circulars = remoteLists.filter {
                     it.kind.equals("CIRCULAR", ignoreCase = true) ||
-                        it.targetAudience == "ALL" ||
-                        it.targetAudience == "TRANSPORT"
+                        it.kind.equals("STUDY_CARD", ignoreCase = true)
                 }
                 emergencyCirculars = circulars
-                val onlyChecklists = remoteLists.filterNot { it.kind.equals("CIRCULAR", ignoreCase = true) }
-                if (onlyChecklists.isNotEmpty()) checklists = onlyChecklists
-            }
-            TransportSuiteCloudSync.fetchDispatchMessages(orgId).onSuccess { remoteMsgs ->
-                if (remoteMsgs.isNotEmpty()) {
-                    dispatchMessages = remoteMsgs
+                val onlyChecklists = remoteLists.filterNot {
+                    it.kind.equals("CIRCULAR", ignoreCase = true) ||
+                        it.kind.equals("STUDY_CARD", ignoreCase = true)
                 }
-            }
+                if (onlyChecklists.isNotEmpty()) checklists = onlyChecklists
+            }.onFailure { if (firstErr == null) firstErr = it.message }
+            TransportSuiteCloudSync.fetchDispatchMessages(orgId).onSuccess { remoteMsgs ->
+                dispatchMessages = remoteMsgs
+            }.onFailure { if (firstErr == null) firstErr = it.message }
             TransportSuiteCloudSync.fetchActiveVideoRooms(orgId).onSuccess { remoteRooms ->
                 videoRooms = remoteRooms
+            }.onFailure { if (firstErr == null) firstErr = it.message }
+            if (firstErr != null) {
+                syncNotice = StatusTone.WARNING to if (strings.isHindi) {
+                    "क्लाउड सिंक अधूरा — स्थानीय डेटा दिख रहा है।"
+                } else {
+                    "Cloud sync unavailable — showing cached/offline items."
+                }
             }
         }
     }
@@ -191,6 +200,9 @@ fun DriverOfflineGameAndCommunitySheet(
                         modifier = Modifier.padding(10.dp)
                     )
                 }
+            }
+            syncNotice?.let { (tone, text) ->
+                StatusChip(text = text, tone = tone)
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
@@ -397,25 +409,38 @@ fun DriverOfflineGameAndCommunitySheet(
                             horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
                             verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                         ) {
-                            listOf("Bus Departed", "Traffic Delay 10m", "Reached Campus").forEach { quick ->
+                            val quickChips = if (strings.isHindi) {
+                                listOf("बस रवाना हुई", "ट्रैफिक देरी 10 मि.", "कैंपस पहुँची")
+                            } else {
+                                listOf("Bus Departed", "Traffic Delay 10m", "Reached Campus")
+                            }
+                            quickChips.forEach { quick ->
                                 FilterChip(
                                     selected = false,
                                     onClick = {
-                                        dispatchMessages = listOf(
-                                            com.example.data.TransportDispatchMessage(
-                                                id = "d_${System.currentTimeMillis()}",
-                                                channel = "transport",
-                                                authorName = "Driver",
-                                                authorRole = "Driver",
-                                                groupTag = routeLabel,
-                                                message = quick,
-                                                createdAtMs = System.currentTimeMillis()
-                                            )
-                                        ) + dispatchMessages
+                                        val msgId = "d_${System.currentTimeMillis()}"
+                                        val localMsg = com.example.data.TransportDispatchMessage(
+                                            id = msgId,
+                                            channel = "transport",
+                                            authorName = "Driver",
+                                            authorRole = "Driver",
+                                            groupTag = routeLabel,
+                                            message = quick,
+                                            createdAtMs = System.currentTimeMillis()
+                                        )
                                         if (orgId.isNotBlank()) {
                                             coroutineScope.launch {
                                                 BusLiveRepository.publishDispatchMessage(orgId, routeLabel, "Driver", quick)
+                                                    .onSuccess {
+                                                        dispatchMessages = listOf(localMsg) + dispatchMessages
+                                                        syncNotice = StatusTone.SUCCESS to if (strings.isHindi) "अपडेट स्कूल डेस्क को भेजा गया।" else "Dispatch alert sent!"
+                                                    }
+                                                    .onFailure {
+                                                        syncNotice = StatusTone.ERROR to if (strings.isHindi) "संदेश भेजने में त्रुटि (ऑफ़लाइन)।" else "Failed to send update (offline)."
+                                                    }
                                             }
+                                        } else {
+                                            dispatchMessages = listOf(localMsg) + dispatchMessages
                                         }
                                     },
                                     label = { Text(quick) },
@@ -426,8 +451,7 @@ fun DriverOfflineGameAndCommunitySheet(
                         dispatchMessages.take(6).forEach { msg ->
                             val isOfficeReply = msg.authorRole.equals("Owner", ignoreCase = true) ||
                                 msg.authorRole.equals("Admin", ignoreCase = true) ||
-                                msg.authorRole.equals("Staff", ignoreCase = true) ||
-                                msg.message.startsWith("[", ignoreCase = true)
+                                msg.authorRole.equals("Staff", ignoreCase = true)
                             Surface(
                                 shape = MaterialTheme.shapes.small,
                                 color = if (isOfficeReply) {
@@ -443,7 +467,11 @@ fun DriverOfflineGameAndCommunitySheet(
                                 ) {
                                     if (isOfficeReply) {
                                         StatusChip(
-                                            text = "Office Dispatch Reply (${msg.authorRole})",
+                                            text = if (strings.isHindi) {
+                                                "कार्यालय उत्तर (${msg.authorRole})"
+                                            } else {
+                                                "Office Dispatch Reply (${msg.authorRole})"
+                                            },
                                             tone = StatusTone.SUCCESS
                                         )
                                     }
@@ -466,22 +494,30 @@ fun DriverOfflineGameAndCommunitySheet(
                             onClick = {
                                 if (msgDraft.isNotBlank()) {
                                     val body = msgDraft.trim()
-                                    dispatchMessages = listOf(
-                                        com.example.data.TransportDispatchMessage(
-                                            id = "d_${System.currentTimeMillis()}",
-                                            channel = "transport",
-                                            authorName = "Driver",
-                                            authorRole = "Driver",
-                                            groupTag = routeLabel,
-                                            message = body,
-                                            createdAtMs = System.currentTimeMillis()
-                                        )
-                                    ) + dispatchMessages
-                                    msgDraft = ""
+                                    val localMsg = com.example.data.TransportDispatchMessage(
+                                        id = "d_${System.currentTimeMillis()}",
+                                        channel = "transport",
+                                        authorName = "Driver",
+                                        authorRole = "Driver",
+                                        groupTag = routeLabel,
+                                        message = body,
+                                        createdAtMs = System.currentTimeMillis()
+                                    )
                                     if (orgId.isNotBlank()) {
                                         coroutineScope.launch {
                                             BusLiveRepository.publishDispatchMessage(orgId, routeLabel, "Driver", body)
+                                                .onSuccess {
+                                                    dispatchMessages = listOf(localMsg) + dispatchMessages
+                                                    msgDraft = ""
+                                                    syncNotice = StatusTone.SUCCESS to if (strings.isHindi) "लाइव अपडेट भेजा गया।" else "Live update sent!"
+                                                }
+                                                .onFailure {
+                                                    syncNotice = StatusTone.ERROR to if (strings.isHindi) "भेजा नहीं जा सका (ऑफ़लाइन)।" else "Failed to send update (offline)."
+                                                }
                                         }
+                                    } else {
+                                        dispatchMessages = listOf(localMsg) + dispatchMessages
+                                        msgDraft = ""
                                     }
                                 }
                             },

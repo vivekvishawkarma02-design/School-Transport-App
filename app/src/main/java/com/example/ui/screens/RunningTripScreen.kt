@@ -816,7 +816,7 @@ fun RunningTripScreen(
                         RouteMapCanvasCard(
                             stops = tripState.stops,
                             isHindi = strings.isHindi,
-                            nextOrActiveOrder = tripState.nearestStopOrder,
+                            nextOrActiveOrder = if (isManualMode) nextUnreachedManualStop?.order else tripState.nearestStopOrder,
                             reachedOrders = effectiveReached
                         )
                     }
@@ -869,7 +869,7 @@ fun RunningTripScreen(
                         isBusy = isSendingEmergency,
                         onSendPreset = { preset ->
                             val routeLabel = tripState.busName.ifBlank { tripState.busKey.ifBlank { "Bus" } }
-                            val msg = preset.buildDispatchMessage(routeLabel, tripState.nearestStopName)
+                            val msg = preset.buildDispatchMessage(routeLabel, nextStop?.stopName ?: tripState.nearestStopName)
                             if (tripState.isDemoMode || tripState.orgId.isBlank()) {
                                 feedbackController?.showSuccess(
                                     if (strings.isHindi) "देरी सूचना तैयार (डेमो): +${preset.minutes} मि." else "Delay update logged (demo): +${preset.minutes} min"

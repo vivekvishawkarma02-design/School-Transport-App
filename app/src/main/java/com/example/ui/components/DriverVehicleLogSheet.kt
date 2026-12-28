@@ -78,10 +78,10 @@ fun DriverVehicleLogSheet(
     var entries by remember { mutableStateOf(UiPreferencesStore.loadVehicleLogEntries(context)) }
     var category by remember { mutableStateOf("FUEL") }
     var filterCat by remember { mutableStateOf("ALL") }
-    var odometerText by remember { mutableStateOf(startOdometerKm) }
+    var odometerText by remember(startOdometerKm) { mutableStateOf(startOdometerKm) }
     var amountText by remember { mutableStateOf("") }
     var noteText by remember { mutableStateOf("") }
-    var dispatchSyncedStatus by remember { mutableStateOf<String?>(null) }
+    var dispatchSyncedStatus by remember { mutableStateOf<Pair<StatusTone, String>?>(null) }
 
     AppBottomSheet(
         onDismissRequest = onDismiss,
@@ -485,7 +485,13 @@ fun DriverVehicleLogSheet(
                                 driverName = "Driver",
                                 message = summaryMsg
                             ).onSuccess {
-                                dispatchSyncedStatus = if (strings.isHindi) "स्कूल डेस्क को भेजा गया।" else "Sent to School Dispatch!"
+                                dispatchSyncedStatus = StatusTone.SUCCESS to if (strings.isHindi) "स्कूल डेस्क को भेजा गया।" else "Sent to School Dispatch!"
+                            }.onFailure { err ->
+                                dispatchSyncedStatus = StatusTone.ERROR to if (strings.isHindi) {
+                                    "भेजा नहीं जा सका: ${err.message ?: "ऑफ़लाइन"}"
+                                } else {
+                                    "Send failed: ${err.message ?: "Offline"}"
+                                }
                             }
                         }
                     },
@@ -493,8 +499,8 @@ fun DriverVehicleLogSheet(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            dispatchSyncedStatus?.let { msg ->
-                StatusChip(text = msg, tone = StatusTone.SUCCESS)
+            dispatchSyncedStatus?.let { (tone, msg) ->
+                StatusChip(text = msg, tone = tone)
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
