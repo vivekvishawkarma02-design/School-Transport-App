@@ -367,11 +367,17 @@ fun HomeLiveDispatchBriefCard(
             )
         )
     }
-    val totalSteps = effectiveChecklists.sumOf { it.steps.size }
-    val doneSteps = effectiveChecklists.sumOf { cl ->
-        cl.steps.indices.count { "${cl.id}_$it" in checkedIds }
+    val unifiedSnapshot = remember(effectiveChecklists, checkedIds, context) {
+        com.example.domain.UnifiedChecklistAggregator.build(
+            preTrip = UiPreferencesStore.getPreTripChecklist(context, "default"),
+            remoteChecklists = effectiveChecklists,
+            checkedRemoteIds = checkedIds,
+            includePostTrip = false
+        )
     }
-    val progressRatio = if (totalSteps > 0) (doneSteps.toFloat() / totalSteps.toFloat()).coerceIn(0f, 1f) else 0f
+    val progressRatio = unifiedSnapshot.progressRatio
+    val totalStepsUnified = unifiedSnapshot.totalCount
+    val doneStepsUnified = unifiedSnapshot.doneCount
 
     InfoCard(modifier = modifier.appTestTag("home_live_brief_card")) {
         FlowRow(
@@ -386,8 +392,8 @@ fun HomeLiveDispatchBriefCard(
                 color = MaterialTheme.colorScheme.primary
             )
             StatusChip(
-                text = "$doneSteps / $totalSteps",
-                tone = if (doneSteps >= totalSteps && totalSteps > 0) StatusTone.SUCCESS else StatusTone.INFO
+                text = "$doneStepsUnified / $totalStepsUnified",
+                tone = if (unifiedSnapshot.isComplete) StatusTone.SUCCESS else StatusTone.INFO
             )
         }
         LinearProgressIndicator(
@@ -396,9 +402,9 @@ fun HomeLiveDispatchBriefCard(
         )
         Text(
             text = if (strings.isHindi) {
-                "प्री-ट्रिप जाँच: $doneSteps / $totalSteps चरण पूर्ण (${effectiveChecklists.first().title})"
+                "एकीकृत प्री-ट्रिप जाँच: $doneStepsUnified / $totalStepsUnified चरण पूर्ण (${effectiveChecklists.first().title})"
             } else {
-                "Pre-Trip Progress: $doneSteps / $totalSteps steps done (${effectiveChecklists.first().title})"
+                "Unified Pre-Trip: $doneStepsUnified / $totalStepsUnified steps done (${effectiveChecklists.first().title})"
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface
