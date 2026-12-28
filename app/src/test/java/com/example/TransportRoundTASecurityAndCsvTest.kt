@@ -38,6 +38,7 @@ class TransportRoundTASecurityAndCsvTest {
         assertTrue(csv.contains("\"'@cmd\""))
         assertTrue(csv.contains("\"'\t123\""))
         assertTrue(csv.contains("\"'\rnote\""))
-        assertEquals(4, csv.lineSequence().count())
+        // Split on '\n' because entry 3 intentionally contains an embedded '\r' inside quotes.
+        assertEquals(4, csv.split('\n').size)
     }
 }
