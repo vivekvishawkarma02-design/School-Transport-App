@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.BoardingSyncDiagnostics
 import com.example.data.TransportDispatchMessage
-import com.example.data.TransportSyncedChecklist
+import com.example.data.TransportChecklistResource
 import com.example.domain.DriverCheckDisplay
 import com.example.domain.DriverCheckType
 import com.example.domain.ExpirySeverity
@@ -55,7 +55,9 @@ import com.example.ui.design.PrimaryButton
 import com.example.ui.design.SecondaryButton
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
+import com.example.ui.design.UiPreferencesStore
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DriverChecksCard(
     checks: List<DriverCheckDisplay>,
@@ -335,7 +337,7 @@ fun HomeBoardingAndHistoryCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeLiveDispatchBriefCard(
-    checklists: List<TransportSyncedChecklist>,
+    checklists: List<TransportChecklistResource>,
     dispatchMessages: List<TransportDispatchMessage>,
     onOpenChecklistTab: () -> Unit,
     onOpenDispatchTab: () -> Unit,
@@ -348,7 +350,7 @@ fun HomeLiveDispatchBriefCard(
         checklists
     } else {
         listOf(
-            TransportSyncedChecklist(
+            TransportChecklistResource(
                 id = "seed_route_safety",
                 kind = "ROUTE_CHECKLIST",
                 title = if (strings.isHindi) "प्री-ट्रिप सुरक्षा जाँच" else "Daily Pre-Trip Safety",
@@ -357,7 +359,8 @@ fun HomeLiveDispatchBriefCard(
                     "First-aid box & fire extinguisher checked",
                     "Child attendance tablet & GPS verified",
                     "Door locks, mirrors & reverse horn OK"
-                )
+                ),
+                authorName = "Campus Dispatch"
             )
         )
     }

@@ -433,8 +433,8 @@ fun TripHistoryScreen(
                                 ) {
                                     val endedLabel = when (trip.endedBy) {
                                         TripEndedBy.DRIVER -> if (strings.isHindi) "ड्राइवर द्वारा समाप्त" else "Ended by Driver"
-                                        TripEndedBy.STALE_RECOVERY -> if (strings.isHindi) "रिकवरी समाप्ति" else "Recovered End"
-                                        else -> if (strings.isHindi) "ऑटो समाप्त" else "Auto Ended"
+                                        TripEndedBy.RECOVERY -> if (strings.isHindi) "रिकवरी समाप्ति" else "Recovered End"
+                                        TripEndedBy.AUTO_MAX_TIME -> if (strings.isHindi) "ऑटो समाप्त" else "Auto Ended"
                                     }
                                     StatusChip(
                                         text = endedLabel,

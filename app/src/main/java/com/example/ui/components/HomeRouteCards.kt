@@ -60,6 +60,7 @@ import com.example.ui.design.SectionHeader
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VehicleChecksCard(
     checks: List<VehicleCheckDisplay>,

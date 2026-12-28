@@ -80,11 +80,11 @@ import com.example.ui.components.DriverSafetyReadinessCard
 import com.example.ui.components.DriverVehicleLogSheet
 import com.example.ui.components.EmergencyHelplinesPocketCard
 import com.example.ui.components.RewardedTripGateDialog
-import com.example.ui.components.StatusChip
-import com.example.ui.components.StatusTone
 import com.example.ui.components.VehiclePlanNoticesCard
 import com.example.ui.components.VehiclePlanStatusChips
 import com.example.ui.components.appTestTag
+import com.example.ui.design.StatusChip
+import com.example.ui.design.StatusTone
 import com.example.ui.design.UiPreferencesStore
 import com.example.ui.theme.LocalTransportColors
 

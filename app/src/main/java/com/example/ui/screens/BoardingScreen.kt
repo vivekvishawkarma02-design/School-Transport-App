@@ -847,6 +847,7 @@ fun BoardingScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StopBoardingCard(
     section: BoardingStopSection,
