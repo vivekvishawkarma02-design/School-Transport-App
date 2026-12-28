@@ -468,17 +468,22 @@ fun RunningTripScreen(
                                 }
                             }
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                            val freshnessTone = when {
+                                tripState.lastPingAtMs == null -> StatusTone.NEUTRAL
+                                else -> {
+                                    val ageSec = ((nowMs - (tripState.lastPingAtMs ?: nowMs)) / 1000L).coerceAtLeast(0L)
+                                    when {
+                                        ageSec < 60L -> StatusTone.SUCCESS
+                                        ageSec <= 180L -> StatusTone.WARNING
+                                        else -> StatusTone.ERROR
+                                    }
+                                }
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                                verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Schedule,
-                                    contentDescription = null, // decorative
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
+                                StatusChip(
                                     text = if (tripState.lastPingAtMs == null) {
                                         strings.str(R.string.trip_last_sent_pending)
                                     } else {
@@ -486,9 +491,18 @@ fun RunningTripScreen(
                                             if (strings.isHindi) lastSentDisplay.formattedTextHi else lastSentDisplay.formattedTextEn
                                         }"
                                     },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    icon = Icons.Rounded.Schedule,
+                                    tone = freshnessTone,
+                                    modifier = Modifier.appTestTag("trip_gps_freshness_chip")
                                 )
+                                if (keepScreenOnEnabled) {
+                                    StatusChip(
+                                        text = if (strings.isHindi) "स्क्रीन चालू" else "Screen Awake",
+                                        icon = Icons.Rounded.CheckCircle,
+                                        tone = StatusTone.INFO,
+                                        modifier = Modifier.appTestTag("trip_keep_screen_on_chip")
+                                    )
+                                }
                             }
 
                             if (!tripState.hasStopCoordinates) {
@@ -614,8 +628,12 @@ fun RunningTripScreen(
                                         )
                                         val distM = tripState.nearestStopDistanceM
                                         if (!isManualMode && distM != null && distM >= 0) {
+                                            val etaMin = com.example.domain.StopEtaAndSafetyEngine.estimateRemainingMinutes(
+                                                stopsRemaining = 0,
+                                                distanceKm = distM / 1000.0
+                                            )
                                             Text(
-                                                text = strings.str(R.string.running_next_stop_distance_fmt, distM),
+                                                text = "${strings.str(R.string.running_next_stop_distance_fmt, distM)} · ${com.example.domain.StopEtaAndSafetyEngine.formatEtaChip(etaMin, strings.isHindi)}",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onSurface,
@@ -775,11 +793,26 @@ fun RunningTripScreen(
                         )
                     }
                     item {
+                        val effectiveReached = remember(
+                            tripState.manualStopOrdersReached,
+                            tripState.stopsReachedCount,
+                            tripState.nearestStopOrder,
+                            tripState.stops
+                        ) {
+                            if (tripState.manualStopOrdersReached.isNotEmpty()) {
+                                tripState.manualStopOrdersReached
+                            } else {
+                                val targetOrder = tripState.nearestStopOrder
+                                if (targetOrder != null) {
+                                    tripState.stops.filter { it.order < targetOrder }.map { it.order }.toSet()
+                                } else emptySet()
+                            }
+                        }
                         RouteMapCanvasCard(
                             stops = tripState.stops,
                             isHindi = strings.isHindi,
                             nextOrActiveOrder = tripState.nearestStopOrder,
-                            reachedOrders = tripState.manualStopOrdersReached
+                            reachedOrders = effectiveReached
                         )
                     }
                     items(

@@ -99,6 +99,7 @@ fun AllStudentsScreen(
     val reportOpener = LocalReportProblemOpener.current
     var query by rememberSaveable { mutableStateOf("") }
     var selectedShiftFilter by rememberSaveable(selectedBus?.busKey) { mutableStateOf("ALL") }
+    var onlyLinkPending by rememberSaveable(selectedBus?.busKey) { mutableStateOf(false) }
 
     val allEntries = remember(selectedBus, strings.isHindi) {
         if (selectedBus == null) {
@@ -146,16 +147,21 @@ fun AllStudentsScreen(
         hasMorning && hasEvening
     }
 
-    val filtered = remember(allEntries, query, selectedShiftFilter, hasMultipleShifts) {
+    val filtered = remember(allEntries, query, selectedShiftFilter, onlyLinkPending, hasMultipleShifts) {
         val shiftFiltered = if (!hasMultipleShifts || selectedShiftFilter == "ALL") {
             allEntries
         } else {
             val targetShift = if (selectedShiftFilter == "EVENING") RouteShift.EVENING else RouteShift.MORNING
             allEntries.filter { targetShift in it.shifts || RouteShift.BOTH in it.shifts }
         }
+        val linkFiltered = if (onlyLinkPending) {
+            shiftFiltered.filter { (it.student.guardianCount ?: 0) == 0 }
+        } else {
+            shiftFiltered
+        }
         val trimmed = query.trim().lowercase()
-        if (trimmed.isEmpty()) shiftFiltered
-        else shiftFiltered.filter { entry ->
+        if (trimmed.isEmpty()) linkFiltered
+        else linkFiltered.filter { entry ->
             entry.student.childName.lowercase().contains(trimmed) ||
                 entry.student.className.lowercase().contains(trimmed) ||
                 entry.student.section.lowercase().contains(trimmed) ||
@@ -320,6 +326,8 @@ fun AllStudentsScreen(
                                 text = selectedBus.busName.ifBlank { selectedBus.busNumber },
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.semantics { heading() }
                             )
                             Text(
@@ -353,14 +361,26 @@ fun AllStudentsScreen(
                                 text = if (strings.isHindi) "सूची शेयर करें" else "Share Roster",
                                 leadingIcon = Icons.Rounded.Share,
                                 onClick = {
+                                    val sourceList = if (filtered.isNotEmpty()) filtered else allEntries
                                     val rosterText = buildString {
-                                        appendLine("${selectedBus.busName.ifBlank { selectedBus.busNumber }} — Bus Student Roster (${allEntries.size})")
-                                        appendLine("Parent App Linked: $linkedGuardiansCount | Pending Link: $pendingGuardiansCount")
+                                        val titleLabel = if (strings.isHindi) "बस छात्र सूची" else "Bus Student Roster"
+                                        appendLine("${selectedBus.busName.ifBlank { selectedBus.busNumber }} — $titleLabel (${sourceList.size}/${allEntries.size})")
+                                        appendLine(
+                                            if (strings.isHindi) {
+                                                "अभिभावक ऐप लिंक: $linkedGuardiansCount | लंबित: $pendingGuardiansCount"
+                                            } else {
+                                                "Parent App Linked: $linkedGuardiansCount | Pending Link: $pendingGuardiansCount"
+                                            }
+                                        )
                                         appendLine("---")
-                                        allEntries.take(60).forEachIndexed { idx, entry ->
+                                        sourceList.take(120).forEachIndexed { idx, entry ->
                                             val st = entry.student
-                                            val linkTag = if ((st.guardianCount ?: 0) > 0) "Linked" else "Pending"
-                                            appendLine("${idx + 1}. ${st.childName} (Class ${st.className}-${st.section}) · ${entry.stopInfo} [$linkTag]")
+                                            val linkTag = if ((st.guardianCount ?: 0) > 0) {
+                                                if (strings.isHindi) "लिंक" else "Linked"
+                                            } else {
+                                                if (strings.isHindi) "लंबित" else "Pending"
+                                            }
+                                            appendLine("${idx + 1}. ${st.childName} (${st.className}-${st.section}) · ${entry.stopInfo} [$linkTag]")
                                         }
                                     }
                                     runCatching {
@@ -376,7 +396,7 @@ fun AllStudentsScreen(
                             )
                         }
                     }
-                    val isFiltered = query.isNotBlank() || (hasMultipleShifts && selectedShiftFilter != "ALL")
+                    val isFiltered = query.isNotBlank() || onlyLinkPending || (hasMultipleShifts && selectedShiftFilter != "ALL")
                     FormField(
                         value = query,
                         onValueChange = { query = it },
@@ -402,29 +422,46 @@ fun AllStudentsScreen(
                         modifier = Modifier.appTestTag("all_students_search_input")
                     )
 
-                    if (hasMultipleShifts) {
+                    if (hasMultipleShifts || allEntries.any { (it.student.guardianCount ?: 0) == 0 }) {
                         val selState = strings.str(R.string.a11y_state_selected)
                         val notSelState = strings.str(R.string.a11y_state_not_selected)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm),
                             verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                         ) {
-                            listOf(
-                                Triple("ALL", strings.str(R.string.filter_all), "all_students_filter_all"),
-                                Triple("MORNING", strings.str(R.string.shift_morning), "all_students_filter_morning"),
-                                Triple("EVENING", strings.str(R.string.shift_evening), "all_students_filter_evening")
-                            ).forEach { (key, label, tag) ->
-                                val isSelected = selectedShiftFilter == key
-                                FilterChip(
-                                    selected = isSelected,
-                                    onClick = { selectedShiftFilter = key },
-                                    label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .semantics { stateDescription = if (isSelected) selState else notSelState }
-                                        .appTestTag(tag)
-                                )
+                            if (hasMultipleShifts) {
+                                listOf(
+                                    Triple("ALL", strings.str(R.string.filter_all), "all_students_filter_all"),
+                                    Triple("MORNING", strings.str(R.string.shift_morning), "all_students_filter_morning"),
+                                    Triple("EVENING", strings.str(R.string.shift_evening), "all_students_filter_evening")
+                                ).forEach { (key, label, tag) ->
+                                    val isSelected = selectedShiftFilter == key
+                                    FilterChip(
+                                        selected = isSelected,
+                                        onClick = { selectedShiftFilter = key },
+                                        label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .semantics { stateDescription = if (isSelected) selState else notSelState }
+                                            .appTestTag(tag)
+                                    )
+                                }
                             }
+                            FilterChip(
+                                selected = onlyLinkPending,
+                                onClick = { onlyLinkPending = !onlyLinkPending },
+                                label = {
+                                    Text(
+                                        text = if (strings.isHindi) "लिंक लंबित" else "Link Pending",
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .semantics { stateDescription = if (onlyLinkPending) selState else notSelState }
+                                    .appTestTag("all_students_filter_link_pending")
+                            )
                         }
                     }
                 }

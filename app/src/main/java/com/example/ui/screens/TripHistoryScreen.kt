@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -42,7 +44,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.DriverAccessState
@@ -56,6 +60,7 @@ import com.example.ui.LocalAppStrings
 import com.example.ui.components.DriverFleetStatsBarCard
 import com.example.ui.components.DriverVehicleLogSheet
 import com.example.ui.components.LocalReportProblemOpener
+import com.example.ui.components.RouteMapCanvasCard
 import com.example.ui.components.appTestTag
 import com.example.ui.design.AppTopBar
 import com.example.ui.design.DesignSpacing
@@ -242,16 +247,28 @@ fun TripHistoryScreen(
                                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
                                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                             ) {
+                                val selState = strings.str(R.string.a11y_state_selected)
+                                val notSelState = strings.str(R.string.a11y_state_not_selected)
                                 listOf(
                                     Triple("ALL", strings.str(R.string.filter_all), "trip_history_filter_all"),
                                     Triple("MORNING", strings.str(R.string.shift_morning), "trip_history_filter_morning"),
                                     Triple("EVENING", strings.str(R.string.shift_evening), "trip_history_filter_evening")
                                 ).forEach { (key, label, tag) ->
+                                    val isSel = selectedShiftFilter == key
                                     FilterChip(
-                                        selected = selectedShiftFilter == key,
+                                        selected = isSel,
                                         onClick = { selectedShiftFilter = key },
-                                        label = { Text(label) },
-                                        modifier = Modifier.appTestTag(tag)
+                                        label = {
+                                            Text(
+                                                text = label,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .semantics { stateDescription = if (isSel) selState else notSelState }
+                                            .appTestTag(tag)
                                     )
                                 }
                             }
@@ -609,6 +626,19 @@ fun TripHistoryDetailScreen(
                             modifier = Modifier.semantics { heading() }
                         )
                     }
+                    val pendingSafetyCount = maxOf(trip.pendingDropCount, (trip.boardedCount - trip.droppedCount).coerceAtLeast(0))
+                    if (pendingSafetyCount > 0 || trip.unmarkedCount > 0) {
+                        StatusChip(
+                            text = if (strings.isHindi) {
+                                "सुरक्षा जाँच: $pendingSafetyCount ड्रॉप लंबित · ${trip.unmarkedCount} अचिह्नित"
+                            } else {
+                                "Safety Check: $pendingSafetyCount pending drop · ${trip.unmarkedCount} unmarked"
+                            },
+                            icon = Icons.Rounded.WarningAmber,
+                            tone = StatusTone.ERROR,
+                            modifier = Modifier.appTestTag("trip_history_detail_safety_alert")
+                        )
+                    }
                     if (trip.stopsReached.isEmpty()) {
                         Text(
                             text = strings.str(R.string.trip_summary_no_stops_detected),
@@ -616,25 +646,37 @@ fun TripHistoryDetailScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
+                        if (routeStops.isNotEmpty()) {
+                            RouteMapCanvasCard(
+                                stops = routeStops,
+                                isHindi = strings.isHindi,
+                                nextOrActiveOrder = null,
+                                reachedOrders = trip.stopsReached.map { it.order }.toSet()
+                            )
+                        }
+                        val stopByOrder = remember(routeStops) { routeStops.associateBy { it.order } }
                         trip.stopsReached.forEachIndexed { idx, rec ->
                             if (idx > 0) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                             }
                             val stopLabel = stopNamesByOrder[rec.order] ?: strings.str(R.string.stop_order_fallback, rec.order)
+                            val planned = stopByOrder[rec.order]?.plannedTime?.takeIf { it.isNotBlank() }
                             val arrived = IstDateClassifier.formatIstTime(rec.arrivedAtMs)
                             val departed = rec.departedAtMs?.let { IstDateClassifier.formatIstTime(it) }
+                            val dwellMins = rec.departedAtMs?.takeIf { it > rec.arrivedAtMs }?.let { ((it - rec.arrivedAtMs) / 60_000L).toInt() }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "#${rec.order} · $stopLabel",
+                                    text = "#${rec.order} · $stopLabel${planned?.let { " ($it)" }.orEmpty()}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
+                                val timingLine = if (departed != null) {
+                                    strings.str(R.string.trip_history_arrived_departed, arrived, departed)
+                                } else {
+                                    strings.str(R.string.trip_history_arrived_only, arrived)
+                                }
                                 Text(
-                                    text = if (departed != null) {
-                                        strings.str(R.string.trip_history_arrived_departed, arrived, departed)
-                                    } else {
-                                        strings.str(R.string.trip_history_arrived_only, arrived)
-                                    },
+                                    text = if (dwellMins != null && dwellMins > 0) "$timingLine · ${dwellMins}m" else timingLine,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -655,20 +697,38 @@ fun TripHistoryDetailScreen(
                         text = if (strings.isHindi) "ट्रिप रिपोर्ट शेयर करें" else "Share Trip Detail",
                         leadingIcon = Icons.Rounded.Share,
                         onClick = {
+                            val endedText = when (trip.endedBy) {
+                                TripEndedBy.DRIVER -> if (strings.isHindi) "ड्राइवर द्वारा समाप्त" else "Ended by Driver"
+                                TripEndedBy.RECOVERY -> if (strings.isHindi) "रिकवरी समाप्ति" else "Recovered End"
+                                TripEndedBy.AUTO_MAX_TIME -> if (strings.isHindi) "ऑटो समाप्त" else "Auto Ended"
+                            }
                             val detailText = buildString {
-                                appendLine("${busName.ifBlank { trip.busKey }} — Trip Report")
-                                appendLine("Date: ${trip.date} ($shiftLabelBottom)")
-                                appendLine("Time: ${IstDateClassifier.formatIstTime(trip.startedAtMs)} – ${IstDateClassifier.formatIstTime(trip.endedAtMs)}")
-                                appendLine("Duration: ${trip.durationMinutes} min | Distance: ${"%.1f".format(trip.distanceKm)} km")
-                                appendLine("Students: Boarded ${trip.boardedCount}, Dropped ${trip.droppedCount}, Absent ${trip.absentCount}")
-                                if (trip.stopsReached.isNotEmpty()) {
-                                    appendLine("Stops Reached: ${trip.stopsReached.joinToString { stopNamesByOrder[it.order] ?: "#${it.order}" }}")
+                                if (strings.isHindi) {
+                                    appendLine("${busName.ifBlank { trip.busKey }} — ट्रिप रिपोर्ट")
+                                    appendLine("तिथि: ${trip.date} ($shiftLabelBottom)")
+                                    appendLine("समय: ${IstDateClassifier.formatIstTime(trip.startedAtMs)} – ${IstDateClassifier.formatIstTime(trip.endedAtMs)}")
+                                    appendLine("अवधि: ${trip.durationMinutes} मि. | दूरी: ${"%.1f".format(trip.distanceKm)} किमी")
+                                    appendLine("समाप्ति: $endedText")
+                                    appendLine("छात्र: चढ़े ${trip.boardedCount}, उतरे ${trip.droppedCount}, अनुपस्थित ${trip.absentCount}, अचिह्नित ${trip.unmarkedCount}")
+                                    if (trip.stopsReached.isNotEmpty()) {
+                                        appendLine("पहुँचे स्टॉप: ${trip.stopsReached.joinToString { stopNamesByOrder[it.order] ?: "#${it.order}" }}")
+                                    }
+                                } else {
+                                    appendLine("${busName.ifBlank { trip.busKey }} — Trip Report")
+                                    appendLine("Date: ${trip.date} ($shiftLabelBottom)")
+                                    appendLine("Time: ${IstDateClassifier.formatIstTime(trip.startedAtMs)} – ${IstDateClassifier.formatIstTime(trip.endedAtMs)}")
+                                    appendLine("Duration: ${trip.durationMinutes} min | Distance: ${"%.1f".format(trip.distanceKm)} km")
+                                    appendLine("Ended: $endedText")
+                                    appendLine("Students: Boarded ${trip.boardedCount}, Dropped ${trip.droppedCount}, Absent ${trip.absentCount}, Unmarked ${trip.unmarkedCount}")
+                                    if (trip.stopsReached.isNotEmpty()) {
+                                        appendLine("Stops Reached: ${trip.stopsReached.joinToString { stopNamesByOrder[it.order] ?: "#${it.order}" }}")
+                                    }
                                 }
                             }
                             runCatching {
                                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Trip Report - ${trip.date}")
+                                    putExtra(Intent.EXTRA_SUBJECT, if (strings.isHindi) "ट्रिप रिपोर्ट - ${trip.date}" else "Trip Report - ${trip.date}")
                                     putExtra(Intent.EXTRA_TEXT, detailText)
                                 }
                                 detailContext.startActivity(Intent.createChooser(sendIntent, null))

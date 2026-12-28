@@ -143,6 +143,9 @@ fun StopDetailScreen(
                 InfoCard {
                     if (stop != null) {
                         val timePart = stop.plannedTime?.let { " · $it" }.orEmpty()
+                        val linkedCount = remember(stop.students) {
+                            stop.students.count { (it.guardianCount ?: 0) > 0 }
+                        }
                         Text(
                             text = "#${stop.order}$timePart · ${
                                 strings.str(R.string.students_count_label, stop.students.size)
@@ -150,6 +153,18 @@ fun StopDetailScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (stop.students.isNotEmpty()) {
+                            StatusChip(
+                                text = if (strings.isHindi) {
+                                    "अभिभावक जुड़े: $linkedCount/${stop.students.size}"
+                                } else {
+                                    "Parent Linked: $linkedCount/${stop.students.size}"
+                                },
+                                icon = Icons.Rounded.PeopleOutline,
+                                tone = if (linkedCount == stop.students.size) StatusTone.SUCCESS else StatusTone.WARNING,
+                                modifier = Modifier.appTestTag("stop_linked_ratio_chip")
+                            )
+                        }
                     }
                     val totalAtStop = stop?.students?.size ?: 0
                     FormField(
@@ -263,7 +278,12 @@ fun StopDetailScreen(
                                         isSendingDelay = true
                                         coroutineScope.launch {
                                             val routeTag = busName.ifBlank { routeName.ifBlank { "Route" } }
-                                            val msg = "Stop #${stop.order} (${stop.stopName.ifBlank { routeName }}): Bus holding ~10 mins due to traffic."
+                                            val stopLabel = stop.stopName.ifBlank { routeName }
+                                            val msg = if (strings.isHindi) {
+                                                "स्टॉप #${stop.order} ($stopLabel): ट्रैफिक के कारण बस लगभग 10 मिनट विलंब से चल रही है।"
+                                            } else {
+                                                "Stop #${stop.order} ($stopLabel): Bus holding ~10 mins due to traffic."
+                                            }
                                             val res = BusLiveRepository.publishDispatchMessage(
                                                 orgId = orgId,
                                                 routeTag = routeTag,

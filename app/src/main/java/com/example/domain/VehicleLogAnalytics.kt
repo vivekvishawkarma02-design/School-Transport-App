@@ -5,11 +5,14 @@ import java.util.Locale
 
 data class VehicleLogSummary(
     val totalFuelLitresOrRupees: Double = 0.0,
+    val totalFuelLitres: Double = 0.0,
+    val totalFuelRupees: Double = 0.0,
     val fuelEntriesCount: Int = 0,
     val minOdometerKm: Int? = null,
     val maxOdometerKm: Int? = null,
     val kmSpan: Int = 0,
     val estimatedKmPerUnit: Double? = null,
+    val estimatedKmPerLitre: Double? = null,
     val incidentCount: Int = 0,
     val maintenanceTotal: Double = 0.0,
     val tollTotal: Double = 0.0,
@@ -17,13 +20,38 @@ data class VehicleLogSummary(
 )
 
 /**
- * Pure domain aggregator for driver fuel entries, odometer span, estimated km/unit,
- * maintenance/toll expenses, and plain-text Shift Handover summaries shared with the school office.
+ * Pure domain aggregator for driver fuel entries (supporting unit suffixes such as "20L" and "₹500"),
+ * odometer span, estimated km/L, maintenance/toll expenses, CSV export, and Shift Handover summaries.
  */
 object VehicleLogAnalytics {
 
+    private val numberRegex = Regex("""(\d+(?:\.\d+)?)""")
+
+    data class ParsedAmount(val value: Double, val isLitres: Boolean, val isRupees: Boolean)
+
+    fun parseAmount(raw: String, category: String): ParsedAmount {
+        val cleaned = raw.trim().replace(",", "")
+        if (cleaned.isEmpty()) return ParsedAmount(0.0, isLitres = false, isRupees = false)
+        val match = numberRegex.find(cleaned) ?: return ParsedAmount(0.0, isLitres = false, isRupees = false)
+        val num = match.groupValues[1].toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+        val lower = cleaned.lowercase(Locale.US)
+        val isLitreToken = lower.contains("l") && !lower.contains("toll")
+        val isRupeeToken = lower.contains("₹") || lower.contains("rs") || lower.contains("inr")
+        val cat = category.uppercase(Locale.US)
+        return when {
+            isRupeeToken -> ParsedAmount(num, isLitres = false, isRupees = true)
+            isLitreToken -> ParsedAmount(num, isLitres = true, isRupees = false)
+            cat == "MAINTENANCE" || cat == "TOLL" -> ParsedAmount(num, isLitres = false, isRupees = true)
+            cat == "FUEL" && num <= 200.0 -> ParsedAmount(num, isLitres = true, isRupees = false)
+            cat == "FUEL" -> ParsedAmount(num, isLitres = false, isRupees = true)
+            else -> ParsedAmount(num, isLitres = false, isRupees = false)
+        }
+    }
+
     fun summarize(entries: List<UiPreferencesStore.DriverVehicleLogEntry>): VehicleLogSummary {
-        var fuelSum = 0.0
+        var fuelLitres = 0.0
+        var fuelRupees = 0.0
+        var fuelAnySum = 0.0
         var fuelCount = 0
         var maintenanceSum = 0.0
         var tollSum = 0.0
@@ -31,58 +59,73 @@ object VehicleLogAnalytics {
         val odos = mutableListOf<Int>()
 
         for (entry in entries) {
-            val amount = entry.fuelOrAmount.trim().replace(",", "").toDoubleOrNull()?.takeIf { it > 0.0 } ?: 0.0
+            val parsed = parseAmount(entry.fuelOrAmount, entry.category)
             when (entry.category.uppercase(Locale.US)) {
                 "FUEL" -> {
-                    if (amount > 0.0) {
-                        fuelSum += amount
+                    if (parsed.value > 0.0) {
+                        fuelAnySum += parsed.value
                         fuelCount++
+                        if (parsed.isLitres) fuelLitres += parsed.value
+                        if (parsed.isRupees) fuelRupees += parsed.value
                     }
                 }
-                "MAINTENANCE" -> maintenanceSum += amount
-                "TOLL" -> tollSum += amount
+                "MAINTENANCE" -> maintenanceSum += parsed.value
+                "TOLL" -> tollSum += parsed.value
                 "INCIDENT" -> incidents++
             }
-            val odo = entry.odometerKm.trim().replace(",", "").toDoubleOrNull()?.toInt()
-            if (odo != null && odo > 0) {
-                odos += odo
+            val odoNum = parseAmount(entry.odometerKm, "ODO").value.toInt()
+            if (odoNum > 0) {
+                odos += odoNum
             }
         }
 
         val minOdo = odos.minOrNull()
         val maxOdo = odos.maxOrNull()
         val span = if (minOdo != null && maxOdo != null && maxOdo >= minOdo) maxOdo - minOdo else 0
-        val kmPerUnit = if (span > 0 && fuelSum > 0.0) span.toDouble() / fuelSum else null
+        val kmPerUnit = if (span > 0 && fuelAnySum > 0.0) span.toDouble() / fuelAnySum else null
+        val kmPerLitre = if (span > 0 && fuelLitres > 0.0) span.toDouble() / fuelLitres else null
 
         return VehicleLogSummary(
-            totalFuelLitresOrRupees = fuelSum,
+            totalFuelLitresOrRupees = fuelAnySum,
+            totalFuelLitres = fuelLitres,
+            totalFuelRupees = fuelRupees,
             fuelEntriesCount = fuelCount,
             minOdometerKm = minOdo,
             maxOdometerKm = maxOdo,
             kmSpan = span,
             estimatedKmPerUnit = kmPerUnit,
+            estimatedKmPerLitre = kmPerLitre,
             incidentCount = incidents,
             maintenanceTotal = maintenanceSum,
             tollTotal = tollSum,
-            totalExpenseAmount = fuelSum + maintenanceSum + tollSum
+            totalExpenseAmount = fuelRupees + maintenanceSum + tollSum
         )
     }
 
     fun buildExpenseReport(
         busLabel: String,
-        entries: List<UiPreferencesStore.DriverVehicleLogEntry>
+        entries: List<UiPreferencesStore.DriverVehicleLogEntry>,
+        isHindi: Boolean = false
     ): String {
         val summary = summarize(entries)
         return buildString {
-            appendLine("=== VEHICLE EXPENSE SUMMARY ===")
-            appendLine("Vehicle: ${busLabel.ifBlank { "School Shuttle" }}")
-            appendLine("Entries: ${entries.size} | Km Span: ${summary.kmSpan} km")
-            appendLine("Fuel: ${String.format(Locale.US, "%.1f", summary.totalFuelLitresOrRupees)}")
-            appendLine("Maintenance: ${String.format(Locale.US, "%.1f", summary.maintenanceTotal)}")
-            appendLine("Toll/Parking: ${String.format(Locale.US, "%.1f", summary.tollTotal)}")
-            appendLine("Combined Total: ${String.format(Locale.US, "%.1f", summary.totalExpenseAmount)}")
+            appendLine(if (isHindi) "=== वाहन खर्च सारांश ===" else "=== VEHICLE EXPENSE SUMMARY ===")
+            appendLine("${if (isHindi) "वाहन" else "Vehicle"}: ${busLabel.ifBlank { "School Shuttle" }}")
+            appendLine("${if (isHindi) "प्रविष्टियाँ" else "Entries"}: ${entries.size} | ${if (isHindi) "दूरी अंतर" else "Km Span"}: ${summary.kmSpan} km")
+            if (summary.totalFuelLitres > 0.0) {
+                appendLine("${if (isHindi) "ईंधन (लीटर)" else "Fuel (Litres)"}: ${String.format(Locale.US, "%.1f L", summary.totalFuelLitres)}")
+            }
+            if (summary.totalFuelRupees > 0.0) {
+                appendLine("${if (isHindi) "ईंधन (राशि)" else "Fuel (Cost)"}: ₹${String.format(Locale.US, "%.0f", summary.totalFuelRupees)}")
+            }
+            summary.estimatedKmPerLitre?.let { eff ->
+                appendLine("${if (isHindi) "माइलेज" else "Mileage"}: ${String.format(Locale.US, "%.2f km/L", eff)}")
+            }
+            appendLine("${if (isHindi) "मरम्मत" else "Maintenance"}: ₹${String.format(Locale.US, "%.0f", summary.maintenanceTotal)}")
+            appendLine("${if (isHindi) "टोल / पार्किंग" else "Toll/Parking"}: ₹${String.format(Locale.US, "%.0f", summary.tollTotal)}")
+            appendLine("${if (isHindi) "कुल खर्च राशि" else "Combined Rupee Total"}: ₹${String.format(Locale.US, "%.0f", summary.totalExpenseAmount)}")
             if (summary.incidentCount > 0) {
-                appendLine("Incidents Flagged: ${summary.incidentCount}")
+                appendLine("${if (isHindi) "दर्ज घटनाएँ" else "Incidents Flagged"}: ${summary.incidentCount}")
             }
         }.trim()
     }
@@ -91,29 +134,55 @@ object VehicleLogAnalytics {
         busLabel: String,
         mode: TransportServiceMode,
         entries: List<UiPreferencesStore.DriverVehicleLogEntry>,
-        startOdometerKm: String = ""
+        startOdometerKm: String = "",
+        isHindi: Boolean = false
     ): String {
         val summary = summarize(entries)
         return buildString {
-            appendLine("=== SHIFT HANDOVER REPORT ===")
-            appendLine("Vehicle: ${busLabel.ifBlank { "School Shuttle" }} (${mode.labelEn})")
+            appendLine(if (isHindi) "=== शिफ्ट हैंडओवर रिपोर्ट ===" else "=== SHIFT HANDOVER REPORT ===")
+            appendLine("${if (isHindi) "वाहन" else "Vehicle"}: ${busLabel.ifBlank { "School Shuttle" }} (${if (isHindi) mode.labelHi else mode.labelEn})")
             if (startOdometerKm.isNotBlank()) {
-                appendLine("Pre-Trip Start Odometer: ${startOdometerKm.trim()} km")
+                appendLine("${if (isHindi) "प्रारंभिक ओडोमीटर" else "Pre-Trip Start Odometer"}: ${startOdometerKm.trim()} km")
             }
             if (summary.minOdometerKm != null && summary.maxOdometerKm != null) {
-                appendLine("Odometer Span: ${summary.minOdometerKm} -> ${summary.maxOdometerKm} km (${summary.kmSpan} km)")
+                appendLine("${if (isHindi) "ओडोमीटर अंतर" else "Odometer Span"}: ${summary.minOdometerKm} -> ${summary.maxOdometerKm} km (${summary.kmSpan} km)")
             }
-            appendLine(
-                "Fuel Logged: ${String.format(Locale.US, "%.1f", summary.totalFuelLitresOrRupees)} (${summary.fuelEntriesCount} entries)"
-            )
-            summary.estimatedKmPerUnit?.let { eff ->
-                appendLine("Avg Run / Fuel Unit: ${String.format(Locale.US, "%.2f", eff)} km/unit")
+            if (summary.totalFuelLitres > 0.0) {
+                appendLine("${if (isHindi) "ईंधन (लीटर)" else "Fuel Litres"}: ${String.format(Locale.US, "%.1f L", summary.totalFuelLitres)} (${summary.fuelEntriesCount})")
             }
-            appendLine("Incidents Flagged: ${summary.incidentCount}")
+            if (summary.totalFuelRupees > 0.0) {
+                appendLine("${if (isHindi) "ईंधन खर्च" else "Fuel Cost"}: ₹${String.format(Locale.US, "%.0f", summary.totalFuelRupees)}")
+            }
+            summary.estimatedKmPerLitre?.let { eff ->
+                appendLine("${if (isHindi) "अनुमानित माइलेज" else "Estimated Mileage"}: ${String.format(Locale.US, "%.2f km/L", eff)}")
+            }
+            appendLine("${if (isHindi) "दर्ज घटनाएँ" else "Incidents Flagged"}: ${summary.incidentCount}")
             entries.take(5).forEach { e ->
                 val odoPart = e.odometerKm.takeIf { it.isNotBlank() }?.let { " | Odo: ${it}km" }.orEmpty()
-                val amtPart = e.fuelOrAmount.takeIf { it.isNotBlank() }?.let { " | Qty/Rs: $it" }.orEmpty()
+                val amtPart = e.fuelOrAmount.takeIf { it.isNotBlank() }?.let { " | $it" }.orEmpty()
                 appendLine("- [${e.category}]$odoPart$amtPart ${e.note}".trim())
+            }
+        }.trim()
+    }
+
+    fun buildCsvReport(
+        busLabel: String,
+        entries: List<UiPreferencesStore.DriverVehicleLogEntry>
+    ): String {
+        fun esc(s: String): String = "\"${s.replace("\"", "\"\"")}\""
+        return buildString {
+            appendLine("Vehicle,Timestamp,Category,OdometerKm,FuelOrAmount,Note")
+            entries.forEach { e ->
+                appendLine(
+                    listOf(
+                        esc(busLabel.ifBlank { "Bus" }),
+                        esc(e.timestampIso),
+                        esc(e.category),
+                        esc(e.odometerKm),
+                        esc(e.fuelOrAmount),
+                        esc(e.note)
+                    ).joinToString(",")
+                )
             }
         }.trim()
     }

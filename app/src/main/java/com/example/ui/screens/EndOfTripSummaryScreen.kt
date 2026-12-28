@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +49,7 @@ import com.example.model.BusTripSummary
 import com.example.model.RouteShift
 import com.example.model.TripEndedBy
 import com.example.ui.LocalAppStrings
+import com.example.ui.components.RouteMapCanvasCard
 import com.example.ui.components.appTestTag
 import com.example.ui.design.AppTopBar
 import com.example.ui.design.DesignMotion
@@ -247,15 +249,49 @@ fun EndOfTripSummaryScreen(
                             )
                         }
                     }
-                    val shareTripReport = remember(summary, busName, shiftLabel, stopNamesByOrder, sweepState) {
+                    val shareTripReport = remember(summary, busName, shiftLabel, endedByLabel, stopNamesByOrder, sweepState, strings.isHindi) {
                         buildString {
-                            appendLine("${busName.ifBlank { summary.busKey }} - Trip Summary")
-                            appendLine("Date: ${summary.date} | Shift: $shiftLabel")
-                            appendLine("Duration: ${summary.durationMinutes} min | Distance: ${summary.distanceKm} km")
-                            appendLine("Boarded: ${summary.boardedCount} | Dropped: ${summary.droppedCount} | Absent: ${summary.absentCount} | Unmarked: ${summary.unmarkedCount}")
+                            appendLine(
+                                if (strings.isHindi) {
+                                    "${busName.ifBlank { summary.busKey }} - ट्रिप सारांश"
+                                } else {
+                                    "${busName.ifBlank { summary.busKey }} - Trip Summary"
+                                }
+                            )
+                            appendLine(
+                                if (strings.isHindi) {
+                                    "तिथि: ${summary.date} | शिफ्ट: $shiftLabel | समाप्ति: $endedByLabel"
+                                } else {
+                                    "Date: ${summary.date} | Shift: $shiftLabel | Ended by: $endedByLabel"
+                                }
+                            )
+                            appendLine(
+                                if (strings.isHindi) {
+                                    "अवधि: ${summary.durationMinutes} मि | दूरी: ${"%.1f".format(summary.distanceKm)} किमी"
+                                } else {
+                                    "Duration: ${summary.durationMinutes} min | Distance: ${"%.1f".format(summary.distanceKm)} km"
+                                }
+                            )
+                            appendLine(
+                                if (strings.isHindi) {
+                                    "चढ़े: ${summary.boardedCount} | उतरे: ${summary.droppedCount} | अनुपस्थित: ${summary.absentCount} | अचिह्नित: ${summary.unmarkedCount}"
+                                } else {
+                                    "Boarded: ${summary.boardedCount} | Dropped: ${summary.droppedCount} | Absent: ${summary.absentCount} | Unmarked: ${summary.unmarkedCount}"
+                                }
+                            )
+                            if (summary.pendingDropCount > 0 || summary.boardedCount > summary.droppedCount) {
+                                val remaining = maxOf(summary.pendingDropCount, summary.boardedCount - summary.droppedCount)
+                                appendLine(
+                                    if (strings.isHindi) {
+                                        "सुरक्षा चेतावनी: $remaining छात्र ड्रॉप लंबित!"
+                                    } else {
+                                        "SAFETY ALERT: $remaining boarded child(ren) pending drop verification!"
+                                    }
+                                )
+                            }
                             appendLine(sweepState.buildStamp(strings.isHindi))
                             if (summary.stopsReached.isNotEmpty()) {
-                                appendLine("Stops Reached (${summary.stopsReached.size}):")
+                                appendLine(if (strings.isHindi) "स्टॉप (${summary.stopsReached.size}):" else "Stops Reached (${summary.stopsReached.size}):")
                                 summary.stopsReached.forEach { r ->
                                     val stopTitle = stopNamesByOrder[r.order] ?: "Stop #${r.order}"
                                     appendLine("  • $stopTitle @ ${IstDateClassifier.formatIstTime(r.arrivedAtMs)}")
@@ -403,6 +439,19 @@ fun EndOfTripSummaryScreen(
                         )
                     }
 
+                    val pendingSafetyCount = maxOf(summary.pendingDropCount, (summary.boardedCount - summary.droppedCount).coerceAtLeast(0))
+                    if (pendingSafetyCount > 0 || summary.unmarkedCount > 0) {
+                        StatusChip(
+                            text = if (strings.isHindi) {
+                                "सुरक्षा जाँच: ${pendingSafetyCount} ड्रॉप लंबित · ${summary.unmarkedCount} अचिह्नित"
+                            } else {
+                                "Safety Check: $pendingSafetyCount pending drop · ${summary.unmarkedCount} unmarked"
+                            },
+                            icon = Icons.Rounded.WarningAmber,
+                            tone = StatusTone.ERROR,
+                            modifier = Modifier.appTestTag("trip_summary_safety_alert")
+                        )
+                    }
                     if (!summary.hasStopCoordinates && summary.stopsReached.isEmpty()) {
                         Row(
                             verticalAlignment = Alignment.Top,
@@ -426,6 +475,15 @@ fun EndOfTripSummaryScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
+                        if (routeStops.isNotEmpty()) {
+                            RouteMapCanvasCard(
+                                stops = routeStops,
+                                isHindi = strings.isHindi,
+                                nextOrActiveOrder = null,
+                                reachedOrders = summary.stopsReached.map { it.order }.toSet()
+                            )
+                        }
+                        val stopByOrder = remember(routeStops) { routeStops.associateBy { it.order } }
                         summary.stopsReached.forEachIndexed { idx, rec ->
                             if (idx > 0) {
                                 HorizontalDivider(
@@ -433,20 +491,23 @@ fun EndOfTripSummaryScreen(
                                 )
                             }
                             val stopLabel = stopNamesByOrder[rec.order] ?: strings.str(R.string.stop_order_fallback, rec.order)
+                            val planned = stopByOrder[rec.order]?.plannedTime?.takeIf { it.isNotBlank() }
                             val arrived = IstDateClassifier.formatIstTime(rec.arrivedAtMs)
                             val departed = rec.departedAtMs?.let { IstDateClassifier.formatIstTime(it) }
+                            val dwellMins = rec.departedAtMs?.takeIf { it > rec.arrivedAtMs }?.let { ((it - rec.arrivedAtMs) / 60_000L).toInt() }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "#${rec.order} · $stopLabel",
+                                    text = "#${rec.order} · $stopLabel${planned?.let { " ($it)" }.orEmpty()}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
+                                val timingLine = if (departed != null) {
+                                    strings.str(R.string.trip_history_arrived_departed, arrived, departed)
+                                } else {
+                                    strings.str(R.string.trip_history_arrived_only, arrived)
+                                }
                                 Text(
-                                    text = if (departed != null) {
-                                        strings.str(R.string.trip_history_arrived_departed, arrived, departed)
-                                    } else {
-                                        strings.str(R.string.trip_history_arrived_only, arrived)
-                                    },
+                                    text = if (dwellMins != null && dwellMins > 0) "$timingLine · ${dwellMins}m" else timingLine,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
