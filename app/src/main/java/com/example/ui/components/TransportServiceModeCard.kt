@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -28,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.TransportSyncedPolicy
 import com.example.domain.TransportServiceMode
@@ -38,6 +36,8 @@ import com.example.ui.design.DesignSpacing
 import com.example.ui.design.DesignTouch
 import com.example.ui.design.InfoCard
 import com.example.ui.design.SecondaryButton
+import com.example.ui.design.StatusChip
+import com.example.ui.design.StatusTone
 import com.example.ui.design.UiPreferencesStore
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -68,54 +68,49 @@ fun TransportServiceModeCard(
             .appTestTag("transport_service_mode_card")
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
-            ) {
-                Icon(
-                    imageVector = when (mode) {
-                        TransportServiceMode.COACHING_BATCH_SHUTTLE -> Icons.Rounded.AutoAwesome
-                        TransportServiceMode.ACADEMY_SHUTTLE -> Icons.Rounded.DirectionsBus
-                        TransportServiceMode.SCHOOL_SHUTTLE -> Icons.Rounded.DirectionsBus
-                    },
-                    contentDescription = null, // decorative
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = if (strings.isHindi) "शटल और बैच संचालन मोड" else "Shuttle & Batch Operating Mode",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
             ) {
-                TransportServiceMode.entries.forEach { option ->
-                    val selected = mode == option
-                    FilterChip(
-                        selected = selected,
-                        onClick = { UiPreferencesStore.setTransportServiceMode(context, option) },
-                        label = {
-                            Text(
-                                text = if (strings.isHindi) option.labelHi else option.labelEn,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                ) {
+                    Icon(
+                        imageVector = when (mode) {
+                            TransportServiceMode.COACHING_BATCH_SHUTTLE -> Icons.Rounded.AutoAwesome
+                            TransportServiceMode.ACADEMY_SHUTTLE -> Icons.Rounded.DirectionsBus
+                            TransportServiceMode.SCHOOL_SHUTTLE -> Icons.Rounded.DirectionsBus
                         },
-                        leadingIcon = if (selected) {
-                            { Icon(Icons.Rounded.Check, contentDescription = null) } // decorative
-                        } else {
-                            null
-                        },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .appTestTag("transport_mode_${option.wireValue}")
+                        contentDescription = null, // decorative
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = if (strings.isHindi) mode.labelHi else mode.labelEn,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
+                StatusChip(
+                    text = if (strings.isHindi) "ऑटो सेटअप" else "Auto",
+                    tone = when (mode) {
+                        TransportServiceMode.COACHING_BATCH_SHUTTLE -> StatusTone.INFO
+                        TransportServiceMode.ACADEMY_SHUTTLE -> StatusTone.WARNING
+                        TransportServiceMode.SCHOOL_SHUTTLE -> StatusTone.SUCCESS
+                    }
+                )
             }
+            Text(
+                text = if (strings.isHindi) {
+                    "स्कूल / संस्थान सेटअप के अनुसार स्वतः चयनित।"
+                } else {
+                    "Auto-synced from your joined organisation & institution setup."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             if (showSlotGrouping) {
                 FlowRow(

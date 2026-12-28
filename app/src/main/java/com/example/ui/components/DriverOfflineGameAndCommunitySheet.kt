@@ -16,12 +16,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.PhoneInTalk
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VideoCall
 import androidx.compose.material3.Checkbox
@@ -29,14 +26,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,10 +76,9 @@ fun DriverOfflineGameAndCommunitySheet(
     val strings = LocalAppStrings.current
     val coroutineScope = rememberCoroutineScope()
     var policy by remember(orgId) { mutableStateOf(TransportSyncedPolicy()) }
-    var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
+    var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(1, 4)) }
     val visibleTabIds = remember(policy) {
         buildList {
-            if (policy.allowTransportOfflineGame) add(0)
             add(1)
             if (policy.allowTransportCommunityChat) add(2)
             if (policy.studyToolsEnabled) add(3)
@@ -115,13 +109,6 @@ fun DriverOfflineGameAndCommunitySheet(
     var emergencyCirculars by remember(orgId) { mutableStateOf<List<TransportChecklistResource>>(emptyList()) }
     var checkedStepIds by remember { mutableStateOf(UiPreferencesStore.getCheckedChecklistIds(context)) }
     var videoRooms by remember { mutableStateOf<List<TransportVideoRoom>>(emptyList()) }
-
-    // Route Game state
-    val questions = DriverRouteGameAndCommunityEngine.safetyQuestions
-    var qIndex by remember { mutableIntStateOf(0) }
-    val answers = remember { mutableStateMapOf<String, Int>() }
-    var gameFinished by remember { mutableStateOf(false) }
-    var bestScore by remember { mutableIntStateOf(UiPreferencesStore.getRouteGameBestScore(context)) }
 
     // Community & AI state
     var dispatchMessages by remember {
@@ -191,11 +178,7 @@ fun DriverOfflineGameAndCommunitySheet(
     }
 
     AppBottomSheet(
-        title = if (policy.allowTransportOfflineGame) {
-            if (strings.isHindi) "वाहन गेम, चेकलिस्ट व डिस्पैच हब" else "Driver Game, Checklist, Dispatch & AI"
-        } else {
-            if (strings.isHindi) "प्री-ट्रिप चेकलिस्ट व रूट हब" else "Pre-Trip Checklist, Dispatch & AI"
-        },
+        title = if (strings.isHindi) "प्री-ट्रिप चेकलिस्ट व रूट हब" else "Pre-Trip Checklist, Dispatch & AI",
         onDismissRequest = onDismiss
     ) {
         Column(
@@ -227,7 +210,6 @@ fun DriverOfflineGameAndCommunitySheet(
             ) {
                 visibleTabIds.forEach { idx ->
                     val label = when (idx) {
-                        0 -> if (strings.isHindi) "रूट गेम" else "Route Game"
                         1 -> if (strings.isHindi) "चेकलिस्ट" else "Checklist"
                         2 -> if (strings.isHindi) "डिस्पैच चैट" else "Dispatch Chat"
                         3 -> if (strings.isHindi) "AI व वीडियो" else "AI & Video"
@@ -240,7 +222,6 @@ fun DriverOfflineGameAndCommunitySheet(
                         leadingIcon = {
                             Icon(
                                 imageVector = when (idx) {
-                                    0 -> Icons.Rounded.DirectionsBus
                                     1 -> Icons.Rounded.FactCheck
                                     2 -> Icons.Rounded.Forum
                                     3 -> Icons.Rounded.AutoAwesome
@@ -257,99 +238,6 @@ fun DriverOfflineGameAndCommunitySheet(
             HorizontalDivider()
 
             when (activeTab) {
-                0 -> {
-                    if (!policy.allowTransportOfflineGame) {
-                        StatusChip(
-                            text = if (strings.isHindi) "चालक ऐप में गेम बंद है।" else "Games are disabled in the Driver app.",
-                            tone = StatusTone.INFO
-                        )
-                    } else {
-                        StatusChip(
-                            text = "Offline Safe · Best Score: $bestScore / ${questions.size}",
-                            tone = StatusTone.INFO
-                        )
-                    if (gameFinished) {
-                        val (correct, total) = DriverRouteGameAndCommunityEngine.scoreChallenge(answers)
-                        Text(
-                            text = "Trip Safety Challenge Score: $correct / $total",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        questions.forEach { q ->
-                            Text(
-                                text = "• ${q.category}: ${q.tip}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        SecondaryButton(
-                            text = if (strings.isHindi) "फिर से खेलें" else "Play Again",
-                            leadingIcon = Icons.Rounded.Refresh,
-                            onClick = {
-                                answers.clear()
-                                qIndex = 0
-                                gameFinished = false
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
-                        val q = questions[qIndex]
-                        val sel = answers[q.id]
-                        Text(
-                            text = "Question ${qIndex + 1}/${questions.size} · ${q.category}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = q.question,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        q.options.forEachIndexed { idx, opt ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .clickable { answers[q.id] = idx },
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(selected = sel == idx, onClick = { answers[q.id] = idx })
-                                Text(
-                                    text = opt,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                        if (sel != null) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary) // decorative
-                                Text(text = q.tip, style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                        PrimaryButton(
-                            text = if (qIndex == questions.lastIndex) {
-                                if (strings.isHindi) "चुनौती समाप्त करें" else "Finish Challenge"
-                            } else {
-                                if (strings.isHindi) "अगला प्रश्न" else "Next Question"
-                            },
-                            onClick = {
-                                if (qIndex == questions.lastIndex) {
-                                    gameFinished = true
-                                    val (correct, _) = DriverRouteGameAndCommunityEngine.scoreChallenge(answers)
-                                    UiPreferencesStore.saveRouteGameBestScore(context, correct)
-                                    bestScore = UiPreferencesStore.getRouteGameBestScore(context)
-                                } else {
-                                    qIndex++
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    }
-                }
-
                 1 -> {
                     if (!policy.studyToolsEnabled) {
                         StatusChip(

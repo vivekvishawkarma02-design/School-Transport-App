@@ -1,13 +1,6 @@
 package com.example.domain
 
-data class DriverRouteChallengeQuestion(
-    val id: String,
-    val category: String,
-    val question: String,
-    val options: List<String>,
-    val correctIndex: Int,
-    val tip: String
-)
+import com.example.model.BusSummary
 
 data class TransportRegionalLangOption(
     val code: String,
@@ -15,11 +8,52 @@ data class TransportRegionalLangOption(
 )
 
 /**
- * Pure Kotlin domain engine for Transport App Batch 3:
- * - Offline Driver Vehicle & Road Safety Mini-Game
+ * Pure Kotlin domain engine for Transport App:
+ * - Auto-resolution of School / Academic / Coaching operating mode
  * - 13 Indian Regional Language selector metadata
- * - Route Dispatch AI Helper & Community Channels
+ * - Route Dispatch AI Helper
  */
+object TransportServiceModeResolver {
+    fun resolveFromCloudFields(
+        institutionEnvironment: String?,
+        classGroupTemplateKeys: List<String>
+    ): TransportServiceMode {
+        val hasAcademyKey = classGroupTemplateKeys.any {
+            it.trim().startsWith("academy_", ignoreCase = true)
+        }
+        val hasCoachingKey = classGroupTemplateKeys.any {
+            it.trim().startsWith("coaching_", ignoreCase = true)
+        }
+        if (hasAcademyKey) return TransportServiceMode.ACADEMY_SHUTTLE
+        if (hasCoachingKey) return TransportServiceMode.COACHING_BATCH_SHUTTLE
+        return TransportServiceMode.fromWire(institutionEnvironment)
+    }
+
+    fun inferFromBusSummary(bus: BusSummary?): TransportServiceMode {
+        if (bus == null) return TransportServiceMode.SCHOOL_SHUTTLE
+        val tokens = buildString {
+            append(bus.schoolDisplayName).append(' ')
+            append(bus.busName).append(' ')
+            bus.routes.forEach { r ->
+                append(r.routeName).append(' ')
+                r.stops.forEach { s ->
+                    s.students.forEach { stu ->
+                        append(stu.className).append(' ')
+                    }
+                }
+            }
+        }.lowercase()
+        return when {
+            tokens.contains("academy year") || tokens.contains("academic wing") || tokens.contains("semester") ->
+                TransportServiceMode.ACADEMY_SHUTTLE
+            tokens.contains("jee") || tokens.contains("neet") || tokens.contains("coaching") ||
+                tokens.contains("foundation 8") || tokens.contains("foundation 9") || tokens.contains("test series") ->
+                TransportServiceMode.COACHING_BATCH_SHUTTLE
+            else -> TransportServiceMode.SCHOOL_SHUTTLE
+        }
+    }
+}
+
 object DriverRouteGameAndCommunityEngine {
     val regionalLanguages: List<TransportRegionalLangOption> = listOf(
         TransportRegionalLangOption("en", "English"),
@@ -36,46 +70,6 @@ object DriverRouteGameAndCommunityEngine {
         TransportRegionalLangOption("as", "অসমীয়া"),
         TransportRegionalLangOption("ur", "اردو")
     )
-
-    val safetyQuestions: List<DriverRouteChallengeQuestion> = listOf(
-        DriverRouteChallengeQuestion(
-            id = "d_fog",
-            category = "Weather Safety",
-            question = "During dense morning fog on a student shuttle route, which action is safest?",
-            options = listOf("Use low-beam fog lights & keep double braking distance", "Drive on high beam at max speed", "Switch off lights when stopped"),
-            correctIndex = 0,
-            tip = "Low beams avoid glare bounce-back in fog and double gap prevents rear-end skids."
-        ),
-        DriverRouteChallengeQuestion(
-            id = "d_boarding",
-            category = "Student Boarding",
-            question = "Before releasing the handbrake after pickup at a bus stop, what must happen first?",
-            options = listOf("All students seated & door closed cleanly", "Honk loudly at traffic", "Turn off GPS tracker"),
-            correctIndex = 0,
-            tip = "Securing the door and confirming children are seated avoids sudden jolt injuries."
-        ),
-        DriverRouteChallengeQuestion(
-            id = "d_tyre",
-            category = "Pre-Trip Check",
-            question = "Under-inflated tyres on a loaded school/coaching van primarily cause:",
-            options = listOf("Higher fuel burn & sidewall overheating", "Faster acceleration", "Better braking grip"),
-            correctIndex = 0,
-            tip = "Checking tyre pressure weekly improves fuel mileage and blowout safety."
-        ),
-        DriverRouteChallengeQuestion(
-            id = "d_crossing",
-            category = "Campus Gate",
-            question = "What is the recommended maximum speed inside school/coaching gate zones?",
-            options = listOf("Under 15 km/h with hazard lights", "40 km/h", "No limit"),
-            correctIndex = 0,
-            tip = "Keeping below 15 km/h inside campus gates protects students walking between buses."
-        )
-    )
-
-    fun scoreChallenge(answers: Map<String, Int>): Pair<Int, Int> {
-        val correct = safetyQuestions.count { q -> answers[q.id] == q.correctIndex }
-        return correct to safetyQuestions.size
-    }
 
     fun answerRouteAssistant(
         query: String,

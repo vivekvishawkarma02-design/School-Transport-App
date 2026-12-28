@@ -1,5 +1,8 @@
 package com.example.data
 
+import com.example.domain.TransportServiceMode
+import com.example.domain.TransportServiceModeResolver
+import com.example.model.BusSummary
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import kotlin.coroutines.resume
@@ -193,6 +196,50 @@ object TransportSuiteCloudSync {
                     cont.resume(Result.success(rooms))
                 }
                 .addOnFailureListener { err -> if (cont.isActive) cont.resume(Result.failure(err)) }
+        }
+    }
+
+    /**
+     * Resolves the joined school/institute's operating mode ([TransportServiceMode]) automatically
+     * from Firestore `organisations/{orgId}/schools/{schoolId}`, falling back cleanly to bus/batch
+     * route signals when offline or school doc access is restricted.
+     */
+    suspend fun fetchSyncedServiceMode(
+        orgId: String,
+        schoolId: String,
+        fallbackBus: BusSummary? = null
+    ): Result<TransportServiceMode> {
+        val fallbackMode = TransportServiceModeResolver.inferFromBusSummary(fallbackBus)
+        if (orgId.isBlank() || schoolId.isBlank()) {
+            return Result.success(fallbackMode)
+        }
+        val db = dbOrNull() ?: return Result.success(fallbackMode)
+        return suspendCancellableCoroutine { cont ->
+            db.collection("organisations").document(orgId)
+                .collection("schools").document(schoolId)
+                .get()
+                .addOnSuccessListener { snap ->
+                    if (!cont.isActive) return@addOnSuccessListener
+                    if (!snap.exists()) {
+                        cont.resume(Result.success(fallbackMode))
+                        return@addOnSuccessListener
+                    }
+                    val env = snap.getString("institutionEnvironment")
+                    val templateKeys = (snap.get("classGroups") as? List<*>)
+                        ?.mapNotNull { (it as? Map<*, *>)?.get("templateKey")?.toString() }
+                        .orEmpty()
+                    cont.resume(
+                        Result.success(
+                            TransportServiceModeResolver.resolveFromCloudFields(
+                                institutionEnvironment = env,
+                                classGroupTemplateKeys = templateKeys
+                            )
+                        )
+                    )
+                }
+                .addOnFailureListener {
+                    if (cont.isActive) cont.resume(Result.success(fallbackMode))
+                }
         }
     }
 }

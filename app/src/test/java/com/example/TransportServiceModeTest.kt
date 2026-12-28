@@ -32,21 +32,39 @@ class TransportServiceModeTest {
     }
 
     @Test
-    fun `route game and assistant support 13 regional languages and offline scoring`() {
-        val questions = com.example.domain.DriverRouteGameAndCommunityEngine.safetyQuestions
-        val answers = questions.associate { it.id to it.correctIndex }
-        val (correct, total) = com.example.domain.DriverRouteGameAndCommunityEngine.scoreChallenge(answers)
-        assertEquals(total, correct)
+    fun `assistant supports 13 regional languages and auto service mode resolver detects school academy coaching`() {
         assertEquals(13, com.example.domain.DriverRouteGameAndCommunityEngine.regionalLanguages.size)
-
-        val ctx = ApplicationProvider.getApplicationContext<Context>()
-        UiPreferencesStore.saveRouteGameBestScore(ctx, correct)
-        assertEquals(correct, UiPreferencesStore.getRouteGameBestScore(ctx))
 
         val reply = com.example.domain.DriverRouteGameAndCommunityEngine.answerRouteAssistant(
             "coaching batch slots?", TransportServiceMode.COACHING_BATCH_SHUTTLE, 3, 42
         )
-        assert(reply.contains("42"))
+        assertTrue(reply.contains("42"))
+
+        assertEquals(
+            TransportServiceMode.ACADEMY_SHUTTLE,
+            com.example.domain.TransportServiceModeResolver.resolveFromCloudFields("coaching", listOf("academy_junior"))
+        )
+        assertEquals(
+            TransportServiceMode.COACHING_BATCH_SHUTTLE,
+            com.example.domain.TransportServiceModeResolver.resolveFromCloudFields("coaching", listOf("coaching_jee"))
+        )
+        assertEquals(
+            TransportServiceMode.SCHOOL_SHUTTLE,
+            com.example.domain.TransportServiceModeResolver.resolveFromCloudFields("school", listOf("primary"))
+        )
+    }
+
+    @Test
+    fun `route game and manual mode switcher chips are absent from transport ui`() {
+        val appRoot = listOf(java.io.File("."), java.io.File("app")).first {
+            java.io.File(it, "src/main/java/com/example/ui").exists()
+        }
+        val uiRoot = java.io.File(appRoot, "src/main/java/com/example/ui")
+        val content = uiRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.map { it.readText() }.joinToString("\n")
+        assertTrue(!content.contains("Route Game"))
+        assertTrue(!content.contains("transport_mode_"))
+        val cardText = java.io.File(uiRoot, "components/TransportServiceModeCard.kt").readText()
+        assertTrue(!cardText.contains("setTransportServiceMode("))
     }
 
     @Test

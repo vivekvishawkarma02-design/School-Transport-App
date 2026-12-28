@@ -142,6 +142,7 @@ fun HomeScreen(
     val context = LocalContext.current
     val reportOpener = LocalReportProblemOpener.current
     val activeOrgId = selectedBus?.orgId.orEmpty()
+    val activeServiceMode by UiPreferencesStore.rememberTransportServiceMode(context)
     var syncedPolicy by remember(activeOrgId) { mutableStateOf(TransportSyncedPolicy()) }
     var syncedChecklists by remember(activeOrgId) { mutableStateOf<List<TransportChecklistResource>>(emptyList()) }
     var syncedDispatch by remember(activeOrgId) { mutableStateOf<List<TransportDispatchMessage>>(emptyList()) }
@@ -150,11 +151,18 @@ fun HomeScreen(
     var activeFeedbackEffect by remember { mutableStateOf<com.example.domain.TransportFeedbackEffectSpec?>(null) }
     val nowMs = timeProvider.nowMs()
     val showDemo = isDemoSource || dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO
-    LaunchedEffect(activeOrgId, isNetworkOnline, showDemo) {
+    LaunchedEffect(activeOrgId, selectedBus?.schoolId, isNetworkOnline, showDemo) {
         if (!showDemo && activeOrgId.isNotBlank() && isNetworkOnline) {
             TransportSuiteCloudSync.fetchSuitePolicy(activeOrgId).onSuccess { remote ->
                 syncedPolicy = remote
                 UiPreferencesStore.setSchoolDefaultUiPattern(context, TransportUiPattern.fromWire(remote.uiPattern))
+            }
+            TransportSuiteCloudSync.fetchSyncedServiceMode(
+                orgId = activeOrgId,
+                schoolId = selectedBus?.schoolId.orEmpty(),
+                fallbackBus = selectedBus
+            ).onSuccess { resolvedMode ->
+                UiPreferencesStore.setTransportServiceMode(context, resolvedMode)
             }
             TransportSuiteCloudSync.fetchDriverChecklists(activeOrgId).onSuccess { list ->
                 syncedChecklists = list
@@ -534,7 +542,7 @@ fun HomeScreen(
 
     quickHubTab?.let { tabIdx ->
         DriverOfflineGameAndCommunitySheet(
-            mode = UiPreferencesStore.getTransportServiceMode(context),
+            mode = activeServiceMode,
             totalBuses = dataState.buses.size,
             totalStudents = selectedBus?.childKeys?.size ?: 0,
             orgId = activeOrgId,
