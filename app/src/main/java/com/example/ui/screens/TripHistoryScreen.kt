@@ -456,7 +456,6 @@ fun TripHistoryScreen(
                             }
                         }
                     }
-                    }
                     if (filteredTrips.isNotEmpty()) {
                         item(key = "fleet_kpi_stats_card") {
                             DriverFleetStatsBarCard(
@@ -464,6 +463,7 @@ fun TripHistoryScreen(
                                 isHindi = strings.isHindi
                             )
                         }
+                    }
                     }
                 }
             }
@@ -639,14 +639,6 @@ fun TripHistoryDetailScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
-                    }
-                    if (filteredTrips.isNotEmpty()) {
-                        item(key = "fleet_kpi_stats_card") {
-                            DriverFleetStatsBarCard(
-                                trips = filteredTrips,
-                                isHindi = strings.isHindi
-                            )
                         }
                     }
                 }
