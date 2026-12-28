@@ -418,7 +418,7 @@ fun AllStudentsScreen(
                                 FilterChip(
                                     selected = isSelected,
                                     onClick = { selectedShiftFilter = key },
-                                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
                                         .semantics { stateDescription = if (isSelected) selState else notSelState }

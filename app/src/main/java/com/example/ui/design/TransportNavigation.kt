@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -62,7 +64,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.TripSessionState
+import com.example.domain.ExpirySeverity
+import com.example.domain.IstDateClassifier
 import com.example.domain.ResolvedVehiclePlan
+import com.example.domain.StopEtaAndSafetyEngine
+import com.example.domain.VehicleExpiryClassifier
 import com.example.model.BusLiveSnapshot
 import com.example.model.BusStatus
 import com.example.model.BusSummary
@@ -70,10 +76,16 @@ import com.example.model.RouteShift
 import com.example.model.TripMode
 import com.example.ui.LocalAppStrings
 import com.example.ui.RewardedGateDialogState
+import com.example.ui.components.DriverSafetyReadinessCard
+import com.example.ui.components.DriverVehicleLogSheet
+import com.example.ui.components.EmergencyHelplinesPocketCard
 import com.example.ui.components.RewardedTripGateDialog
+import com.example.ui.components.StatusChip
+import com.example.ui.components.StatusTone
 import com.example.ui.components.VehiclePlanNoticesCard
 import com.example.ui.components.VehiclePlanStatusChips
 import com.example.ui.components.appTestTag
+import com.example.ui.design.UiPreferencesStore
 import com.example.ui.theme.LocalTransportColors
 
 enum class MainNavTab {
@@ -276,7 +288,7 @@ private fun FiveTabItem(
                 }
             }
             Spacer(modifier = Modifier.height(2.dp))
-            val allowTwoLineLabels = LocalDensity.current.fontScale >= 1.5f
+            val allowTwoLineLabels = LocalDensity.current.fontScale >= 1.3f
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
@@ -315,7 +327,9 @@ fun TripHubScreen(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val context = LocalContext.current
     val bottomPadding = if (hasAdBannerBelow) 168.dp else 108.dp
+    var showVehicleLogSheet by remember { mutableStateOf(false) }
 
     if (pendingRewardedGate != null) {
         RewardedTripGateDialog(
@@ -504,7 +518,67 @@ fun TripHubScreen(
                         )
                     }
                 }
+
+                val nowMs = remember { System.currentTimeMillis() }
+                val todayIso = remember(nowMs) { IstDateClassifier.todayIst(nowMs).toIsoString() }
+                val vehicleChecks = remember(selectedBus.vehicleChecks, nowMs) {
+                    VehicleExpiryClassifier.classifyAll(selectedBus.vehicleChecks, nowMs)
+                }
+                val validChecks = vehicleChecks.count { it.severity != ExpirySeverity.EXPIRED }
+                val sweepDone = remember(context, selectedBus.busKey, todayIso) {
+                    UiPreferencesStore.getPostTripSweep(context, selectedBus.busKey, todayIso).isComplete
+                }
+                val readinessSnapshot = remember(validChecks, vehicleChecks.size, selectedBus.routes, sweepDone) {
+                    StopEtaAndSafetyEngine.computeSafetyReadiness(
+                        validChecks = validChecks,
+                        totalChecks = vehicleChecks.size,
+                        routeCount = selectedBus.routes.size,
+                        stopsCount = selectedBus.routes.sumOf { it.stops.size },
+                        sweepComplete = sweepDone,
+                    )
+                }
+                DriverSafetyReadinessCard(snapshot = readinessSnapshot)
+
+                val allStops = selectedBus.routes.flatMap { it.stops }
+                val gpsCount = allStops.count { it.hasCoordinates }
+                InfoCard {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                    ) {
+                        StatusChip(
+                            text = strings.str(R.string.stops_count_label, allStops.size),
+                            tone = StatusTone.INFO
+                        )
+                        StatusChip(
+                            text = strings.str(R.string.students_count_label, selectedBus.childKeys.size),
+                            tone = StatusTone.NEUTRAL
+                        )
+                        StatusChip(
+                            text = if (strings.isHindi) "GPS: $gpsCount/${allStops.size}" else "GPS: $gpsCount/${allStops.size}",
+                            tone = if (gpsCount == allStops.size && allStops.isNotEmpty()) StatusTone.SUCCESS else StatusTone.WARNING
+                        )
+                    }
+                    SecondaryButton(
+                        text = strings.str(R.string.vehicle_log_button),
+                        onClick = { showVehicleLogSheet = true },
+                        leadingIcon = Icons.Rounded.Speed,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("trip_hub_vehicle_log_button")
+                    )
+                }
+
+                EmergencyHelplinesPocketCard()
             }
         }
+    }
+
+    if (showVehicleLogSheet && selectedBus != null) {
+        DriverVehicleLogSheet(
+            onDismiss = { showVehicleLogSheet = false },
+            busLabel = selectedBus.busName.ifBlank { selectedBus.busNumber.ifBlank { selectedBus.busKey } },
+            orgId = selectedBus.orgId
+        )
     }
 }

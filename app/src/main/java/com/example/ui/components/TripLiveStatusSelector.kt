@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -85,67 +87,126 @@ fun TripLiveStatusSelector(
             modifier = Modifier.semantics { heading() }
         )
 
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(DesignTouch.runningTripButtonSpacing)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(DesignTouch.runningTripButtonSpacing)
-            ) {
-                TripStatusTile(
-                    label = strings.str(R.string.trip_status_running),
-                    icon = Icons.Rounded.DirectionsBus,
-                    isSelected = selectedStatus == BusLiveStatusCode.RUNNING,
-                    selectedContainer = MaterialTheme.colorScheme.primaryContainer,
-                    selectedContent = MaterialTheme.colorScheme.onPrimaryContainer,
-                    selectedBorder = MaterialTheme.colorScheme.primary,
-                    onClick = { chooseStatus(BusLiveStatusCode.RUNNING) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .appTestTag("trip_status_btn_running")
-                )
-                TripStatusTile(
-                    label = strings.str(R.string.trip_status_delayed),
-                    icon = Icons.Rounded.Schedule,
-                    isSelected = selectedStatus == BusLiveStatusCode.DELAYED,
-                    selectedContainer = transportColors.warningContainer,
-                    selectedContent = transportColors.onWarningContainer,
-                    selectedBorder = transportColors.warning,
-                    onClick = { chooseStatus(BusLiveStatusCode.DELAYED) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .appTestTag("trip_status_btn_delayed")
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(DesignTouch.runningTripButtonSpacing)
-            ) {
-                TripStatusTile(
-                    label = strings.str(R.string.trip_status_breakdown),
-                    icon = Icons.Rounded.WarningAmber,
-                    isSelected = selectedStatus == BusLiveStatusCode.BREAKDOWN,
-                    selectedContainer = MaterialTheme.colorScheme.errorContainer,
-                    selectedContent = MaterialTheme.colorScheme.onErrorContainer,
-                    selectedBorder = MaterialTheme.colorScheme.error,
-                    onClick = { chooseStatus(BusLiveStatusCode.BREAKDOWN) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .appTestTag("trip_status_btn_breakdown")
-                )
-                TripStatusTile(
-                    label = strings.str(R.string.trip_status_arrived),
-                    icon = Icons.Rounded.CheckCircle,
-                    isSelected = selectedStatus == BusLiveStatusCode.ARRIVED,
-                    selectedContainer = transportColors.successContainer,
-                    selectedContent = transportColors.onSuccessContainer,
-                    selectedBorder = transportColors.success,
-                    onClick = { chooseStatus(BusLiveStatusCode.ARRIVED) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .appTestTag("trip_status_btn_arrived")
-                )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val singleCol = maxWidth < 280.dp || LocalDensity.current.fontScale >= 1.65f
+            if (singleCol) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(DesignTouch.runningTripButtonSpacing)
+                ) {
+                    TripStatusTile(
+                        label = strings.str(R.string.trip_status_running),
+                        icon = Icons.Rounded.DirectionsBus,
+                        isSelected = selectedStatus == BusLiveStatusCode.RUNNING,
+                        selectedContainer = MaterialTheme.colorScheme.primaryContainer,
+                        selectedContent = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedBorder = MaterialTheme.colorScheme.primary,
+                        onClick = { chooseStatus(BusLiveStatusCode.RUNNING) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("trip_status_btn_running")
+                    )
+                    TripStatusTile(
+                        label = strings.str(R.string.trip_status_delayed),
+                        icon = Icons.Rounded.Schedule,
+                        isSelected = selectedStatus == BusLiveStatusCode.DELAYED,
+                        selectedContainer = transportColors.warningContainer,
+                        selectedContent = transportColors.onWarningContainer,
+                        selectedBorder = transportColors.warning,
+                        onClick = { chooseStatus(BusLiveStatusCode.DELAYED) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("trip_status_btn_delayed")
+                    )
+                    TripStatusTile(
+                        label = strings.str(R.string.trip_status_breakdown),
+                        icon = Icons.Rounded.WarningAmber,
+                        isSelected = selectedStatus == BusLiveStatusCode.BREAKDOWN,
+                        selectedContainer = MaterialTheme.colorScheme.errorContainer,
+                        selectedContent = MaterialTheme.colorScheme.onErrorContainer,
+                        selectedBorder = MaterialTheme.colorScheme.error,
+                        onClick = { chooseStatus(BusLiveStatusCode.BREAKDOWN) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("trip_status_btn_breakdown")
+                    )
+                    TripStatusTile(
+                        label = strings.str(R.string.trip_status_arrived),
+                        icon = Icons.Rounded.CheckCircle,
+                        isSelected = selectedStatus == BusLiveStatusCode.ARRIVED,
+                        selectedContainer = transportColors.successContainer,
+                        selectedContent = transportColors.onSuccessContainer,
+                        selectedBorder = transportColors.success,
+                        onClick = { chooseStatus(BusLiveStatusCode.ARRIVED) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("trip_status_btn_arrived")
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(DesignTouch.runningTripButtonSpacing)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(DesignTouch.runningTripButtonSpacing)
+                    ) {
+                        TripStatusTile(
+                            label = strings.str(R.string.trip_status_running),
+                            icon = Icons.Rounded.DirectionsBus,
+                            isSelected = selectedStatus == BusLiveStatusCode.RUNNING,
+                            selectedContainer = MaterialTheme.colorScheme.primaryContainer,
+                            selectedContent = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedBorder = MaterialTheme.colorScheme.primary,
+                            onClick = { chooseStatus(BusLiveStatusCode.RUNNING) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .appTestTag("trip_status_btn_running")
+                        )
+                        TripStatusTile(
+                            label = strings.str(R.string.trip_status_delayed),
+                            icon = Icons.Rounded.Schedule,
+                            isSelected = selectedStatus == BusLiveStatusCode.DELAYED,
+                            selectedContainer = transportColors.warningContainer,
+                            selectedContent = transportColors.onWarningContainer,
+                            selectedBorder = transportColors.warning,
+                            onClick = { chooseStatus(BusLiveStatusCode.DELAYED) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .appTestTag("trip_status_btn_delayed")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(DesignTouch.runningTripButtonSpacing)
+                    ) {
+                        TripStatusTile(
+                            label = strings.str(R.string.trip_status_breakdown),
+                            icon = Icons.Rounded.WarningAmber,
+                            isSelected = selectedStatus == BusLiveStatusCode.BREAKDOWN,
+                            selectedContainer = MaterialTheme.colorScheme.errorContainer,
+                            selectedContent = MaterialTheme.colorScheme.onErrorContainer,
+                            selectedBorder = MaterialTheme.colorScheme.error,
+                            onClick = { chooseStatus(BusLiveStatusCode.BREAKDOWN) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .appTestTag("trip_status_btn_breakdown")
+                        )
+                        TripStatusTile(
+                            label = strings.str(R.string.trip_status_arrived),
+                            icon = Icons.Rounded.CheckCircle,
+                            isSelected = selectedStatus == BusLiveStatusCode.ARRIVED,
+                            selectedContainer = transportColors.successContainer,
+                            selectedContent = transportColors.onSuccessContainer,
+                            selectedBorder = transportColors.success,
+                            onClick = { chooseStatus(BusLiveStatusCode.ARRIVED) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .appTestTag("trip_status_btn_arrived")
+                        )
+                    }
+                }
             }
         }
 

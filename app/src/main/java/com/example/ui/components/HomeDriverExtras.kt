@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,13 +34,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.BoardingSyncDiagnostics
+import com.example.data.TransportDispatchMessage
+import com.example.data.TransportSyncedChecklist
 import com.example.domain.DriverCheckDisplay
 import com.example.domain.DriverCheckType
 import com.example.domain.ExpirySeverity
@@ -111,16 +116,17 @@ fun DriverChecksCard(
                     .semantics(mergeDescendants = true) {},
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                 ) {
                     Text(
                         text = typeLabel,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
-                        modifier = Modifier.weight(1f)
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = check.formattedDate,
@@ -204,20 +210,36 @@ fun HomeBoardingAndHistoryCard(
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
+    val context = LocalContext.current
     if (!isLinkedDriver) return
     var showVehicleLogSheet by remember { mutableStateOf(false) }
+    val logEntries = remember(showVehicleLogSheet, context) {
+        UiPreferencesStore.loadVehicleLogEntries(context)
+    }
+    val latestOdo = remember(logEntries) { logEntries.firstOrNull { it.odometerKm.isNotBlank() }?.odometerKm }
 
     InfoCard(modifier = modifier.appTestTag("home_t3_actions_card")) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
         ) {
             BoardingSyncStatusPill(
                 diagnostics = diagnostics,
                 isNetworkOnline = isNetworkOnline,
                 pendingTripsCount = pendingTripsCount
             )
+            if (logEntries.isNotEmpty()) {
+                val logSummaryText = if (latestOdo != null) {
+                    if (strings.isHindi) "${logEntries.size} लॉग · ${latestOdo} किमी" else "${logEntries.size} logs · Odo ${latestOdo} km"
+                } else {
+                    if (strings.isHindi) "${logEntries.size} वाहन लॉग" else "${logEntries.size} vehicle logs"
+                }
+                StatusChip(
+                    text = logSummaryText,
+                    tone = StatusTone.INFO
+                )
+            }
         }
 
         if (trimmedOfflineCount > 0) {
@@ -307,6 +329,101 @@ fun HomeBoardingAndHistoryCard(
             busLabel = busLabel,
             orgId = orgId
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun HomeLiveDispatchBriefCard(
+    checklists: List<TransportSyncedChecklist>,
+    dispatchMessages: List<TransportDispatchMessage>,
+    onOpenChecklistTab: () -> Unit,
+    onOpenDispatchTab: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val strings = LocalAppStrings.current
+    val context = LocalContext.current
+    val checkedIds = UiPreferencesStore.getCheckedChecklistIds(context)
+    val effectiveChecklists = if (checklists.isNotEmpty()) {
+        checklists
+    } else {
+        listOf(
+            TransportSyncedChecklist(
+                id = "seed_route_safety",
+                kind = "ROUTE_CHECKLIST",
+                title = if (strings.isHindi) "प्री-ट्रिप सुरक्षा जाँच" else "Daily Pre-Trip Safety",
+                routeTag = "All Routes",
+                steps = listOf(
+                    "First-aid box & fire extinguisher checked",
+                    "Child attendance tablet & GPS verified",
+                    "Door locks, mirrors & reverse horn OK"
+                )
+            )
+        )
+    }
+    val totalSteps = effectiveChecklists.sumOf { it.steps.size }
+    val doneSteps = effectiveChecklists.sumOf { cl ->
+        cl.steps.indices.count { "${cl.id}_$it" in checkedIds }
+    }
+    val progressRatio = if (totalSteps > 0) (doneSteps.toFloat() / totalSteps.toFloat()).coerceIn(0f, 1f) else 0f
+
+    InfoCard(modifier = modifier.appTestTag("home_live_brief_card")) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+        ) {
+            Text(
+                text = if (strings.isHindi) "स्कूल डिस्पैच व प्री-ट्रिप ब्रीफ" else "Campus Dispatch & Checklist Brief",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            StatusChip(
+                text = "$doneSteps / $totalSteps",
+                tone = if (doneSteps >= totalSteps && totalSteps > 0) StatusTone.SUCCESS else StatusTone.INFO
+            )
+        }
+        LinearProgressIndicator(
+            progress = { progressRatio },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            text = if (strings.isHindi) {
+                "प्री-ट्रिप जाँच: $doneSteps / $totalSteps चरण पूर्ण (${effectiveChecklists.first().title})"
+            } else {
+                "Pre-Trip Progress: $doneSteps / $totalSteps steps done (${effectiveChecklists.first().title})"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        val latest = dispatchMessages.firstOrNull()
+        Text(
+            text = if (latest != null) {
+                "${latest.authorName} (${latest.groupTag}): ${latest.message}"
+            } else if (strings.isHindi) {
+                "स्कूल डिस्पैच व अभिभावक अपडेट के लिए तैयार।"
+            } else {
+                "Ready for live Campus Dispatch & Parent Trip messaging."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+        ) {
+            SecondaryButton(
+                text = if (strings.isHindi) "चेकलिस्ट खोलें" else "Open Checklists",
+                onClick = onOpenChecklistTab
+            )
+            SecondaryButton(
+                text = if (strings.isHindi) "डिस्पैच चैट" else "Open Dispatch",
+                onClick = onOpenDispatchTab
+            )
+        }
     }
 }
 

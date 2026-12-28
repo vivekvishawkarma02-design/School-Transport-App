@@ -84,7 +84,10 @@ import com.example.model.TripMode
 import com.example.model.VehicleTier
 import com.example.ui.LocalAppStrings
 import com.example.ui.components.AccessInactiveTopBanner
+import com.example.ui.components.EmergencyHelplinesPocketCard
 import com.example.ui.components.PillGroup
+import com.example.ui.components.QuickDelayBroadcastCard
+import com.example.ui.components.RouteMapCanvasCard
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TripLiveStatusSelector
 import com.example.ui.components.VehiclePlanStatusChips
@@ -763,12 +766,20 @@ fun RunningTripScreen(
                     }
                 }
 
-                // Stop List with Manual Tick or Nearest Stop Highlighted (individual LazyColumn items for smooth scroll & exact viewport bringing-into-view)
+                // Stop List with Visual Route Plot & Nearest Stop Highlighted
                 if (tripState.stops.isNotEmpty()) {
                     item {
                         SectionHeader(
                             title = strings.str(R.string.todays_routes_title),
                             modifier = Modifier.appTestTag("running_stops_list_card")
+                        )
+                    }
+                    item {
+                        RouteMapCanvasCard(
+                            stops = tripState.stops,
+                            isHindi = strings.isHindi,
+                            nextOrActiveOrder = tripState.nearestStopOrder,
+                            reachedOrders = tripState.manualStopOrdersReached
                         )
                     }
                     items(
@@ -806,11 +817,17 @@ fun RunningTripScreen(
                     val stopsRemainingCount = if (isManualMode) {
                         tripState.stops.count { it.order !in tripState.manualStopOrdersReached }
                     } else {
-                        tripState.stops.size.coerceAtLeast(1)
+                        val activeOrder = tripState.nearestStopOrder
+                        if (activeOrder != null) {
+                            tripState.stops.count { it.order >= activeOrder }.coerceAtLeast(1)
+                        } else {
+                            tripState.stops.size.coerceAtLeast(1)
+                        }
                     }
-                    com.example.ui.components.QuickDelayBroadcastCard(
+                    val distanceKmEst = tripState.nearestStopDistanceM?.let { it / 1000.0 }
+                    QuickDelayBroadcastCard(
                         stopsRemaining = stopsRemainingCount,
-                        distanceKm = null,
+                        distanceKm = distanceKmEst,
                         isBusy = isSendingEmergency,
                         onSendPreset = { preset ->
                             val routeLabel = tripState.busName.ifBlank { tripState.busKey.ifBlank { "Bus" } }
@@ -874,6 +891,10 @@ fun RunningTripScreen(
                                 .appTestTag("running_emergency_broadcast_button")
                         )
                     }
+                }
+
+                item {
+                    EmergencyHelplinesPocketCard()
                 }
             }
         }

@@ -98,7 +98,7 @@ fun TransportServiceModeCard(
                         label = {
                             Text(
                                 text = if (strings.isHindi) option.labelHi else option.labelEn,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         },

@@ -16,7 +16,9 @@ import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -150,6 +152,42 @@ fun ComplianceVaultCard(
                     }
                 )
             }
+            val complianceProgress = if (counts.totalDocs > 0) {
+                (counts.validCount.toFloat() / counts.totalDocs.toFloat()).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            LinearProgressIndicator(
+                progress = { complianceProgress },
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (counts.expiredCount > 0 || counts.expiringSoonCount > 0) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = if (counts.expiredCount > 0) {
+                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (strings.isHindi) {
+                            "${counts.expiredCount} दस्तावेज़ समाप्त · ${counts.expiringSoonCount} शीघ्र नवीनीकरण योग्य"
+                        } else {
+                            "${counts.expiredCount} expired · ${counts.expiringSoonCount} expiring soon — notify office"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (counts.expiredCount > 0) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        },
+                        modifier = Modifier.padding(com.example.ui.design.DesignSpacing.xs)
+                    )
+                }
+            }
 
             VehicleCheckType.entries.forEach { type ->
                 val item: VehicleCheckDisplay? = vChecks[type]
@@ -243,7 +281,7 @@ private fun ComplianceDocRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(com.example.ui.design.DesignSpacing.xs)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column {
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,

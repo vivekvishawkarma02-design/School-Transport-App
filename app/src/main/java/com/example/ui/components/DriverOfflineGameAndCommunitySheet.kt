@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -170,7 +172,12 @@ fun DriverOfflineGameAndCommunitySheet(
         title = if (strings.isHindi) "वाहन गेम, चेकलिस्ट व डिस्पैच हब" else "Driver Game, Checklist, Dispatch & AI",
         onDismissRequest = onDismiss
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+        ) {
             if (policy.announcementBanner.isNotBlank()) {
                 Surface(
                     shape = MaterialTheme.shapes.small,
@@ -189,7 +196,13 @@ fun DriverOfflineGameAndCommunitySheet(
                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
             ) {
-                listOf("Route Game", "Checklist", "Dispatch Chat", "AI & Video", "Languages").forEachIndexed { idx, label ->
+                listOf(
+                    if (strings.isHindi) "रूट गेम" else "Route Game",
+                    if (strings.isHindi) "चेकलिस्ट" else "Checklist",
+                    if (strings.isHindi) "डिस्पैच चैट" else "Dispatch Chat",
+                    if (strings.isHindi) "AI व वीडियो" else "AI & Video",
+                    if (strings.isHindi) "भाषाएँ" else "Languages"
+                ).forEachIndexed { idx, label ->
                     FilterChip(
                         selected = activeTab == idx,
                         onClick = { activeTab = idx },
@@ -235,7 +248,7 @@ fun DriverOfflineGameAndCommunitySheet(
                             )
                         }
                         SecondaryButton(
-                            text = "Play Again",
+                            text = if (strings.isHindi) "फिर से खेलें" else "Play Again",
                             leadingIcon = Icons.Rounded.Refresh,
                             onClick = {
                                 answers.clear()
@@ -280,7 +293,11 @@ fun DriverOfflineGameAndCommunitySheet(
                             }
                         }
                         PrimaryButton(
-                            text = if (qIndex == questions.lastIndex) "Finish Challenge" else "Next Question",
+                            text = if (qIndex == questions.lastIndex) {
+                                if (strings.isHindi) "चुनौती समाप्त करें" else "Finish Challenge"
+                            } else {
+                                if (strings.isHindi) "अगला प्रश्न" else "Next Question"
+                            },
                             onClick = {
                                 if (qIndex == questions.lastIndex) {
                                     gameFinished = true
@@ -440,11 +457,11 @@ fun DriverOfflineGameAndCommunitySheet(
                         FormField(
                             value = msgDraft,
                             onValueChange = { msgDraft = it.take(180) },
-                            label = "Send message to Campus / Parent Dispatch",
-                            singleLine = true
+                            label = if (strings.isHindi) "स्कूल / अभिभावक डिस्पैच को संदेश लिखें" else "Send message to Campus / Parent Dispatch",
+                            singleLine = false
                         )
                         PrimaryButton(
-                            text = "Send Live Update",
+                            text = if (strings.isHindi) "लाइव अपडेट भेजें" else "Send Live Update",
                             leadingIcon = Icons.AutoMirrored.Rounded.Send,
                             onClick = {
                                 if (msgDraft.isNotBlank()) {
@@ -477,11 +494,11 @@ fun DriverOfflineGameAndCommunitySheet(
                     FormField(
                         value = aiQuery,
                         onValueChange = { aiQuery = it.take(140) },
-                        label = "Ask Route AI (offline queue, batch shuttle, safety)",
-                        singleLine = true
+                        label = if (strings.isHindi) "रूट AI से पूछें (ब्रेकडाउन, शिफ्ट, सुरक्षा)" else "Ask Route AI (offline queue, batch shuttle, safety)",
+                        singleLine = false
                     )
                     PrimaryButton(
-                        text = "Ask Route AI",
+                        text = if (strings.isHindi) "रूट AI से पूछें" else "Ask Route AI",
                         leadingIcon = Icons.Rounded.AutoAwesome,
                         onClick = {
                             aiReply = DriverRouteGameAndCommunityEngine.answerRouteAssistant(
@@ -522,7 +539,7 @@ fun DriverOfflineGameAndCommunitySheet(
                         }
                     } else {
                         SecondaryButton(
-                            text = "Join Transport Dispatch Video Desk",
+                            text = if (strings.isHindi) "ट्रांसपोर्ट डिस्पैच वीडियो डेस्क से जुड़ें" else "Join Transport Dispatch Video Desk",
                             leadingIcon = Icons.Rounded.VideoCall,
                             onClick = {
                                 runCatching {
@@ -538,7 +555,7 @@ fun DriverOfflineGameAndCommunitySheet(
 
                 else -> {
                     Text(
-                        text = "Select regional preference (13 Indian languages supported):",
+                        text = if (strings.isHindi) "क्षेत्रीय भाषा चुनें (13 भारतीय भाषाएँ समर्थित):" else "Select regional preference (13 Indian languages supported):",
                         style = MaterialTheme.typography.bodySmall
                     )
                     FlowRow(

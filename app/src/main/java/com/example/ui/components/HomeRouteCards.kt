@@ -18,6 +18,8 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.GpsFixed
+import androidx.compose.material.icons.rounded.PeopleOutline
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.FilterChip
@@ -116,16 +118,17 @@ fun VehicleChecksCard(
                     .semantics(mergeDescendants = true) {},
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
             ) {
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                 ) {
                     Text(
                         text = typeLabel,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium,
-                        modifier = Modifier.weight(1f)
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = check.formattedDate,
@@ -234,6 +237,10 @@ fun RoutesSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
+            RouteMapCanvasCard(
+                stops = currentRoute.stops,
+                isHindi = strings.isHindi
+            )
             Column(verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)) {
                 currentRoute.stops.forEach { stop ->
                     StopRowItem(
@@ -320,6 +327,43 @@ private fun StopRowItem(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                    if (stop.hasCoordinates) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.GpsFixed,
+                                contentDescription = null, // decorative
+                                modifier = Modifier.size(13.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "GPS",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    val linkedCount = stop.students.count { (it.guardianCount ?: 0) > 0 }
+                    if (stop.students.isNotEmpty()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PeopleOutline,
+                                contentDescription = null, // decorative
+                                modifier = Modifier.size(13.dp),
+                                tint = if (linkedCount == stop.students.size) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = if (strings.isHindi) "$linkedCount/${stop.students.size} लिंक" else "$linkedCount/${stop.students.size} linked",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (linkedCount == stop.students.size) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

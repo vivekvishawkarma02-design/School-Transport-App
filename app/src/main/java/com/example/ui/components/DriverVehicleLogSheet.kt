@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,7 +112,7 @@ fun DriverVehicleLogSheet(
                     label = {
                         Text(
                             text = chipText,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     },
@@ -123,27 +124,52 @@ fun DriverVehicleLogSheet(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
-        ) {
-            FormField(
-                value = odometerText,
-                onValueChange = { odometerText = it.filter(Char::isDigit).take(7) },
-                label = strings.str(R.string.vehicle_log_odometer_label),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier
-                    .weight(1f)
-                    .appTestTag("driver_log_odo_input")
-            )
-            FormField(
-                value = amountText,
-                onValueChange = { amountText = it.take(24) },
-                label = strings.str(R.string.vehicle_log_amount_label),
-                modifier = Modifier
-                    .weight(1f)
-                    .appTestTag("driver_log_amount_input")
-            )
+        if (LocalDensity.current.fontScale >= 1.3f) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+            ) {
+                FormField(
+                    value = odometerText,
+                    onValueChange = { odometerText = it.filter(Char::isDigit).take(7) },
+                    label = strings.str(R.string.vehicle_log_odometer_label),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .appTestTag("driver_log_odo_input")
+                )
+                FormField(
+                    value = amountText,
+                    onValueChange = { amountText = it.take(24) },
+                    label = strings.str(R.string.vehicle_log_amount_label),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .appTestTag("driver_log_amount_input")
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+            ) {
+                FormField(
+                    value = odometerText,
+                    onValueChange = { odometerText = it.filter(Char::isDigit).take(7) },
+                    label = strings.str(R.string.vehicle_log_odometer_label),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .weight(1f)
+                        .appTestTag("driver_log_odo_input")
+                )
+                FormField(
+                    value = amountText,
+                    onValueChange = { amountText = it.take(24) },
+                    label = strings.str(R.string.vehicle_log_amount_label),
+                    modifier = Modifier
+                        .weight(1f)
+                        .appTestTag("driver_log_amount_input")
+                )
+            }
         }
 
         FormField(
@@ -155,58 +181,117 @@ fun DriverVehicleLogSheet(
                 .appTestTag("driver_log_note_input")
         )
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
-        ) {
-            PrimaryButton(
-                text = strings.str(R.string.vehicle_log_save),
-                onClick = {
-                    val now = System.currentTimeMillis()
-                    val stamp = "${IstDateClassifier.todayIst(now).toIsoString()} ${IstDateClassifier.formatIstTime(now)}"
-                    val rec = UiPreferencesStore.DriverVehicleLogEntry(
-                        id = UUID.randomUUID().toString().take(8),
-                        timestampIso = stamp,
-                        category = category,
-                        odometerKm = odometerText,
-                        fuelOrAmount = amountText,
-                        note = noteText
-                    )
-                    UiPreferencesStore.addVehicleLogEntry(context, rec)
-                    entries = UiPreferencesStore.loadVehicleLogEntries(context)
-                    odometerText = ""
-                    amountText = ""
-                    noteText = ""
-                },
-                enabled = odometerText.isNotBlank() || amountText.isNotBlank() || noteText.isNotBlank(),
-                leadingIcon = Icons.Rounded.Save,
-                modifier = Modifier
-                    .weight(1f)
-                    .appTestTag("driver_log_save_button")
-            )
-            if (entries.isNotEmpty()) {
-                SecondaryButton(
-                    text = strings.str(R.string.vehicle_log_share),
+        if (LocalDensity.current.fontScale >= 1.3f) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+            ) {
+                PrimaryButton(
+                    text = strings.str(R.string.vehicle_log_save),
                     onClick = {
-                        val report = buildString {
-                            if (busLabel.isNotBlank()) appendLine(busLabel)
-                            entries.take(10).forEach { e ->
-                                append("- [${e.category}] ${e.timestampIso}")
-                                if (e.odometerKm.isNotBlank()) append(" | Odo: ${e.odometerKm} km")
-                                if (e.fuelOrAmount.isNotBlank()) append(" | ${e.fuelOrAmount}")
-                                if (e.note.isNotBlank()) append(" | ${e.note}")
-                                appendLine()
-                            }
-                        }
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, report)
-                        }
-                        runCatching { context.startActivity(Intent.createChooser(intent, strings.str(R.string.vehicle_log_share))) }
+                        val now = System.currentTimeMillis()
+                        val stamp = "${IstDateClassifier.todayIst(now).toIsoString()} ${IstDateClassifier.formatIstTime(now)}"
+                        val rec = UiPreferencesStore.DriverVehicleLogEntry(
+                            id = UUID.randomUUID().toString().take(8),
+                            timestampIso = stamp,
+                            category = category,
+                            odometerKm = odometerText,
+                            fuelOrAmount = amountText,
+                            note = noteText
+                        )
+                        UiPreferencesStore.addVehicleLogEntry(context, rec)
+                        entries = UiPreferencesStore.loadVehicleLogEntries(context)
+                        odometerText = ""
+                        amountText = ""
+                        noteText = ""
                     },
-                    leadingIcon = Icons.Rounded.Share,
-                    modifier = Modifier.appTestTag("driver_log_share_button")
+                    enabled = odometerText.isNotBlank() || amountText.isNotBlank() || noteText.isNotBlank(),
+                    leadingIcon = Icons.Rounded.Save,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .appTestTag("driver_log_save_button")
                 )
+                if (entries.isNotEmpty()) {
+                    SecondaryButton(
+                        text = strings.str(R.string.vehicle_log_share),
+                        onClick = {
+                            val report = buildString {
+                                if (busLabel.isNotBlank()) appendLine(busLabel)
+                                entries.take(10).forEach { e ->
+                                    append("- [${e.category}] ${e.timestampIso}")
+                                    if (e.odometerKm.isNotBlank()) append(" | Odo: ${e.odometerKm} km")
+                                    if (e.fuelOrAmount.isNotBlank()) append(" | ${e.fuelOrAmount}")
+                                    if (e.note.isNotBlank()) append(" | ${e.note}")
+                                    appendLine()
+                                }
+                            }
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, report)
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(intent, strings.str(R.string.vehicle_log_share))) }
+                        },
+                        leadingIcon = Icons.Rounded.Share,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("driver_log_share_button")
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+            ) {
+                PrimaryButton(
+                    text = strings.str(R.string.vehicle_log_save),
+                    onClick = {
+                        val now = System.currentTimeMillis()
+                        val stamp = "${IstDateClassifier.todayIst(now).toIsoString()} ${IstDateClassifier.formatIstTime(now)}"
+                        val rec = UiPreferencesStore.DriverVehicleLogEntry(
+                            id = UUID.randomUUID().toString().take(8),
+                            timestampIso = stamp,
+                            category = category,
+                            odometerKm = odometerText,
+                            fuelOrAmount = amountText,
+                            note = noteText
+                        )
+                        UiPreferencesStore.addVehicleLogEntry(context, rec)
+                        entries = UiPreferencesStore.loadVehicleLogEntries(context)
+                        odometerText = ""
+                        amountText = ""
+                        noteText = ""
+                    },
+                    enabled = odometerText.isNotBlank() || amountText.isNotBlank() || noteText.isNotBlank(),
+                    leadingIcon = Icons.Rounded.Save,
+                    modifier = Modifier
+                        .weight(1f)
+                        .appTestTag("driver_log_save_button")
+                )
+                if (entries.isNotEmpty()) {
+                    SecondaryButton(
+                        text = strings.str(R.string.vehicle_log_share),
+                        onClick = {
+                            val report = buildString {
+                                if (busLabel.isNotBlank()) appendLine(busLabel)
+                                entries.take(10).forEach { e ->
+                                    append("- [${e.category}] ${e.timestampIso}")
+                                    if (e.odometerKm.isNotBlank()) append(" | Odo: ${e.odometerKm} km")
+                                    if (e.fuelOrAmount.isNotBlank()) append(" | ${e.fuelOrAmount}")
+                                    if (e.note.isNotBlank()) append(" | ${e.note}")
+                                    appendLine()
+                                }
+                            }
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, report)
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(intent, strings.str(R.string.vehicle_log_share))) }
+                        },
+                        leadingIcon = Icons.Rounded.Share,
+                        modifier = Modifier.appTestTag("driver_log_share_button")
+                    )
+                }
             }
         }
 

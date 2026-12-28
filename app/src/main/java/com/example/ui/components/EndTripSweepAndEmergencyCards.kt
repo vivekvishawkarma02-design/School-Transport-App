@@ -43,6 +43,7 @@ import com.example.ui.design.InfoCard
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PostTripChildSweepCard(
     sweepState: PostTripSweepState,
@@ -51,15 +52,14 @@ fun PostTripChildSweepCard(
 ) {
     val strings = LocalAppStrings.current
     InfoCard(modifier = modifier.appTestTag("post_trip_child_sweep_card")) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
-                modifier = Modifier.weight(1f),
             ) {
                 Icon(
                     imageVector = if (sweepState.isComplete) Icons.Rounded.CheckCircle else Icons.Rounded.Security,
@@ -159,15 +159,14 @@ fun QuickDelayBroadcastCard(
     var lastSentPreset by remember { mutableStateOf<DelayReasonPreset?>(null) }
 
     InfoCard(modifier = modifier.appTestTag("running_quick_delay_card")) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
-                modifier = Modifier.weight(1f),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Schedule,
@@ -200,7 +199,7 @@ fun QuickDelayBroadcastCard(
                     label = {
                         Text(
                             text = if (strings.isHindi) preset.labelHi else preset.labelEn,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
@@ -260,7 +259,7 @@ fun EmergencyHelplinesPocketCard(
                     label = {
                         Text(
                             text = if (strings.isHindi) line.labelHi else "${line.labelEn} (${line.number})",
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
@@ -280,15 +279,12 @@ fun DriverSafetyReadinessCard(
     val strings = LocalAppStrings.current
     val safePct = snapshot.scorePct.coerceIn(0, 100)
     InfoCard(modifier = modifier.appTestTag("driver_safety_readiness_card")) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
         ) {
             Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = DesignSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
             ) {

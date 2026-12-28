@@ -4,6 +4,10 @@ import com.example.domain.DelayReasonPreset
 import com.example.domain.PostTripSweepState
 import com.example.domain.StopEtaAndSafetyEngine
 import com.example.domain.VehicleLogAnalytics
+import com.example.model.BusTripSummary
+import com.example.model.RouteShift
+import com.example.model.TripEndedBy
+import com.example.ui.components.RouteTimelineHelper
 import com.example.ui.design.UiPreferencesStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,5 +82,33 @@ class StopEtaAndSafetyEngineTest {
         )
         assertEquals(100, full.scorePct)
         assertTrue(full.isAllReady)
+    }
+
+    @Test
+    fun fleetKpiSummaryAggregatesDistanceBoardedAndDropRate() {
+        val t1 = BusTripSummary(
+            orgId = "org1",
+            busKey = "bus1",
+            tripId = "tr1",
+            driverUid = "d1",
+            shift = RouteShift.MORNING,
+            date = "2026-12-27",
+            startedAtMs = 1000L,
+            endedAtMs = 2000L,
+            endedBy = TripEndedBy.DRIVER,
+            distanceKm = 12.5,
+            pingsSent = 10,
+            stopsReached = emptyList(),
+            boardedCount = 20,
+            droppedCount = 19,
+            absentCount = 1,
+            expireAtMs = 999999L,
+        )
+        val t2 = t1.copy(tripId = "tr2", distanceKm = 7.5, boardedCount = 10, droppedCount = 8)
+        val kpi = RouteTimelineHelper.computeFleetKpiSummary(listOf(t1, t2))
+        assertEquals(2, kpi.tripCount)
+        assertEquals(20.0, kpi.totalDistanceKm, 0.01)
+        assertEquals(30, kpi.totalBoarded)
+        assertEquals(90, kpi.dropCompletionPct)
     }
 }

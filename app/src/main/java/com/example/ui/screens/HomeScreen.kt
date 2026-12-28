@@ -63,10 +63,10 @@ import com.example.ui.components.AccessInactiveTopBanner
 import com.example.ui.components.BatteryOptimizationGuideCard
 import com.example.ui.components.BusSummaryHeaderCard
 import com.example.ui.components.ComplianceVaultCard
-import com.example.ui.components.DriverChecksCard
 import com.example.ui.components.DriverOfflineGameAndCommunitySheet
 import com.example.ui.components.DriverSafetyReadinessCard
 import com.example.ui.components.HomeBoardingAndHistoryCard
+import com.example.ui.components.HomeLiveDispatchBriefCard
 import com.example.ui.components.HomeQuickStatsRow
 import com.example.ui.components.HomeUnjoinedOrEmptyCard
 import com.example.ui.components.LocalReportProblemOpener
@@ -75,7 +75,6 @@ import com.example.ui.components.RewardedTripGateDialog
 import com.example.ui.components.RoutesSection
 import com.example.ui.components.TransportServiceModeCard
 import com.example.ui.components.TripRecoveryCard
-import com.example.ui.components.VehicleChecksCard
 import com.example.ui.components.VehiclePlanNoticesCard
 import com.example.ui.components.appTestTag
 import com.example.ui.design.AppTopBar
@@ -447,54 +446,15 @@ fun HomeScreen(
                         DriverSafetyReadinessCard(snapshot = readinessSnapshot)
                     }
 
-                    if (syncedChecklists.isNotEmpty() || syncedDispatch.isNotEmpty()) {
+                    val isLinkedDriver = currentUid.isNotBlank() && currentUid in selectedBus.driverUids
+                    if (isLinkedDriver || syncedChecklists.isNotEmpty() || syncedDispatch.isNotEmpty()) {
                         item {
-                            val checkedIds = UiPreferencesStore.getCheckedChecklistIds(context)
-                            val totalSteps = syncedChecklists.sumOf { it.steps.size }
-                            val doneSteps = syncedChecklists.sumOf { cl ->
-                                cl.steps.indices.count { "${cl.id}_$it" in checkedIds }
-                            }
-                            InfoCard(modifier = Modifier.appTestTag("home_live_brief_card")) {
-                                Text(
-                                    text = if (strings.isHindi) "स्कूल डिस्पैच व प्री-ट्रिप ब्रीफ" else "Campus Dispatch & Checklist Brief",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                if (totalSteps > 0) {
-                                    Text(
-                                        text = if (strings.isHindi) {
-                                            "प्री-ट्रिप जाँच पूर्ण: $doneSteps / $totalSteps चरण (${syncedChecklists.first().title})"
-                                        } else {
-                                            "Pre-Trip Progress: $doneSteps / $totalSteps steps (${syncedChecklists.first().title})"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                syncedDispatch.firstOrNull()?.let { latest ->
-                                    Text(
-                                        text = "${latest.authorName} (${latest.groupTag}): ${latest.message}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
-                                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
-                                ) {
-                                    SecondaryButton(
-                                        text = if (strings.isHindi) "चेकलिस्ट खोलें" else "Open Checklists",
-                                        onClick = { quickHubTab = 1 }
-                                    )
-                                    SecondaryButton(
-                                        text = if (strings.isHindi) "डिस्पैच चैट" else "Open Dispatch",
-                                        onClick = { quickHubTab = 2 }
-                                    )
-                                }
-                            }
+                            HomeLiveDispatchBriefCard(
+                                checklists = syncedChecklists,
+                                dispatchMessages = syncedDispatch,
+                                onOpenChecklistTab = { quickHubTab = 1 },
+                                onOpenDispatchTab = { quickHubTab = 2 }
+                            )
                         }
                     }
 
@@ -507,7 +467,6 @@ fun HomeScreen(
                         }
                     }
 
-                    val isLinkedDriver = currentUid.isNotBlank() && currentUid in selectedBus.driverUids
                     if (isLinkedDriver) {
                         item {
                             HomeBoardingAndHistoryCard(

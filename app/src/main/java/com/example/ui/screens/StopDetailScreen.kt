@@ -380,7 +380,7 @@ fun StudentReadOnlyCard(
                             text = strings.str(R.string.boarding_guardian_linked_count, guardians),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -389,7 +389,7 @@ fun StudentReadOnlyCard(
                         text = if (strings.isHindi) "माता-पिता ऐप लिंक उपलब्ध नहीं" else "Parent app link pending",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

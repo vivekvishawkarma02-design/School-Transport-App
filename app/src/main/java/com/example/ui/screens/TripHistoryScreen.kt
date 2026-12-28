@@ -51,7 +51,10 @@ import com.example.domain.IstDateClassifier
 import com.example.model.BusStop
 import com.example.model.BusTripSummary
 import com.example.model.RouteShift
+import com.example.model.TripEndedBy
 import com.example.ui.LocalAppStrings
+import com.example.ui.components.DriverFleetStatsBarCard
+import com.example.ui.components.DriverVehicleLogSheet
 import com.example.ui.components.LocalReportProblemOpener
 import com.example.ui.components.appTestTag
 import com.example.ui.design.AppTopBar
@@ -99,6 +102,7 @@ fun TripHistoryScreen(
     val strings = LocalAppStrings.current
     val reportOpener = LocalReportProblemOpener.current
     var selectedShiftFilter by remember { mutableStateOf("ALL") }
+    var showVehicleLogs by remember { mutableStateOf(false) }
     val screenState = mapTripHistoryState(
         historyState = historyState,
         diagnostics = diagnostics,
@@ -225,14 +229,9 @@ fun TripHistoryScreen(
                         val totalDistanceKm = remember(filteredTrips) { filteredTrips.sumOf { it.distanceKm } }
                         val totalBoarded = remember(filteredTrips) { filteredTrips.sumOf { it.boardedCount } }
                         InfoCard(modifier = Modifier.appTestTag("trip_history_fleet_summary_card")) {
-                            Text(
-                                text = if (strings.isHindi) {
-                                    "फ्लीट लॉग रजिस्टर: ${filteredTrips.size} ट्रिप · ${"%.1f".format(totalDistanceKm)} किमी · $totalBoarded बोर्डिंग"
-                                } else {
-                                    "Fleet Register: ${filteredTrips.size} trip(s) · ${"%.1f".format(totalDistanceKm)} km · $totalBoarded boarded"
-                                },
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
+                            DriverFleetStatsBarCard(
+                                trips = filteredTrips,
+                                isHindi = strings.isHindi
                             )
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
@@ -251,30 +250,42 @@ fun TripHistoryScreen(
                                     )
                                 }
                             }
-                            if (filteredTrips.isNotEmpty()) {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                                verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                            ) {
                                 SecondaryButton(
-                                    text = if (strings.isHindi) "ट्रिप रजिस्टर शेयर करें" else "Share Trip Register",
-                                    leadingIcon = Icons.Rounded.Share,
-                                    onClick = {
-                                        val exportText = buildString {
-                                            appendLine("${busName.ifBlank { "School Bus" }} — Trip Register ($selectedShiftFilter)")
-                                            appendLine("Trips: ${filteredTrips.size} | Distance: ${"%.1f".format(totalDistanceKm)} km | Total Boarded: $totalBoarded")
-                                            appendLine("---")
-                                            filteredTrips.take(30).forEach { t ->
-                                                appendLine("${t.date} [${t.shift.name}] ${IstDateClassifier.formatIstTime(t.startedAtMs)}–${IstDateClassifier.formatIstTime(t.endedAtMs)} | ${"%.1f".format(t.distanceKm)} km | Boarded ${t.boardedCount}, Dropped ${t.droppedCount}")
-                                            }
-                                        }
-                                        runCatching {
-                                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                                type = "text/plain"
-                                                putExtra(Intent.EXTRA_SUBJECT, "Trip Register - $busName")
-                                                putExtra(Intent.EXTRA_TEXT, exportText)
-                                            }
-                                            context.startActivity(Intent.createChooser(sendIntent, null))
-                                        }
-                                    },
-                                    modifier = Modifier.appTestTag("trip_history_share_register_button")
+                                    text = strings.str(R.string.vehicle_log_button),
+                                    leadingIcon = Icons.Rounded.Speed,
+                                    onClick = { showVehicleLogs = true },
+                                    modifier = Modifier.appTestTag("trip_history_open_logs_button")
                                 )
+                                if (filteredTrips.isNotEmpty()) {
+                                    SecondaryButton(
+                                        text = if (strings.isHindi) "ट्रिप रजिस्टर शेयर करें" else "Share Trip Register",
+                                        leadingIcon = Icons.Rounded.Share,
+                                        onClick = {
+                                            val exportText = buildString {
+                                                appendLine("${busName.ifBlank { "School Bus" }} — Trip Register ($selectedShiftFilter)")
+                                                appendLine("Trips: ${filteredTrips.size} | Distance: ${"%.1f".format(totalDistanceKm)} km | Total Boarded: $totalBoarded")
+                                                appendLine("---")
+                                                filteredTrips.take(30).forEach { t ->
+                                                    appendLine("${t.date} [${t.shift.name}] ${IstDateClassifier.formatIstTime(t.startedAtMs)}–${IstDateClassifier.formatIstTime(t.endedAtMs)} | ${"%.1f".format(t.distanceKm)} km | Boarded ${t.boardedCount}, Dropped ${t.droppedCount}")
+                                                }
+                                            }
+                                            runCatching {
+                                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/plain"
+                                                    putExtra(Intent.EXTRA_SUBJECT, "Trip Register - $busName")
+                                                    putExtra(Intent.EXTRA_TEXT, exportText)
+                                                }
+                                                context.startActivity(Intent.createChooser(sendIntent, null))
+                                            }
+                                        },
+                                        modifier = Modifier.appTestTag("trip_history_share_register_button")
+                                    )
+                                }
                             }
                         }
                     }
@@ -416,6 +427,27 @@ fun TripHistoryScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                                ) {
+                                    val endedLabel = when (trip.endedBy) {
+                                        TripEndedBy.DRIVER -> if (strings.isHindi) "ड्राइवर द्वारा समाप्त" else "Ended by Driver"
+                                        TripEndedBy.STALE_RECOVERY -> if (strings.isHindi) "रिकवरी समाप्ति" else "Recovered End"
+                                        else -> if (strings.isHindi) "ऑटो समाप्त" else "Auto Ended"
+                                    }
+                                    StatusChip(
+                                        text = endedLabel,
+                                        tone = if (trip.endedBy == TripEndedBy.DRIVER) StatusTone.SUCCESS else StatusTone.WARNING
+                                    )
+                                    if (trip.boardedCount > 0) {
+                                        val pct = ((trip.droppedCount * 100.0) / trip.boardedCount).toInt().coerceIn(0, 100)
+                                        StatusChip(
+                                            text = if (strings.isHindi) "ड्रॉप $pct%" else "Drop $pct%",
+                                            tone = if (pct == 100) StatusTone.INFO else StatusTone.NEUTRAL
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -423,6 +455,14 @@ fun TripHistoryScreen(
                 }
             }
         }
+    }
+
+    if (showVehicleLogs) {
+        DriverVehicleLogSheet(
+            onDismiss = { showVehicleLogs = false },
+            busLabel = busName,
+            orgId = historyState.trips.firstOrNull()?.orgId.orEmpty()
+        )
     }
 }
 

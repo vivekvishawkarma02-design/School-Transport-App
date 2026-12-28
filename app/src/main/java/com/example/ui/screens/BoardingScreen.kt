@@ -45,6 +45,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -473,6 +474,20 @@ fun BoardingScreen(
                             modifier = Modifier.appTestTag("boarding_counters_text")
                         )
 
+                        val completedCount = (state.counters.boarded + state.counters.dropped + state.counters.absent)
+                            .coerceIn(0, state.counters.total)
+                        val boardingProgress = if (state.counters.total > 0) {
+                            (completedCount.toFloat() / state.counters.total.toFloat()).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                        if (state.counters.total > 0) {
+                            LinearProgressIndicator(
+                                progress = { boardingProgress },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
                         if (state.sections.sumOf { it.students.size } > 1 || statusFilter != BoardingStatusFilter.ALL) {
                             LazyRow(
                                 modifier = Modifier.fillMaxWidth(),
@@ -490,7 +505,13 @@ fun BoardingScreen(
                                     FilterChip(
                                         selected = statusFilter == filterOption,
                                         onClick = { statusFilter = filterOption },
-                                        label = { Text(strings.str(resId), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        label = {
+                                            Text(
+                                                text = strings.str(resId),
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
                                             .appTestTag("boarding_status_filter_${filterOption.name.lowercase()}")
@@ -840,49 +861,74 @@ private fun StopBoardingCard(
     onBulkMarkStopBoarded: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val stopHandledCount = remember(section.students, records) {
+        section.students.count { s ->
+            val st = records[s.childKey]?.status ?: BoardingStatus.WAITING
+            st != BoardingStatus.WAITING
+        }
+    }
+    val stopLinkedCount = remember(section.students) {
+        section.students.count { (it.guardianCount ?: 0) > 0 }
+    }
     TransportCard(modifier = Modifier.appTestTag("boarding_stop_card_${section.stop.order}")) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
         ) {
-            Surface(
-                modifier = Modifier.size(32.dp),
-                shape = CircleShape,
-                color = if (isNearest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Surface(
+                    modifier = Modifier.size(32.dp),
+                    shape = CircleShape,
+                    color = if (isNearest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = section.stop.order.toString(),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isNearest) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+                Column {
                     Text(
-                        text = section.stop.order.toString(),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isNearest) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
+                        text = section.stop.stopName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() }
                     )
+                    if (!section.stop.plannedTime.isNullOrBlank()) {
+                        Text(
+                            text = section.stop.plannedTime,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = section.stop.stopName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() }
-                )
-                if (!section.stop.plannedTime.isNullOrBlank()) {
-                    Text(
-                        text = section.stop.plannedTime,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+            ) {
+                if (isNearest) {
+                    StatusPill(
+                        text = strings.str(R.string.trip_nearest_stop_badge),
+                        icon = Icons.Rounded.GpsFixed,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 }
-            }
-            if (isNearest) {
                 StatusPill(
-                    text = strings.str(R.string.trip_nearest_stop_badge),
-                    icon = Icons.Rounded.GpsFixed,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    text = "$stopHandledCount/${section.students.size} · $stopLinkedCount linked",
+                    icon = Icons.Rounded.PeopleOutline,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -1064,25 +1110,29 @@ private fun BoardingStudentRow(
                         )
                     }
                     val guardians = student.guardianCount ?: 0
-                    if (guardians > 0) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PeopleOutline,
-                                contentDescription = null, // decorative
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = strings.str(R.string.boarding_guardian_linked_count, guardians),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PeopleOutline,
+                            contentDescription = null, // decorative
+                            tint = if (guardians > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = if (guardians > 0) {
+                                strings.str(R.string.boarding_guardian_linked_count, guardians)
+                            } else if (strings.isHindi) {
+                                "माता-पिता ऐप लिंक लंबित"
+                            } else {
+                                "Parent link pending"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (guardians > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
