@@ -96,16 +96,8 @@ fun InfoCard(
 ) {
     val transportColors = LocalTransportColors.current
     val uiPattern = LocalTransportUiPattern.current
-    val resolvedRadius = when (uiPattern) {
-        TransportUiPattern.AURORA_GLASS -> DesignRadius.card
-        TransportUiPattern.CLEAN_PAPER -> 10.dp
-        TransportUiPattern.ROYAL_CAMPUS -> 14.dp
-    }
-    val strokeWidth = when (uiPattern) {
-        TransportUiPattern.ROYAL_CAMPUS -> 1.5.dp
-        TransportUiPattern.CLEAN_PAPER -> 1.25.dp
-        TransportUiPattern.AURORA_GLASS -> 1.dp
-    }
+    val resolvedRadius = uiPattern.cardRadiusDp.dp
+    val strokeWidth = uiPattern.borderWidthDp.dp
     val shape = RoundedCornerShape(resolvedRadius)
     val baseModifier = modifier
         .fillMaxWidth()
@@ -140,21 +132,13 @@ fun StatCard(
 ) {
     val transportColors = LocalTransportColors.current
     val uiPattern = LocalTransportUiPattern.current
-    val cardCorner = when (uiPattern) {
-        TransportUiPattern.AURORA_GLASS -> DesignRadius.card
-        TransportUiPattern.CLEAN_PAPER -> 10.dp
-        TransportUiPattern.ROYAL_CAMPUS -> 14.dp
-    }
+    val cardCorner = uiPattern.cardRadiusDp.dp
     Surface(
         modifier = modifier.semantics(mergeDescendants = true) {},
         shape = RoundedCornerShape(cardCorner),
         color = transportColors.cardSurface,
         border = BorderStroke(
-            when (uiPattern) {
-                TransportUiPattern.ROYAL_CAMPUS -> 1.5.dp
-                TransportUiPattern.CLEAN_PAPER -> 1.25.dp
-                TransportUiPattern.AURORA_GLASS -> 1.dp
-            },
+            uiPattern.borderWidthDp.dp,
             transportColors.cardBorder
         ),
         tonalElevation = DesignElevation.level1,

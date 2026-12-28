@@ -176,48 +176,53 @@ fun SchoolTransportTheme(
     val context = LocalContext.current
     val uiPattern by UiPreferencesStore.rememberUiPattern(context)
     val useGlass = remember(context, uiPattern) {
-        isLiquidGlassSupported(context) && uiPattern != TransportUiPattern.CLEAN_PAPER
+        isLiquidGlassSupported(context) && uiPattern.isGlass
     }
     val motionPolicy = remember(context) { readMotionPolicy(context) }
     val typography = remember(isHindi) { transportTypography(isHindi) }
     val resolvedShapes = remember(uiPattern) {
-        when (uiPattern) {
-            TransportUiPattern.AURORA_GLASS -> TransportShapes
-            TransportUiPattern.CLEAN_PAPER -> Shapes(
-                small = RoundedCornerShape(6.dp),
-                medium = RoundedCornerShape(10.dp),
-                large = RoundedCornerShape(12.dp),
-                extraLarge = RoundedCornerShape(16.dp)
-            )
-            TransportUiPattern.ROYAL_CAMPUS -> Shapes(
-                small = RoundedCornerShape(10.dp),
-                medium = RoundedCornerShape(12.dp),
-                large = RoundedCornerShape(16.dp),
-                extraLarge = RoundedCornerShape(22.dp)
+        if (uiPattern == TransportUiPattern.AURORA_GLASS) {
+            TransportShapes
+        } else {
+            val r = uiPattern.cardRadiusDp
+            Shapes(
+                small = RoundedCornerShape((r / 2).coerceAtLeast(6).dp),
+                medium = RoundedCornerShape((r - 2).coerceAtLeast(8).dp),
+                large = RoundedCornerShape(r.dp),
+                extraLarge = RoundedCornerShape((r + 6).dp)
             )
         }
     }
 
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val baseScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val colorScheme = remember(baseScheme, darkTheme, uiPattern) {
+        if (uiPattern == TransportUiPattern.AURORA_GLASS) {
+            baseScheme
+        } else {
+            baseScheme.copy(
+                primary = Color(if (darkTheme) uiPattern.darkPrimaryHex else uiPattern.lightPrimaryHex)
+            )
+        }
+    }
     val extended = remember(darkTheme, useGlass, uiPattern) {
-        val patternBorderDark = when (uiPattern) {
-            TransportUiPattern.ROYAL_CAMPUS -> Color(0xFFD9B25F)
-            TransportUiPattern.CLEAN_PAPER -> Color(0xFF475569)
-            TransportUiPattern.AURORA_GLASS -> if (useGlass) GlassBorderDark else SolidBorderDark
+        val patternBorderDark = if (uiPattern == TransportUiPattern.AURORA_GLASS) {
+            if (useGlass) GlassBorderDark else SolidBorderDark
+        } else {
+            Color(uiPattern.darkBorderHex)
         }
-        val patternBorderLight = when (uiPattern) {
-            TransportUiPattern.ROYAL_CAMPUS -> Color(0xFFB48228)
-            TransportUiPattern.CLEAN_PAPER -> Color(0xFF94A3B8)
-            TransportUiPattern.AURORA_GLASS -> if (useGlass) GlassBorderLight else SolidBorderLight
+        val patternBorderLight = if (uiPattern == TransportUiPattern.AURORA_GLASS) {
+            if (useGlass) GlassBorderLight else SolidBorderLight
+        } else {
+            Color(uiPattern.lightBorderHex)
         }
-        val cardSurfaceResolved = when (uiPattern) {
-            TransportUiPattern.CLEAN_PAPER -> if (darkTheme) Color(0xFF0F172A) else Color(0xFFFFFFFF)
-            TransportUiPattern.ROYAL_CAMPUS -> if (darkTheme) Color(0xFF141D33) else Color(0xFFFFFCF3)
-            TransportUiPattern.AURORA_GLASS -> if (darkTheme) {
+        val cardSurfaceResolved = if (uiPattern == TransportUiPattern.AURORA_GLASS) {
+            if (darkTheme) {
                 if (useGlass) GlassSurfaceDark else SolidSurfaceDark
             } else {
                 if (useGlass) GlassSurfaceLight else SolidSurfaceLight
             }
+        } else {
+            Color(if (darkTheme) uiPattern.darkSurfaceHex else uiPattern.lightSurfaceHex)
         }
         if (darkTheme) {
             TransportExtendedColors(

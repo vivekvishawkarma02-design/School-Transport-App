@@ -97,23 +97,17 @@ fun TransportBackdrop(
 ) {
     val uiPattern = com.example.ui.theme.LocalTransportUiPattern.current
     val transportColors = LocalTransportColors.current
-    val bgColor = when (uiPattern) {
-        com.example.ui.design.TransportUiPattern.CLEAN_PAPER -> MaterialTheme.colorScheme.surface
-        com.example.ui.design.TransportUiPattern.ROYAL_CAMPUS -> if (transportColors.isDark) {
-            MaterialTheme.colorScheme.background
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest
-        }
-        com.example.ui.design.TransportUiPattern.AURORA_GLASS -> MaterialTheme.colorScheme.background
+    val bgColor = if (uiPattern == com.example.ui.design.TransportUiPattern.CLEAN_PAPER) {
+        MaterialTheme.colorScheme.surface
+    } else {
+        MaterialTheme.colorScheme.background
     }
-    val tintColor = when (uiPattern) {
-        com.example.ui.design.TransportUiPattern.CLEAN_PAPER -> Color.Transparent
-        com.example.ui.design.TransportUiPattern.ROYAL_CAMPUS -> MaterialTheme.colorScheme.tertiary.copy(
-            alpha = if (transportColors.isDark) 0.08f else 0.04f
-        )
-        com.example.ui.design.TransportUiPattern.AURORA_GLASS -> MaterialTheme.colorScheme.primary.copy(
-            alpha = if (transportColors.isDark) 0.07f else 0.03f
-        )
+    val tintColor = if (!uiPattern.isGlass && uiPattern == com.example.ui.design.TransportUiPattern.CLEAN_PAPER) {
+        Color.Transparent
+    } else {
+        androidx.compose.ui.graphics.Color(
+            if (transportColors.isDark) uiPattern.darkPrimaryHex else uiPattern.lightPrimaryHex
+        ).copy(alpha = if (transportColors.isDark) 0.08f else 0.04f)
     }
     Box(
         modifier = modifier
@@ -132,16 +126,8 @@ fun TransportCard(
 ) {
     val transportColors = LocalTransportColors.current
     val uiPattern = com.example.ui.theme.LocalTransportUiPattern.current
-    val shape = when (uiPattern) {
-        com.example.ui.design.TransportUiPattern.CLEAN_PAPER -> MaterialTheme.shapes.medium
-        com.example.ui.design.TransportUiPattern.ROYAL_CAMPUS,
-        com.example.ui.design.TransportUiPattern.AURORA_GLASS -> MaterialTheme.shapes.large
-    }
-    val borderWidth = when (uiPattern) {
-        com.example.ui.design.TransportUiPattern.ROYAL_CAMPUS -> 1.5.dp
-        com.example.ui.design.TransportUiPattern.CLEAN_PAPER -> 1.25.dp
-        com.example.ui.design.TransportUiPattern.AURORA_GLASS -> 1.dp
-    }
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(uiPattern.cardRadiusDp.dp)
+    val borderWidth = uiPattern.borderWidthDp.dp
     val cardModifier = modifier
         .fillMaxWidth()
         .widthIn(max = 600.dp)

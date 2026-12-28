@@ -88,7 +88,6 @@ fun DriverOfflineGameAndCommunitySheet(
             add(1)
             if (policy.allowTransportCommunityChat) add(2)
             if (policy.studyToolsEnabled) add(3)
-            add(4)
         }
     }
     LaunchedEffect(visibleTabIds) {

@@ -146,6 +146,8 @@ fun HomeScreen(
     var syncedChecklists by remember(activeOrgId) { mutableStateOf<List<TransportChecklistResource>>(emptyList()) }
     var syncedDispatch by remember(activeOrgId) { mutableStateOf<List<TransportDispatchMessage>>(emptyList()) }
     var quickHubTab by remember { mutableStateOf<Int?>(null) }
+    var showSlideChatDrawer by remember { mutableStateOf(false) }
+    var activeFeedbackEffect by remember { mutableStateOf<com.example.domain.TransportFeedbackEffectSpec?>(null) }
     val nowMs = timeProvider.nowMs()
     val showDemo = isDemoSource || dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO
     LaunchedEffect(activeOrgId, isNetworkOnline, showDemo) {
@@ -458,7 +460,7 @@ fun HomeScreen(
                                 checklists = syncedChecklists,
                                 dispatchMessages = syncedDispatch,
                                 onOpenChecklistTab = { quickHubTab = 1 },
-                                onOpenDispatchTab = { quickHubTab = 2 },
+                                onOpenDispatchTab = { showSlideChatDrawer = true },
                                 showDispatchButton = syncedPolicy.allowTransportCommunityChat
                             )
                         }
@@ -542,5 +544,53 @@ fun HomeScreen(
             onDismiss = { quickHubTab = null }
         )
     }
+
+    if (syncedPolicy.allowTransportCommunityChat) {
+        com.example.ui.components.TransportSlideChatDrawerOverlay(
+            visible = showSlideChatDrawer,
+            title = if (strings.isHindi) "डिस्पैच स्लाइड चैट" else "Dispatch Slide Chat",
+            isHindi = strings.isHindi,
+            onDismiss = { showSlideChatDrawer = false }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (syncedDispatch.isEmpty()) {
+                    Text(
+                        text = if (strings.isHindi) "कोई सक्रिय डिस्पैच संदेश नहीं।" else "No dispatch updates yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    syncedDispatch.take(10).forEach { msg ->
+                        androidx.compose.material3.Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("${msg.authorName} · ${msg.groupTag}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Text(msg.message, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+                androidx.compose.material3.Button(
+                    onClick = {
+                        showSlideChatDrawer = false
+                        quickHubTab = 2
+                        activeFeedbackEffect = com.example.domain.TransportFeedbackEffectsCatalog.find("TRANSPORT", "SENT")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (strings.isHindi) "पूरा डिस्पैच खोलें" else "Open Full Dispatch")
+                }
+            }
+        }
+    }
+
+    com.example.ui.components.TransportFeedbackBurstOverlay(
+        effect = activeFeedbackEffect,
+        isHindi = strings.isHindi,
+        onFinished = { activeFeedbackEffect = null }
+    )
 }
 

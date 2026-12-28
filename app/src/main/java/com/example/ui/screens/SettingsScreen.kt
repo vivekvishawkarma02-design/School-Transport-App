@@ -234,8 +234,20 @@ fun SettingsScreen(
                             .padding(horizontal = DesignSpacing.sm),
                         verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                     ) {
+                        var selectedRegionalCode by remember {
+                            mutableStateOf(
+                                UiPreferencesStore.getRegionalLangCode(context)
+                                    .let {
+                                        when (prefs.language) {
+                                            AppLanguage.HINDI -> "hi"
+                                            AppLanguage.ENGLISH -> if (it == "hi") "en" else it
+                                            AppLanguage.SYSTEM -> it
+                                        }
+                                    }
+                            )
+                        }
                         Text(
-                            text = strings.str(R.string.language_label),
+                            text = if (strings.isHindi) "भाषा (सभी 13 भारतीय भाषाएँ)" else "Language (All 13 Indian Languages)",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.semantics { heading() }
@@ -246,31 +258,38 @@ fun SettingsScreen(
                         ) {
                             FilterChip(
                                 selected = prefs.language == AppLanguage.SYSTEM,
-                                onClick = { onSetLanguage(AppLanguage.SYSTEM) },
+                                onClick = {
+                                    onSetLanguage(AppLanguage.SYSTEM)
+                                    selectedRegionalCode = "en"
+                                    UiPreferencesStore.setRegionalLangCode(context, "en")
+                                },
                                 label = { Text(strings.str(R.string.lang_system), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .chipA11y(prefs.language == AppLanguage.SYSTEM, selLabel, notSelLabel)
                                     .appTestTag("lang_system")
                             )
-                            FilterChip(
-                                selected = prefs.language == AppLanguage.ENGLISH,
-                                onClick = { onSetLanguage(AppLanguage.ENGLISH) },
-                                label = { Text(strings.str(R.string.lang_english), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .chipA11y(prefs.language == AppLanguage.ENGLISH, selLabel, notSelLabel)
-                                    .appTestTag("lang_english")
-                            )
-                            FilterChip(
-                                selected = prefs.language == AppLanguage.HINDI,
-                                onClick = { onSetLanguage(AppLanguage.HINDI) },
-                                label = { Text(strings.str(R.string.lang_hindi), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .chipA11y(prefs.language == AppLanguage.HINDI, selLabel, notSelLabel)
-                                    .appTestTag("lang_hindi")
-                            )
+                            com.example.domain.DriverRouteGameAndCommunityEngine.regionalLanguages.forEach { lang ->
+                                val isSel = prefs.language != AppLanguage.SYSTEM && selectedRegionalCode == lang.code
+                                val chipTag = when (lang.code) {
+                                    "en" -> "lang_english"
+                                    "hi" -> "lang_hindi"
+                                    else -> "lang_${lang.code}"
+                                }
+                                FilterChip(
+                                    selected = isSel,
+                                    onClick = {
+                                        selectedRegionalCode = lang.code
+                                        UiPreferencesStore.setRegionalLangCode(context, lang.code)
+                                        onSetLanguage(if (lang.code == "hi") AppLanguage.HINDI else AppLanguage.ENGLISH)
+                                    },
+                                    label = { Text(lang.nativeLabel, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .chipA11y(isSel, selLabel, notSelLabel)
+                                        .appTestTag(chipTag)
+                                )
+                            }
                         }
                     }
 
@@ -377,16 +396,11 @@ fun SettingsScreen(
                                 )
                             }
                         }
-                        val patternShape = when (currentUiPattern) {
-                            TransportUiPattern.CLEAN_PAPER -> RoundedCornerShape(DesignRadius.button)
-                            TransportUiPattern.ROYAL_CAMPUS -> RoundedCornerShape(DesignRadius.card)
-                            TransportUiPattern.AURORA_GLASS -> RoundedCornerShape(DesignRadius.floatingActionBar)
-                        }
-                        val patternBorder = when (currentUiPattern) {
-                            TransportUiPattern.ROYAL_CAMPUS -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.tertiary)
-                            TransportUiPattern.CLEAN_PAPER -> BorderStroke(1.25.dp, MaterialTheme.colorScheme.outline)
-                            TransportUiPattern.AURORA_GLASS -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                        }
+                        val patternShape = RoundedCornerShape(currentUiPattern.cardRadiusDp.dp)
+                        val patternBorder = BorderStroke(
+                            currentUiPattern.borderWidthDp.dp,
+                            androidx.compose.ui.graphics.Color(currentUiPattern.lightBorderHex)
+                        )
                         Surface(
                             shape = patternShape,
                             border = patternBorder,
@@ -408,11 +422,7 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = when (currentUiPattern) {
-                                        TransportUiPattern.AURORA_GLASS -> if (strings.isHindi) "हल्का ग्लास और मुलायम गोलाकार किनारे" else "Frosted depth with smooth rounded cards"
-                                        TransportUiPattern.CLEAN_PAPER -> if (strings.isHindi) "साफ़ और उच्च-कंट्रास्ट पेपर कार्ड लेआउट" else "Crisp high-contrast paper card edges"
-                                        TransportUiPattern.ROYAL_CAMPUS -> if (strings.isHindi) "गोल्ड एक्सेंट बॉर्डर और प्रीमियम फ़िनिश" else "Framed campus accent borders"
-                                    },
+                                    text = if (strings.isHindi) currentUiPattern.subtitleHi else currentUiPattern.subtitleEn,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

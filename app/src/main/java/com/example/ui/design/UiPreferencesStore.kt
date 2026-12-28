@@ -503,11 +503,80 @@ object UiPreferencesStore {
 enum class TransportUiPattern(
     val wireValue: String,
     val labelEn: String,
-    val labelHi: String
+    val labelHi: String,
+    val subtitleEn: String,
+    val subtitleHi: String,
+    val cardRadiusDp: Int,
+    val borderWidthDp: Float,
+    val isGlass: Boolean,
+    val isPlayful: Boolean,
+    val lightPrimaryHex: Long,
+    val darkPrimaryHex: Long,
+    val lightSurfaceHex: Long,
+    val darkSurfaceHex: Long,
+    val lightBorderHex: Long,
+    val darkBorderHex: Long
 ) {
-    AURORA_GLASS("AURORA_GLASS", "Aurora Glass", "ऑरोरा ग्लास"),
-    CLEAN_PAPER("CLEAN_PAPER", "Clean Paper", "क्लीन पेपर"),
-    ROYAL_CAMPUS("ROYAL_CAMPUS", "Royal Campus", "रॉयल कैंपस");
+    AURORA_GLASS(
+        "AURORA_GLASS", "Aurora Glass", "ऑरोरा ग्लास",
+        "Frosted translucent glass depth & smooth rounded cards", "हल्का ग्लास और मुलायम गोलाकार किनारे",
+        18, 1.0f, true, false,
+        0xFF0066FF, 0xFF60A5FA, 0xF0FFFFFF, 0xE6141B2D, 0x8094A3B8, 0x6664748B
+    ),
+    CLEAN_PAPER(
+        "CLEAN_PAPER", "Clean Paper", "क्लीन पेपर",
+        "Crisp high-contrast paper card edges", "साफ़ और उच्च-कंट्रास्ट पेपर कार्ड लेआउट",
+        10, 1.25f, false, false,
+        0xFF0F172A, 0xFFE2E8F0, 0xFFFFFFFF, 0xFF0F172A, 0xFF94A3B8, 0xFF475569
+    ),
+    ROYAL_CAMPUS(
+        "ROYAL_CAMPUS", "Royal Campus", "रॉयल कैंपस",
+        "Framed gold campus accent borders", "गोल्ड एक्सेंट बॉर्डर और प्रीमियम फ़िनिश",
+        14, 1.5f, false, false,
+        0xFF15437D, 0xFFD9B25F, 0xFFFFFCF3, 0xFF141D33, 0xFFB48228, 0xFFD9B25F
+    ),
+    CARTOON_POP(
+        "CARTOON_POP", "Cartoon Pop", "कार्टून पॉप",
+        "Playful rounded comic cards with bold vibrant outlines", "चंचल गोल कार्ड और रंगीन कॉमिक आउटलाइन",
+        24, 2.5f, false, true,
+        0xFF7C3AED, 0xFFF472B6, 0xFFFFFBEB, 0xFF1E1B4B, 0xFF1E1B4B, 0xFFFDE047
+    ),
+    EMERALD_SCHOLAR(
+        "EMERALD_SCHOLAR", "Emerald Scholar", "एमरल्ड स्कॉलर",
+        "Calm botanical green & ivory palette", "शांत हरित और आइवरी शैक्षणिक थीम",
+        16, 1.25f, false, false,
+        0xFF047857, 0xFF34D399, 0xFFF2FBF7, 0xFF0B221B, 0xFF10B981, 0xFF059669
+    ),
+    SUNSET_TERRACOTTA(
+        "SUNSET_TERRACOTTA", "Sunset Terracotta", "सनसेट टेराकोटा",
+        "Warm saffron, sandstone & clay tones", "गर्म केसरिया और मिट्टी के सुंदर रंग",
+        18, 1.25f, false, false,
+        0xFFC2410C, 0xFFFB923C, 0xFFFFF7ED, 0xFF291A14, 0xFFEA580C, 0xFFF97316
+    ),
+    MIDNIGHT_CYBER(
+        "MIDNIGHT_CYBER", "Midnight Cyber", "मिडनाइट साइबर",
+        "Deep obsidian & electric cyan futuristic look", "गहरा ओब्सीडियन और इलेक्ट्रिक स्यान लुक",
+        12, 1.5f, true, false,
+        0xFF0891B2, 0xFF22D3EE, 0xFFECFEFF, 0xFF0B1220, 0xFF06B6D4, 0xFF22D3EE
+    ),
+    PASTEL_CLOUD(
+        "PASTEL_CLOUD", "Pastel Cloud", "पेस्टल क्लाउड",
+        "Airy lavender, soft sky & cloud-pill comfort", "हल्का लैवेंडर और मुलायम बादल जैसा एहसास",
+        22, 1.0f, true, true,
+        0xFF6D28D9, 0xFFC4B5FD, 0xFFF5F3FF, 0xFF1D1830, 0xFFA78BFA, 0xFF8B5CF6
+    ),
+    CLASSIC_SLATE(
+        "CLASSIC_SLATE", "Classic Slate", "क्लासिक स्लेट",
+        "Executive graphite & cool steel precision", "पेशेवर ग्रेफ़ाइट और स्टील ब्लू फिनिश",
+        10, 1.0f, false, false,
+        0xFF334155, 0xFF94A3B8, 0xFFF8FAFC, 0xFF1E293B, 0xFF64748B, 0xFF475569
+    ),
+    WARM_PARCHMENT(
+        "WARM_PARCHMENT", "Warm Parchment", "वॉर्म पार्चमेंट",
+        "Eye-friendly sepia vintage library comfort", "आँखों के लिए आरामदायक सेपिया लाइब्रेरी लुक",
+        14, 1.5f, false, false,
+        0xFF92400E, 0xFFF59E0B, 0xFFFDF6E3, 0xFF261F17, 0xFFB45309, 0xFFD97706
+    );
 
     companion object {
         fun fromWire(raw: String?): TransportUiPattern =

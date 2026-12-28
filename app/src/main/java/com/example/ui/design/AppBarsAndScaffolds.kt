@@ -69,11 +69,9 @@ fun AppTopBar(
     val strings = LocalAppStrings.current
     val transportColors = LocalTransportColors.current
     val uiPattern = LocalTransportUiPattern.current
-    val topBarColor = when (uiPattern) {
-        TransportUiPattern.CLEAN_PAPER -> MaterialTheme.colorScheme.surface.copy(alpha = 0.98f)
-        TransportUiPattern.ROYAL_CAMPUS -> transportColors.cardSurface.copy(alpha = 0.97f)
-        TransportUiPattern.AURORA_GLASS -> transportColors.cardSurface.copy(alpha = 0.94f)
-    }
+    val topBarColor = transportColors.cardSurface.copy(
+        alpha = if (uiPattern.isGlass) 0.94f else 0.98f
+    )
 
     Surface(
         modifier = modifier
@@ -199,11 +197,7 @@ fun FloatingActionBar(
 ) {
     val transportColors = LocalTransportColors.current
     val uiPattern = LocalTransportUiPattern.current
-    val barShape = when (uiPattern) {
-        TransportUiPattern.CLEAN_PAPER -> RoundedCornerShape(DesignRadius.button)
-        TransportUiPattern.ROYAL_CAMPUS -> RoundedCornerShape(DesignRadius.card)
-        TransportUiPattern.AURORA_GLASS -> RoundedCornerShape(DesignRadius.floatingActionBar)
-    }
+    val barShape = RoundedCornerShape(uiPattern.cardRadiusDp.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -223,7 +217,7 @@ fun FloatingActionBar(
             shape = barShape,
             color = containerColor ?: transportColors.floatingBarSurface,
             border = BorderStroke(
-                if (uiPattern == TransportUiPattern.ROYAL_CAMPUS) 1.5.dp else 1.dp,
+                uiPattern.borderWidthDp.dp,
                 transportColors.floatingBarBorder
             ),
             tonalElevation = DesignElevation.level6,
