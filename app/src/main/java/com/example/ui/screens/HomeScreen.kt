@@ -46,7 +46,10 @@ import com.example.ui.design.UiPreferencesStore
 import com.example.data.TripHistoryDiagnostics
 import com.example.data.TripSessionState
 import com.example.domain.DriverChecksClassifier
+import com.example.domain.ExpirySeverity
+import com.example.domain.IstDateClassifier
 import com.example.domain.ResolvedVehiclePlan
+import com.example.domain.StopEtaAndSafetyEngine
 import com.example.domain.SystemTimeProvider
 import com.example.domain.TimeProvider
 import com.example.domain.VehicleExpiryClassifier
@@ -62,6 +65,7 @@ import com.example.ui.components.BusSummaryHeaderCard
 import com.example.ui.components.ComplianceVaultCard
 import com.example.ui.components.DriverChecksCard
 import com.example.ui.components.DriverOfflineGameAndCommunitySheet
+import com.example.ui.components.DriverSafetyReadinessCard
 import com.example.ui.components.HomeBoardingAndHistoryCard
 import com.example.ui.components.HomeQuickStatsRow
 import com.example.ui.components.HomeUnjoinedOrEmptyCard
@@ -415,6 +419,32 @@ fun HomeScreen(
                             selectedBus = selectedBus,
                             lastTripSummary = lastTripSummary
                         )
+                    }
+
+                    item {
+                        val todayIso = remember(nowMs) { IstDateClassifier.todayIst(nowMs).toIsoString() }
+                        val vehicleChecks = remember(selectedBus.vehicleChecks, nowMs) {
+                            VehicleExpiryClassifier.classifyAll(selectedBus.vehicleChecks, nowMs)
+                        }
+                        val validChecksCount = vehicleChecks.count { it.severity != ExpirySeverity.EXPIRED }
+                        val sweepDone = remember(context, selectedBus.busKey, todayIso) {
+                            UiPreferencesStore.getPostTripSweep(context, selectedBus.busKey, todayIso).isComplete
+                        }
+                        val readinessSnapshot = remember(
+                            validChecksCount,
+                            vehicleChecks.size,
+                            selectedBus.routes,
+                            sweepDone
+                        ) {
+                            StopEtaAndSafetyEngine.computeSafetyReadiness(
+                                validChecks = validChecksCount,
+                                totalChecks = vehicleChecks.size,
+                                routeCount = selectedBus.routes.size,
+                                stopsCount = selectedBus.routes.sumOf { it.stops.size },
+                                sweepComplete = sweepDone,
+                            )
+                        }
+                        DriverSafetyReadinessCard(snapshot = readinessSnapshot)
                     }
 
                     if (syncedChecklists.isNotEmpty() || syncedDispatch.isNotEmpty()) {

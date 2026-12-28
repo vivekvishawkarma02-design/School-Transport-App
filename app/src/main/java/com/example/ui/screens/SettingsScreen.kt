@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.biometric.BiometricManager
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -348,6 +349,47 @@ fun SettingsScreen(
                                         .heightIn(min = 48.dp)
                                         .chipA11y(isSel, selLabel, notSelLabel)
                                         .appTestTag("transport_ui_pattern_${pattern.wireValue}")
+                                )
+                            }
+                        }
+                        val patternShape = when (currentUiPattern) {
+                            TransportUiPattern.CLEAN_PAPER -> RoundedCornerShape(DesignRadius.button)
+                            TransportUiPattern.ROYAL_CAMPUS -> RoundedCornerShape(DesignRadius.card)
+                            TransportUiPattern.AURORA_GLASS -> RoundedCornerShape(DesignRadius.floatingActionBar)
+                        }
+                        val patternBorder = when (currentUiPattern) {
+                            TransportUiPattern.ROYAL_CAMPUS -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.tertiary)
+                            TransportUiPattern.CLEAN_PAPER -> BorderStroke(1.25.dp, MaterialTheme.colorScheme.outline)
+                            TransportUiPattern.AURORA_GLASS -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        }
+                        Surface(
+                            shape = patternShape,
+                            border = patternBorder,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = if (strings.isHindi) {
+                                        "सक्रिय स्टाइल: ${currentUiPattern.labelHi}"
+                                    } else {
+                                        "Active Style: ${currentUiPattern.labelEn}"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = when (currentUiPattern) {
+                                        TransportUiPattern.AURORA_GLASS -> if (strings.isHindi) "हल्का ग्लास और मुलायम गोलाकार किनारे" else "Frosted depth with smooth rounded cards"
+                                        TransportUiPattern.CLEAN_PAPER -> if (strings.isHindi) "साफ़ और उच्च-कंट्रास्ट पेपर कार्ड लेआउट" else "Crisp high-contrast paper card edges"
+                                        TransportUiPattern.ROYAL_CAMPUS -> if (strings.isHindi) "गोल्ड एक्सेंट बॉर्डर और प्रीमियम फ़िनिश" else "Framed campus accent borders"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }

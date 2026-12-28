@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.DelayReasonPreset
 import com.example.domain.PostTripSweepState
+import com.example.domain.SafetyReadinessSnapshot
 import com.example.domain.StopEtaAndSafetyEngine
 import com.example.ui.LocalAppStrings
 import com.example.ui.design.DesignSpacing
@@ -264,6 +267,81 @@ fun EmergencyHelplinesPocketCard(
                     modifier = Modifier.heightIn(min = 48.dp),
                 )
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DriverSafetyReadinessCard(
+    snapshot: SafetyReadinessSnapshot,
+    modifier: Modifier = Modifier,
+) {
+    val strings = LocalAppStrings.current
+    val safePct = snapshot.scorePct.coerceIn(0, 100)
+    InfoCard(modifier = modifier.appTestTag("driver_safety_readiness_card")) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = DesignSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Security,
+                    contentDescription = null, // decorative
+                    tint = if (snapshot.isAllReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                )
+                Text(
+                    text = if (strings.isHindi) "वाहन व ट्रिप सुरक्षा तैयारी" else "Safety & Trip Readiness",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            StatusChip(
+                text = "$safePct%",
+                tone = if (snapshot.isAllReady) StatusTone.SUCCESS else if (safePct >= 60) StatusTone.INFO else StatusTone.WARNING,
+            )
+        }
+        LinearProgressIndicator(
+            progress = { safePct / 100f },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+        ) {
+            StatusChip(
+                text = if (strings.isHindi) {
+                    "कागज़ात: ${snapshot.checksReady}/${snapshot.checksTotal}"
+                } else {
+                    "Checks: ${snapshot.checksReady}/${snapshot.checksTotal}"
+                },
+                tone = if (snapshot.checksTotal == 0 || snapshot.checksReady == snapshot.checksTotal) StatusTone.SUCCESS else StatusTone.WARNING,
+            )
+            StatusChip(
+                text = if (snapshot.hasAssignedRoute) {
+                    if (strings.isHindi) "${snapshot.stopsCount} स्टॉप सक्रिय" else "${snapshot.stopsCount} stops active"
+                } else {
+                    if (strings.isHindi) "रूट लंबित" else "No route assigned"
+                },
+                tone = if (snapshot.hasAssignedRoute) StatusTone.INFO else StatusTone.WARNING,
+            )
+            StatusChip(
+                text = if (snapshot.sweepComplete) {
+                    if (strings.isHindi) "स्वीप पूर्ण (4/4)" else "Sweep Done (4/4)"
+                } else {
+                    if (strings.isHindi) "स्वीप लंबित" else "Sweep Pending"
+                },
+                tone = if (snapshot.sweepComplete) StatusTone.SUCCESS else StatusTone.NEUTRAL,
+            )
         }
     }
 }

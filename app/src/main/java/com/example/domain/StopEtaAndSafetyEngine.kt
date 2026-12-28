@@ -54,6 +54,17 @@ data class EmergencyHelpline(
     val dialUri: String get() = "tel:$number"
 }
 
+data class SafetyReadinessSnapshot(
+    val scorePct: Int,
+    val checksReady: Int,
+    val checksTotal: Int,
+    val hasAssignedRoute: Boolean,
+    val stopsCount: Int,
+    val sweepComplete: Boolean,
+) {
+    val isAllReady: Boolean get() = scorePct >= 100
+}
+
 /**
  * Pure-Kotlin safety & ETA engine for Transport App Round 4:
  * - Quick Delay Reason broadcast presets
@@ -104,5 +115,30 @@ object StopEtaAndSafetyEngine {
         minutes <= 0 -> if (isHindi) "पहुँचने वाला" else "Arriving"
         minutes == 1 -> if (isHindi) "~1 मि." else "~1 min"
         else -> if (isHindi) "~$minutes मि." else "~$minutes min"
+    }
+
+    fun computeSafetyReadiness(
+        validChecks: Int,
+        totalChecks: Int,
+        routeCount: Int,
+        stopsCount: Int,
+        sweepComplete: Boolean,
+    ): SafetyReadinessSnapshot {
+        val safeTotalChecks = totalChecks.coerceAtLeast(0)
+        val safeValidChecks = validChecks.coerceIn(0, safeTotalChecks)
+        val safeStops = stopsCount.coerceAtLeast(0)
+        val hasRoute = routeCount > 0 && safeStops > 0
+
+        val checksScore = if (safeTotalChecks == 0) 60 else ((safeValidChecks * 60.0) / safeTotalChecks).roundToInt()
+        val routeScore = if (hasRoute) 20 else 0
+        val sweepScore = if (sweepComplete) 20 else 0
+        return SafetyReadinessSnapshot(
+            scorePct = (checksScore + routeScore + sweepScore).coerceIn(0, 100),
+            checksReady = safeValidChecks,
+            checksTotal = safeTotalChecks,
+            hasAssignedRoute = hasRoute,
+            stopsCount = safeStops,
+            sweepComplete = sweepComplete,
+        )
     }
 }

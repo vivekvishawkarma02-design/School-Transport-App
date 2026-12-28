@@ -373,16 +373,20 @@ fun DriverVehicleLogSheet(
             Column(verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)) {
                 visibleEntries.take(8).forEachIndexed { idx, rec ->
                     InfoCard(modifier = Modifier.appTestTag("driver_log_list_item_$idx")) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             StatusChip(
                                 text = rec.category,
-                                tone = if (rec.category == "INCIDENT") StatusTone.WARNING else StatusTone.INFO
+                                tone = if (rec.category == "INCIDENT") StatusTone.WARNING else StatusTone.INFO,
+                                modifier = Modifier.align(Alignment.CenterVertically)
                             )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.align(Alignment.CenterVertically)
+                            ) {
                                 Text(
                                     text = rec.timestampIso,
                                     style = MaterialTheme.typography.labelSmall,

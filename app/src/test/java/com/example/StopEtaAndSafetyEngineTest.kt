@@ -56,4 +56,27 @@ class StopEtaAndSafetyEngineTest {
         assertTrue(report.contains("Maintenance: 500.0"))
         assertTrue(report.contains("Toll/Parking: 120.0"))
     }
+
+    @Test
+    fun safetyReadinessComputesWeightedScoreAndFlagsIncompleteItems() {
+        val partial = StopEtaAndSafetyEngine.computeSafetyReadiness(
+            validChecks = 2,
+            totalChecks = 4,
+            routeCount = 1,
+            stopsCount = 5,
+            sweepComplete = false,
+        )
+        assertEquals(50, partial.scorePct)
+        assertFalse(partial.isAllReady)
+
+        val full = StopEtaAndSafetyEngine.computeSafetyReadiness(
+            validChecks = 4,
+            totalChecks = 4,
+            routeCount = 2,
+            stopsCount = 8,
+            sweepComplete = true,
+        )
+        assertEquals(100, full.scorePct)
+        assertTrue(full.isAllReady)
+    }
 }
