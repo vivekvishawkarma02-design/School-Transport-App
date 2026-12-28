@@ -70,7 +70,8 @@ fun DriverVehicleLogSheet(
     onDismiss: () -> Unit,
     busLabel: String = "",
     orgId: String = "",
-    startOdometerKm: String = ""
+    startOdometerKm: String = "",
+    isDemoMode: Boolean = false
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
@@ -467,7 +468,7 @@ fun DriverVehicleLogSheet(
                 )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-            if (orgId.isNotBlank() && entries.isNotEmpty()) {
+            if (!isDemoMode && orgId.isNotBlank() && entries.isNotEmpty()) {
                 val latest = entries.first()
                 SecondaryButton(
                     text = if (strings.isHindi) "नवीनतम लॉग स्कूल डेस्क को भेजें" else "Send Latest Log to School Dispatch",

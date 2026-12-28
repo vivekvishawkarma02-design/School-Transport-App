@@ -524,14 +524,19 @@ fun TripHubScreen(
                 val vehicleChecks = remember(selectedBus.vehicleChecks, nowMs) {
                     VehicleExpiryClassifier.classifyAll(selectedBus.vehicleChecks, nowMs)
                 }
-                val validChecks = vehicleChecks.count { it.severity != ExpirySeverity.EXPIRED }
+                val driverChecks = remember(selectedBus.driverChecks, nowMs) {
+                    com.example.domain.DriverChecksClassifier.classifyAll(selectedBus.driverChecks, nowMs)
+                }
+                val validChecks = vehicleChecks.count { it.severity != ExpirySeverity.EXPIRED } +
+                    driverChecks.count { it.severity != ExpirySeverity.EXPIRED }
+                val totalChecks = vehicleChecks.size + driverChecks.size
                 val sweepDone = remember(context, selectedBus.busKey, todayIso) {
                     UiPreferencesStore.getPostTripSweep(context, selectedBus.busKey, todayIso).isComplete
                 }
-                val readinessSnapshot = remember(validChecks, vehicleChecks.size, selectedBus.routes, sweepDone) {
+                val readinessSnapshot = remember(validChecks, totalChecks, selectedBus.routes, sweepDone) {
                     StopEtaAndSafetyEngine.computeSafetyReadiness(
                         validChecks = validChecks,
-                        totalChecks = vehicleChecks.size,
+                        totalChecks = totalChecks,
                         routeCount = selectedBus.routes.size,
                         stopsCount = selectedBus.routes.sumOf { it.stops.size },
                         sweepComplete = sweepDone,
@@ -578,7 +583,8 @@ fun TripHubScreen(
         DriverVehicleLogSheet(
             onDismiss = { showVehicleLogSheet = false },
             busLabel = selectedBus.busName.ifBlank { selectedBus.busNumber.ifBlank { selectedBus.busKey } },
-            orgId = selectedBus.orgId
+            orgId = selectedBus.orgId,
+            isDemoMode = isDemoSource
         )
     }
 }

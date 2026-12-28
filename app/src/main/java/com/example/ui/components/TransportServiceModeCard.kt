@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.TransportSyncedPolicy
 import com.example.domain.TransportServiceMode
 import com.example.domain.TransportServiceModePlanner
 import com.example.ui.LocalAppStrings
@@ -47,13 +48,15 @@ fun TransportServiceModeCard(
     showSlotGrouping: Boolean = true,
     orgId: String = "",
     routeLabel: String = "All Bus Routes",
+    isDemoMode: Boolean = false,
+    policy: TransportSyncedPolicy = TransportSyncedPolicy(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val mode by UiPreferencesStore.rememberTransportServiceMode(context)
     var showHubSheet by remember { mutableStateOf(false) }
-    var hubInitialTab by remember { mutableIntStateOf(0) }
+    var hubInitialTab by remember { mutableIntStateOf(1) }
     val slots = remember(mode, totalBuses, totalStudents) {
         TransportServiceModePlanner.buildSlotSummaries(mode, totalBuses, totalStudents)
     }
@@ -149,41 +152,45 @@ fun TransportServiceModeCard(
                         label = { Text(if (strings.isHindi) "प्री-ट्रिप चेकलिस्ट" else "Checklists") },
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
-                    FilterChip(
-                        selected = false,
-                        onClick = {
-                            hubInitialTab = 2
-                            showHubSheet = true
-                        },
-                        label = { Text(if (strings.isHindi) "डिस्पैच चैट" else "Dispatch Chat") },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
-                    FilterChip(
-                        selected = false,
-                        onClick = {
-                            hubInitialTab = 3
-                            showHubSheet = true
-                        },
-                        label = { Text(if (strings.isHindi) "AI व वीडियो" else "AI & Video") },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
+                    if (policy.allowTransportCommunityChat) {
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                hubInitialTab = 2
+                                showHubSheet = true
+                            },
+                            label = { Text(if (strings.isHindi) "डिस्पैच चैट" else "Dispatch Chat") },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                    if (policy.studyToolsEnabled) {
+                        FilterChip(
+                            selected = false,
+                            onClick = {
+                                hubInitialTab = 3
+                                showHubSheet = true
+                            },
+                            label = { Text(if (strings.isHindi) "AI व वीडियो" else "AI & Video") },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
                 }
-            }
 
-            SecondaryButton(
-                text = if (strings.isHindi) "वाहन गेम, कम्युनिटी व भाषा हब" else "Offline Vehicle Game, Chat & AI Hub",
-                onClick = {
-                    hubInitialTab = 0
-                    showHubSheet = true
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .appTestTag("transport_open_hub_button")
-            )
+                SecondaryButton(
+                    text = if (strings.isHindi) "प्री-ट्रिप चेकलिस्ट व रूट हब" else "Pre-Trip Checklist & Route Hub",
+                    onClick = {
+                        hubInitialTab = 1
+                        showHubSheet = true
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .appTestTag("transport_open_hub_button")
+                )
+            }
         }
     }
 
-    if (showHubSheet) {
+    if (showHubSheet && showSlotGrouping) {
         DriverOfflineGameAndCommunitySheet(
             mode = mode,
             totalBuses = totalBuses,
@@ -191,6 +198,7 @@ fun TransportServiceModeCard(
             orgId = orgId,
             routeLabel = routeLabel,
             initialTab = hubInitialTab,
+            isDemoMode = isDemoMode,
             onDismiss = { showHubSheet = false }
         )
     }

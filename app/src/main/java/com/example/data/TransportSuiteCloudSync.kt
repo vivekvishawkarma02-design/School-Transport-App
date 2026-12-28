@@ -6,8 +6,8 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 data class TransportSyncedPolicy(
-    val allowTransportCommunityChat: Boolean = true,
-    val allowTransportOfflineGame: Boolean = true,
+    val allowTransportCommunityChat: Boolean = false,
+    val allowTransportOfflineGame: Boolean = false,
     val studyToolsEnabled: Boolean = true,
     val uiPattern: String = "AURORA_GLASS",
     val announcementBanner: String = ""
@@ -81,8 +81,8 @@ object TransportSuiteCloudSync {
                         cont.resume(
                             Result.success(
                                 TransportSyncedPolicy(
-                                    allowTransportCommunityChat = snap.getBoolean("allowTransportCommunityChat") ?: true,
-                                    allowTransportOfflineGame = snap.getBoolean("allowTransportOfflineGame") ?: true,
+                                    allowTransportCommunityChat = snap.getBoolean("allowTransportCommunityChat") ?: false,
+                                    allowTransportOfflineGame = snap.getBoolean("allowTransportOfflineGame") ?: false,
                                     studyToolsEnabled = snap.getBoolean("studyToolsEnabled") ?: true,
                                     uiPattern = snap.getString("uiPattern").orEmpty().ifBlank { "AURORA_GLASS" },
                                     announcementBanner = snap.getString("announcementBanner").orEmpty()

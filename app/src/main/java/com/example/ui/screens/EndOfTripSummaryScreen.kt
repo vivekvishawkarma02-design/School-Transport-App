@@ -530,7 +530,8 @@ fun EndOfTripSummaryScreen(
             onDismiss = { showVehicleLogSheet = false },
             busLabel = busName.ifBlank { summary.busKey },
             orgId = summary.orgId,
-            startOdometerKm = preTrip.startOdometerKm
+            startOdometerKm = preTrip.startOdometerKm,
+            isDemoMode = isDemoMode
         )
     }
 }

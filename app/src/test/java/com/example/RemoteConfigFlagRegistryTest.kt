@@ -22,12 +22,12 @@ class RemoteConfigFlagRegistryTest {
     fun `sensitive rollout flags default to false and join defaults stay safe`() {
         val state = AppConfigState()
         assertFalse("plan_gating_enabled must default to false", state.planGatingEnabled)
-        assertTrue("bus_contract_v11_enabled defaults to true (matching deployed rules)", state.busContractV11Enabled)
+        assertFalse("bus_contract_v11_enabled must default to false (T-A)", state.busContractV11Enabled)
         assertFalse("write_expire_at_timestamp must default to false", state.writeExpireAtTimestamp)
         assertFalse("app_check_enabled must default to false", state.appCheckEnabled)
 
         assertFalse(AppConfigState.DEFAULT_PLAN_GATING_ENABLED)
-        assertTrue(AppConfigState.DEFAULT_BUS_CONTRACT_V11_ENABLED)
+        assertFalse(AppConfigState.DEFAULT_BUS_CONTRACT_V11_ENABLED)
         assertFalse(AppConfigState.DEFAULT_WRITE_EXPIRE_AT_TIMESTAMP)
         assertEquals("OTHER", state.effectiveJoinRequestedRole)
         assertEquals("single", state.effectiveJoinRoleMode)

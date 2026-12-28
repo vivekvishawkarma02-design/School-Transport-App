@@ -73,14 +73,29 @@ fun DriverOfflineGameAndCommunitySheet(
     totalStudents: Int,
     orgId: String = "",
     routeLabel: String = "All Bus Routes",
-    initialTab: Int = 0,
+    initialTab: Int = 1,
+    isDemoMode: Boolean = false,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val coroutineScope = rememberCoroutineScope()
-    var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
     var policy by remember(orgId) { mutableStateOf(TransportSyncedPolicy()) }
+    var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
+    val visibleTabIds = remember(policy) {
+        buildList {
+            if (policy.allowTransportOfflineGame) add(0)
+            add(1)
+            if (policy.allowTransportCommunityChat) add(2)
+            if (policy.studyToolsEnabled) add(3)
+            add(4)
+        }
+    }
+    LaunchedEffect(visibleTabIds) {
+        if (activeTab !in visibleTabIds) {
+            activeTab = 1
+        }
+    }
     var checklists by remember(orgId) {
         mutableStateOf(
             listOf(
@@ -142,8 +157,8 @@ fun DriverOfflineGameAndCommunitySheet(
     var selectedLang by remember { mutableStateOf(UiPreferencesStore.getRegionalLangCode(context)) }
     var syncNotice by remember { mutableStateOf<Pair<StatusTone, String>?>(null) }
 
-    LaunchedEffect(orgId) {
-        if (orgId.isNotBlank()) {
+    LaunchedEffect(orgId, isDemoMode) {
+        if (!isDemoMode && orgId.isNotBlank()) {
             var firstErr: String? = null
             TransportSuiteCloudSync.fetchSuitePolicy(orgId).onSuccess { remote ->
                 policy = remote
@@ -178,7 +193,11 @@ fun DriverOfflineGameAndCommunitySheet(
     }
 
     AppBottomSheet(
-        title = if (strings.isHindi) "वाहन गेम, चेकलिस्ट व डिस्पैच हब" else "Driver Game, Checklist, Dispatch & AI",
+        title = if (policy.allowTransportOfflineGame) {
+            if (strings.isHindi) "वाहन गेम, चेकलिस्ट व डिस्पैच हब" else "Driver Game, Checklist, Dispatch & AI"
+        } else {
+            if (strings.isHindi) "प्री-ट्रिप चेकलिस्ट व रूट हब" else "Pre-Trip Checklist, Dispatch & AI"
+        },
         onDismissRequest = onDismiss
     ) {
         Column(
@@ -208,13 +227,14 @@ fun DriverOfflineGameAndCommunitySheet(
                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
             ) {
-                listOf(
-                    if (strings.isHindi) "रूट गेम" else "Route Game",
-                    if (strings.isHindi) "चेकलिस्ट" else "Checklist",
-                    if (strings.isHindi) "डिस्पैच चैट" else "Dispatch Chat",
-                    if (strings.isHindi) "AI व वीडियो" else "AI & Video",
-                    if (strings.isHindi) "भाषाएँ" else "Languages"
-                ).forEachIndexed { idx, label ->
+                visibleTabIds.forEach { idx ->
+                    val label = when (idx) {
+                        0 -> if (strings.isHindi) "रूट गेम" else "Route Game"
+                        1 -> if (strings.isHindi) "चेकलिस्ट" else "Checklist"
+                        2 -> if (strings.isHindi) "डिस्पैच चैट" else "Dispatch Chat"
+                        3 -> if (strings.isHindi) "AI व वीडियो" else "AI & Video"
+                        else -> if (strings.isHindi) "भाषाएँ" else "Languages"
+                    }
                     FilterChip(
                         selected = activeTab == idx,
                         onClick = { activeTab = idx },
@@ -240,10 +260,16 @@ fun DriverOfflineGameAndCommunitySheet(
 
             when (activeTab) {
                 0 -> {
-                    StatusChip(
-                        text = "Offline Safe · Best Score: $bestScore / ${questions.size}",
-                        tone = StatusTone.INFO
-                    )
+                    if (!policy.allowTransportOfflineGame) {
+                        StatusChip(
+                            text = if (strings.isHindi) "चालक ऐप में गेम बंद है।" else "Games are disabled in the Driver app.",
+                            tone = StatusTone.INFO
+                        )
+                    } else {
+                        StatusChip(
+                            text = "Offline Safe · Best Score: $bestScore / ${questions.size}",
+                            tone = StatusTone.INFO
+                        )
                     if (gameFinished) {
                         val (correct, total) = DriverRouteGameAndCommunityEngine.scoreChallenge(answers)
                         Text(
@@ -322,6 +348,7 @@ fun DriverOfflineGameAndCommunitySheet(
                             },
                             modifier = Modifier.fillMaxWidth()
                         )
+                    }
                     }
                 }
 
@@ -428,7 +455,7 @@ fun DriverOfflineGameAndCommunitySheet(
                                             message = quick,
                                             createdAtMs = System.currentTimeMillis()
                                         )
-                                        if (orgId.isNotBlank()) {
+                                        if (!isDemoMode && orgId.isNotBlank()) {
                                             coroutineScope.launch {
                                                 BusLiveRepository.publishDispatchMessage(orgId, routeLabel, "Driver", quick)
                                                     .onSuccess {
@@ -441,6 +468,11 @@ fun DriverOfflineGameAndCommunitySheet(
                                             }
                                         } else {
                                             dispatchMessages = listOf(localMsg) + dispatchMessages
+                                            syncNotice = StatusTone.INFO to if (strings.isHindi) {
+                                                "डेमो मोड — स्थानीय प्रीव्यू, स्कूल को नहीं भेजा गया।"
+                                            } else {
+                                                "Demo Mode — local preview only, not sent to school."
+                                            }
                                         }
                                     },
                                     label = { Text(quick) },
@@ -503,7 +535,7 @@ fun DriverOfflineGameAndCommunitySheet(
                                         message = body,
                                         createdAtMs = System.currentTimeMillis()
                                     )
-                                    if (orgId.isNotBlank()) {
+                                    if (!isDemoMode && orgId.isNotBlank()) {
                                         coroutineScope.launch {
                                             BusLiveRepository.publishDispatchMessage(orgId, routeLabel, "Driver", body)
                                                 .onSuccess {
@@ -518,6 +550,11 @@ fun DriverOfflineGameAndCommunitySheet(
                                     } else {
                                         dispatchMessages = listOf(localMsg) + dispatchMessages
                                         msgDraft = ""
+                                        syncNotice = StatusTone.INFO to if (strings.isHindi) {
+                                            "डेमो मोड — स्थानीय प्रीव्यू, स्कूल को नहीं भेजा गया।"
+                                        } else {
+                                            "Demo Mode — local preview only, not sent to school."
+                                        }
                                     }
                                 }
                             },

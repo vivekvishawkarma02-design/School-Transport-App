@@ -481,6 +481,23 @@ object UiPreferencesStore {
         val next = if (clean in cur) cur - clean else cur + clean
         prefs.edit().putStringSet(KEY_CHECKLIST_COMPLETED_IDS, next).apply()
     }
+
+    /** Clears org-scoped transient UI caches on org switch or sign-out (leaves user theme/language intact). */
+    fun clearOrgTransientData(context: Context) {
+        val prefs = context.applicationContext.getSharedPreferences(
+            DriverPreferences.PREFS_NAME,
+            Context.MODE_PRIVATE
+        )
+        val editor = prefs.edit()
+        editor.remove(KEY_VEHICLE_DAILY_LOG)
+        editor.remove(KEY_CHECKLIST_COMPLETED_IDS)
+        editor.remove(KEY_SCHOOL_DEFAULT_UI_PATTERN)
+        editor.remove("driver_route_game_best")
+        prefs.all.keys
+            .filter { it.startsWith(KEY_PRETRIP_PREFIX) || it.startsWith(KEY_POST_TRIP_SWEEP_PREFIX) }
+            .forEach { editor.remove(it) }
+        editor.apply()
+    }
 }
 
 enum class TransportUiPattern(

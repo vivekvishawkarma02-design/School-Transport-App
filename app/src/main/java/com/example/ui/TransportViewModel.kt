@@ -966,12 +966,14 @@ class TransportViewModel(
         demoDataSource.resetDemo(); DemoAccessSimulation.setMembershipRemoved(false)
         accessMonitor.resetOnSignOut(); preferences.clearSessionAndData(); tripStateMachine.clearPersistedTripData()
         planCoordinator.wipeAllOnSignOutOrDelete(); clearOperationalUiSnapshots(); onSessionWipedHook()
+        com.example.ui.design.UiPreferencesStore.clearOrgTransientData(appContext)
         GoogleAuthHelper.signOutSafely(appContext); FirebaseRuntime.clearFirestorePersistence(appContext)
     }
 
     fun clearCachesOnOrgSwitch() {
         if (tripState.value.isTripActiveOrStarting) return
         listenerController.clearAll(); preferences.putSelectedBusKey(null); clearOperationalUiSnapshots()
+        com.example.ui.design.UiPreferencesStore.clearOrgTransientData(appContext)
         viewModelScope.launch {
             firestoreBoardingRepository.clearAllLocal(); demoBoardingRepository.clearAllLocal()
             firestoreTripRepository.clearAllLocal(); demoTripRepository.clearAllLocal()

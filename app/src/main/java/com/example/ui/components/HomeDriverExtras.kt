@@ -209,6 +209,7 @@ fun HomeBoardingAndHistoryCard(
     onRetrySync: (() -> Unit)? = null,
     busLabel: String = "",
     orgId: String = "",
+    isDemoMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -329,7 +330,8 @@ fun HomeBoardingAndHistoryCard(
         DriverVehicleLogSheet(
             onDismiss = { showVehicleLogSheet = false },
             busLabel = busLabel,
-            orgId = orgId
+            orgId = orgId,
+            isDemoMode = isDemoMode
         )
     }
 }
@@ -341,6 +343,7 @@ fun HomeLiveDispatchBriefCard(
     dispatchMessages: List<TransportDispatchMessage>,
     onOpenChecklistTab: () -> Unit,
     onOpenDispatchTab: () -> Unit,
+    showDispatchButton: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -422,10 +425,12 @@ fun HomeLiveDispatchBriefCard(
                 text = if (strings.isHindi) "चेकलिस्ट खोलें" else "Open Checklists",
                 onClick = onOpenChecklistTab
             )
-            SecondaryButton(
-                text = if (strings.isHindi) "डिस्पैच चैट" else "Open Dispatch",
-                onClick = onOpenDispatchTab
-            )
+            if (showDispatchButton) {
+                SecondaryButton(
+                    text = if (strings.isHindi) "डिस्पैच चैट" else "Open Dispatch",
+                    onClick = onOpenDispatchTab
+                )
+            }
         }
     }
 }

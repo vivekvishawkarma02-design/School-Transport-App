@@ -185,8 +185,16 @@ object VehicleLogAnalytics {
         busLabel: String,
         entries: List<UiPreferencesStore.DriverVehicleLogEntry>
     ): String {
-        fun esc(s: String): String = "\"${s.replace("\"", "\"\"")}\""
+        fun esc(raw: String): String {
+            val safeFormula = if (raw.isNotEmpty() && raw[0] in charArrayOf('=', '+', '-', '@', '\t', '\r')) {
+                "'$raw"
+            } else {
+                raw
+            }
+            return "\"${safeFormula.replace("\"", "\"\"")}\""
+        }
         return buildString {
+            append('\uFEFF')
             appendLine("Vehicle,Timestamp,Category,OdometerKm,FuelOrAmount,Note")
             entries.forEach { e ->
                 appendLine(
@@ -200,6 +208,6 @@ object VehicleLogAnalytics {
                     ).joinToString(",")
                 )
             }
-        }.trim()
+        }.trimEnd('\r', '\n')
     }
 }

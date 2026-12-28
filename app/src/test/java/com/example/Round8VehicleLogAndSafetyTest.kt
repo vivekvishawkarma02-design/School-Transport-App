@@ -30,7 +30,7 @@ class Round8VehicleLogAndSafetyTest {
         assertEquals(1, summary.incidentCount)
 
         val csv = VehicleLogAnalytics.buildCsvReport("Bus 07", entries)
-        assertTrue(csv.startsWith("Vehicle,Timestamp,Category,OdometerKm,FuelOrAmount,Note"))
+        assertTrue("CSV must start with UTF-8 BOM", csv.startsWith("\uFEFFVehicle,Timestamp,Category,OdometerKm,FuelOrAmount,Note"))
         assertTrue(csv.contains("\"20L\""))
         assertTrue(csv.contains("\"Brake pad\""))
     }

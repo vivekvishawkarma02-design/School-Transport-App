@@ -146,8 +146,10 @@ fun HomeScreen(
     var syncedChecklists by remember(activeOrgId) { mutableStateOf<List<TransportChecklistResource>>(emptyList()) }
     var syncedDispatch by remember(activeOrgId) { mutableStateOf<List<TransportDispatchMessage>>(emptyList()) }
     var quickHubTab by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(activeOrgId, isNetworkOnline) {
-        if (activeOrgId.isNotBlank() && isNetworkOnline) {
+    val nowMs = timeProvider.nowMs()
+    val showDemo = isDemoSource || dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO
+    LaunchedEffect(activeOrgId, isNetworkOnline, showDemo) {
+        if (!showDemo && activeOrgId.isNotBlank() && isNetworkOnline) {
             TransportSuiteCloudSync.fetchSuitePolicy(activeOrgId).onSuccess { remote ->
                 syncedPolicy = remote
                 UiPreferencesStore.setSchoolDefaultUiPattern(context, TransportUiPattern.fromWire(remote.uiPattern))
@@ -160,8 +162,6 @@ fun HomeScreen(
             }
         }
     }
-    val nowMs = timeProvider.nowMs()
-    val showDemo = isDemoSource || dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO
     val screenState = mapHomeAndBusesState(
         dataState = dataState,
         hasActiveOrgMembership = hasActiveOrgMembership,
@@ -458,7 +458,8 @@ fun HomeScreen(
                                 checklists = syncedChecklists,
                                 dispatchMessages = syncedDispatch,
                                 onOpenChecklistTab = { quickHubTab = 1 },
-                                onOpenDispatchTab = { quickHubTab = 2 }
+                                onOpenDispatchTab = { quickHubTab = 2 },
+                                showDispatchButton = syncedPolicy.allowTransportCommunityChat
                             )
                         }
                     }
@@ -484,7 +485,8 @@ fun HomeScreen(
                                 trimmedOfflineCount = boardingDiagnostics.trimmedCount + tripHistoryDiagnostics.trimmedCount,
                                 onRetrySync = onRetryBoardingSync,
                                 busLabel = selectedBus.busName.ifBlank { selectedBus.busNumber.ifBlank { selectedBus.busKey } },
-                                orgId = selectedBus.orgId
+                                orgId = selectedBus.orgId,
+                                isDemoMode = showDemo
                             )
                         }
                     }
@@ -509,7 +511,9 @@ fun HomeScreen(
                             totalStudents = selectedBus.childKeys.size,
                             showSlotGrouping = true,
                             orgId = selectedBus.orgId,
-                            routeLabel = selectedBus.busName.ifBlank { selectedBus.busNumber }
+                            routeLabel = selectedBus.busName.ifBlank { selectedBus.busNumber },
+                            isDemoMode = showDemo,
+                            policy = syncedPolicy
                         )
                     }
                 }
@@ -534,6 +538,7 @@ fun HomeScreen(
             orgId = activeOrgId,
             routeLabel = selectedBus?.busName?.ifBlank { selectedBus.busNumber } ?: "All Bus Routes",
             initialTab = tabIdx,
+            isDemoMode = showDemo,
             onDismiss = { quickHubTab = null }
         )
     }

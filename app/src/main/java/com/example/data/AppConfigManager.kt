@@ -100,7 +100,7 @@ data class AppConfigState(
         const val MIN_FREE_TRIP_AD_CREDITS_REQUIRED = 0
         const val MAX_FREE_TRIP_AD_CREDITS_REQUIRED = 6
         const val DEFAULT_REWARDED_GATE_FAIL_OPEN = true
-        const val DEFAULT_BUS_CONTRACT_V11_ENABLED = true
+        const val DEFAULT_BUS_CONTRACT_V11_ENABLED = false
 
         fun clampPingNearSeconds(raw: Long): Int =
             raw.coerceIn(MIN_PING_NEAR_SECONDS.toLong(), MAX_PING_NEAR_SECONDS.toLong()).toInt()

@@ -32,7 +32,7 @@ All Firebase Remote Config flags read by **School Transport** (`com.vivek.school
 | `transport_interstitial_min_gap_min` | `Long` | `5` | `AppConfigManager.kt:396-400,510` | Minimum minutes between interstitial ads (post end-of-trip) when ads are active. Clamped `1..60`. |
 | `free_trip_ad_credits_required` | `Long` | `4` | `AppConfigManager.kt:401-405,511` | Number of rewarded ad credits for FREE-plan unlock when `plan_gating_enabled = true`. Clamped `0..6`. |
 | `rewarded_gate_fail_open` | `Boolean` | `true` | `AppConfigManager.kt:406-410,512` | If rewarded ad fails to load/fill (`true`), lets driver start trip without blocking operations. |
-| `bus_contract_v11_enabled` | `Boolean` | `true` | `AppConfigManager.kt:411-415,513` | Enables Bus Contract v1.1 (`_M`/`_E` shift-isolated boarding docs, `ENDED` status codes, live status buttons `Normal`/`Delayed`/`Breakdown`/`Arrived`; can be killed remotely via `false`). |
+| `bus_contract_v11_enabled` | `Boolean` | `false` | `AppConfigManager.kt:411-415,513` | Enables Bus Contract v1.1 (`_M`/`_E` shift-isolated boarding docs, `ENDED` status codes, live status buttons `Normal`/`Delayed`/`Breakdown`/`Arrived`; default `false` in T-A until Main rules & Stage 1 QA are verified). |
 
 > **External note (Parent app):** `bus_live_enabled_parent` is **not** read by School Transport; it lives in the Parent app and only affects Stage 2 QA when testing the Parent live map alongside `bus_contract_v11_enabled`.
 
@@ -56,7 +56,7 @@ Implemented in `DataSourcePolicy.resolve` (`DataSourcePolicy.kt:41-58`) and `App
 
 ## 3. Safe Rollout Order
 
-1. **Baseline (Stage 1 QA & Initial Production):** Keep `bus_contract_v11_enabled = false`, `plan_gating_enabled = false`, `write_expire_at_timestamp = false`, `app_check_enabled = false`, and `use_firestore_data_source = true`.
+1. **Baseline (Stage 1 QA & Initial Production):** Keep `bus_contract_v11_enabled = false` (matches in-app default as of T-A), `plan_gating_enabled = false`, `write_expire_at_timestamp = false`, `app_check_enabled = false`, and `use_firestore_data_source = true`.
 2. **Bus Contract v1.1 (`bus_contract_v11_enabled`):** Enable only after Stage 1 passes completely (`docs/QA_REAL_BUS_TEST.md`) and Main Firebase rules (`_M`/`_E` boarding paths and live status fields) are deployed.
 3. **Firestore TTL (`write_expire_at_timestamp`):** Enable only after Main Firebase project TTL rules/policies are active on `expireAt`.
 4. **Plan Gating & Ads (`plan_gating_enabled`):** Configure all 5 `ADMOB_*_TRANSPORT` ad unit secrets in CI/release builds, verify `app-ads.txt` and UMP consent, then turn on `plan_gating_enabled = true` (use `ads_enabled_transport = false` for fast ad-only rollback).

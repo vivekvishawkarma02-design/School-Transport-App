@@ -491,7 +491,8 @@ fun TripHistoryScreen(
         DriverVehicleLogSheet(
             onDismiss = { showVehicleLogs = false },
             busLabel = busName,
-            orgId = historyState.trips.firstOrNull()?.orgId.orEmpty()
+            orgId = historyState.trips.firstOrNull()?.orgId.orEmpty(),
+            isDemoMode = isDemoMode
         )
     }
 }
