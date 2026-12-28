@@ -153,7 +153,6 @@ fun DriverOfflineGameAndCommunitySheet(
             DriverRouteGameAndCommunityEngine.answerRouteAssistant("", mode, totalBuses, totalStudents)
         )
     }
-    var selectedLang by remember { mutableStateOf(UiPreferencesStore.getRegionalLangCode(context)) }
     var syncNotice by remember { mutableStateOf<Pair<StatusTone, String>?>(null) }
 
     LaunchedEffect(orgId, isDemoMode) {
@@ -627,25 +626,14 @@ fun DriverOfflineGameAndCommunitySheet(
 
                 else -> {
                     Text(
-                        text = if (strings.isHindi) "क्षेत्रीय भाषा चुनें (13 भारतीय भाषाएँ समर्थित):" else "Select regional preference (13 Indian languages supported):",
-                        style = MaterialTheme.typography.bodySmall
+                        text = if (strings.isHindi) {
+                            "भाषा चयन अब Settings में एक ही जगह (सभी 13 भारतीय भाषाएँ) उपलब्ध है।"
+                        } else {
+                            "Language selection is unified in Settings (all 13 Indian languages)."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
-                        verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
-                    ) {
-                        DriverRouteGameAndCommunityEngine.regionalLanguages.forEach { lang ->
-                            FilterChip(
-                                selected = selectedLang == lang.code,
-                                onClick = {
-                                    selectedLang = lang.code
-                                    UiPreferencesStore.setRegionalLangCode(context, lang.code)
-                                },
-                                label = { Text(lang.nativeLabel) },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            )
-                        }
-                    }
                 }
             }
         }
