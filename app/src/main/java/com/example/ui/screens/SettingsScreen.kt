@@ -297,7 +297,18 @@ fun SettingsScreen(
                                 modifier = Modifier.heightIn(min = 48.dp).chipA11y(prefs.themeMode == AppThemeMode.DARK, selLabel, notSelLabel)
                             )
                         }
+                    }
+                }
+            }
 
+            item {
+                InfoCard {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = DesignSpacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                    ) {
                         val currentUiPattern by UiPreferencesStore.rememberUiPattern(context)
                         var isUiPatternOverridden by remember {
                             mutableStateOf(UiPreferencesStore.isUiPatternOverridden(context))
@@ -394,16 +405,17 @@ fun SettingsScreen(
                             }
                         }
                     }
+                }
+            }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            item {
+                com.example.ui.components.TransportServiceModeCard(
+                    showSlotGrouping = false
+                )
+            }
 
-                    com.example.ui.components.TransportServiceModeCard(
-                        showSlotGrouping = false,
-                        modifier = Modifier.padding(horizontal = DesignSpacing.sm)
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-
+            item {
+                InfoCard {
                     ListItemRow(
                         title = strings.str(R.string.vibration_feedback_label),
                         subtitle = strings.str(R.string.vibration_feedback_subtitle),
