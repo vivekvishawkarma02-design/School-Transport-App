@@ -251,6 +251,21 @@ class UiPolishAndAccessibilityTest {
         assertTrue("WCAG AA contrast failures:\n${failures.joinToString("\n")}", failures.isEmpty())
     }
 
+    @Test
+    fun `top bars feedback banners and dialogs union system bars with displayCutout`() {
+        val appDir = resolveAppDir()
+        val requiredFiles = listOf(
+            "src/main/java/com/example/ui/design/AppBarsAndScaffolds.kt",
+            "src/main/java/com/example/ui/design/FeedbackHost.kt",
+            "src/main/java/com/example/ui/design/DialogsAndSheets.kt",
+            "src/main/java/com/example/ui/components/TransportComponents.kt"
+        )
+        requiredFiles.forEach { rel ->
+            val text = File(appDir, rel).readText()
+            assertTrue("$rel must union displayCutout for notch/battery clearance", text.contains("displayCutout"))
+        }
+    }
+
     private fun contrastRatio(foreground: Color, background: Color): Double {
         val l1 = relativeLuminance(foreground)
         val l2 = relativeLuminance(background)

@@ -172,7 +172,18 @@ fun DriverOfflineGameAndCommunitySheet(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)) {
             if (policy.announcementBanner.isNotBlank()) {
-                StatusChip(text = policy.announcementBanner, tone = StatusTone.INFO)
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = policy.announcementBanner,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
@@ -255,7 +266,11 @@ fun DriverOfflineGameAndCommunitySheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 RadioButton(selected = sel == idx, onClick = { answers[q.id] = idx })
-                                Text(text = opt, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = opt,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                         if (sel != null) {
@@ -323,7 +338,11 @@ fun DriverOfflineGameAndCommunitySheet(
                                                     checkedStepIds = UiPreferencesStore.getCheckedChecklistIds(context)
                                                 }
                                             )
-                                            Text(text = stepText, style = MaterialTheme.typography.bodySmall)
+                                            Text(
+                                                text = stepText,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                modifier = Modifier.weight(1f)
+                                            )
                                         }
                                     }
                                 }
@@ -471,7 +490,18 @@ fun DriverOfflineGameAndCommunitySheet(
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    StatusChip(text = aiReply, tone = StatusTone.INFO)
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = aiReply,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
                     if (videoRooms.isNotEmpty()) {
                         videoRooms.take(4).forEach { room ->
                             val isAudio = TransportSuiteCloudSync.isAudioRoomTopic(room.topic)

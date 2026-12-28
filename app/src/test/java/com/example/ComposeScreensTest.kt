@@ -1,5 +1,8 @@
 package com.example
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -8,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -65,6 +69,8 @@ import com.example.ui.DriverSessionInfo
 import com.example.ui.OrgJoinUiState
 import com.example.ui.ProvideAppLanguage
 import com.example.ui.components.DriverChecksCard
+import com.example.ui.design.FeedbackController
+import com.example.ui.design.FeedbackHost
 import com.example.ui.screens.AddBusScreen
 import com.example.ui.screens.BoardingScreen
 import com.example.ui.screens.BoardingScreenState
@@ -1072,6 +1078,49 @@ class ComposeScreensTest {
             .assertIsDisplayed()
             .assertHasClickAction()
         composeRule.onNodeWithText("https://example.com/terms").assertIsDisplayed()
+    }
+
+    @Test
+    fun `FeedbackHost fits long Hindi message and action button within 320dp at 2_0x without cutoff`() {
+        val controller = FeedbackController()
+        controller.showError(
+            message = "यह एक लंबा त्रुटि संदेश है ताकि 320dp स्क्रीन और दोगुने फ़ॉन्ट पर लेआउट साफ़ दिखे और बटन न कटे।",
+            actionLabel = "पुनः प्रयास करें",
+            onAction = {}
+        )
+
+        composeRule.setContent {
+            val currentDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(
+                    density = currentDensity.density,
+                    fontScale = 2.0f
+                )
+            ) {
+                SchoolTransportTheme(themeMode = AppThemeMode.LIGHT) {
+                    ProvideAppLanguage(language = AppLanguage.HINDI) {
+                        Surface(modifier = Modifier.width(320.dp).height(260.dp)) {
+                            FeedbackHost(
+                                controller = controller,
+                                isTripRunning = false,
+                                bottomInsetPadding = 16.dp
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize())
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("feedback_action_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("feedback_dismiss_button").assertIsDisplayed()
+
+        val actionBounds = composeRule.onNodeWithTag("feedback_action_button").getUnclippedBoundsInRoot()
+        val dismissBounds = composeRule.onNodeWithTag("feedback_dismiss_button").getUnclippedBoundsInRoot()
+        assertTrue(actionBounds.left >= 0.dp && actionBounds.right <= 320.dp)
+        assertTrue(dismissBounds.left >= 0.dp && dismissBounds.right <= 320.dp)
     }
 
     private fun assertTrue(condition: Boolean) {

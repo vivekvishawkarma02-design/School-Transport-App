@@ -10,15 +10,24 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
@@ -214,7 +223,11 @@ fun FeedbackHost(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .statusBarsPadding()
+                .windowInsetsPadding(
+                    WindowInsets.statusBars
+                        .union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                )
                 .padding(horizontal = DesignSpacing.screenMargin, vertical = DesignSpacing.sm)
         ) {
             visibleEvent?.let { active ->
@@ -261,64 +274,80 @@ fun FeedbackHost(
                     tonalElevation = DesignElevation.level6,
                     shadowElevation = DesignElevation.level6
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = DesignSpacing.md, vertical = DesignSpacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        val iconDescRes = when (active.kind) {
-                            FeedbackKind.SUCCESS -> R.string.cd_success_icon
-                            FeedbackKind.ERROR -> R.string.cd_error_icon
-                            FeedbackKind.INFO, FeedbackKind.UNDO -> R.string.cd_info_icon
-                        }
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = strings.str(iconDescRes),
-                            tint = fg,
-                            modifier = Modifier
-                                .size(if (isTripRunning) 26.dp else 22.dp)
-                                .scale(checkScale.value)
-                        )
-                        Text(
-                            text = active.message,
-                            style = if (isTripRunning) {
-                                MaterialTheme.typography.titleMedium
-                            } else {
-                                MaterialTheme.typography.bodyMedium
-                            },
-                            fontWeight = FontWeight.SemiBold,
-                            color = fg,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (!active.actionLabel.isNullOrBlank() && active.onAction != null) {
-                            TextButton(
-                                onClick = {
-                                    controller.dismiss(active.id)
-                                    active.onAction.invoke()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                        ) {
+                            val iconDescRes = when (active.kind) {
+                                FeedbackKind.SUCCESS -> R.string.cd_success_icon
+                                FeedbackKind.ERROR -> R.string.cd_error_icon
+                                FeedbackKind.INFO, FeedbackKind.UNDO -> R.string.cd_info_icon
+                            }
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = strings.str(iconDescRes),
+                                tint = fg,
+                                modifier = Modifier
+                                    .size(if (isTripRunning) 26.dp else 22.dp)
+                                    .scale(checkScale.value)
+                            )
+                            Text(
+                                text = active.message,
+                                style = if (isTripRunning) {
+                                    MaterialTheme.typography.titleMedium
+                                } else {
+                                    MaterialTheme.typography.bodyMedium
                                 },
-                                contentPadding = PaddingValues(horizontal = DesignSpacing.sm),
-                                modifier = Modifier.appTestTag("feedback_action_button")
+                                fontWeight = FontWeight.SemiBold,
+                                color = fg,
+                                maxLines = 4,
+                                softWrap = true,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = { controller.dismiss(active.id) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .appTestTag("feedback_dismiss_button")
                             ) {
-                                Text(
-                                    text = active.actionLabel,
-                                    color = fg,
-                                    fontWeight = FontWeight.Bold
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = strings.str(R.string.action_close),
+                                    tint = fg
                                 )
                             }
                         }
-                        IconButton(
-                            onClick = { controller.dismiss(active.id) },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .appTestTag("feedback_dismiss_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = strings.str(R.string.action_close),
-                                tint = fg
-                            )
+                        if (!active.actionLabel.isNullOrBlank() && active.onAction != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        controller.dismiss(active.id)
+                                        active.onAction.invoke()
+                                    },
+                                    contentPadding = PaddingValues(horizontal = DesignSpacing.sm),
+                                    modifier = Modifier.appTestTag("feedback_action_button")
+                                ) {
+                                    Text(
+                                        text = active.actionLabel,
+                                        color = fg,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 2,
+                                        softWrap = true,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -333,7 +362,11 @@ fun FeedbackHost(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .navigationBarsPadding()
+                .windowInsetsPadding(
+                    WindowInsets.navigationBars
+                        .union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                )
                 .padding(
                     start = DesignSpacing.screenMargin,
                     end = DesignSpacing.screenMargin,
@@ -352,12 +385,13 @@ fun FeedbackHost(
                     tonalElevation = DesignElevation.level6,
                     shadowElevation = DesignElevation.level6
                 ) {
-                    Row(
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = DesignSpacing.md, vertical = DesignSpacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
                             text = active.message,
@@ -367,9 +401,12 @@ fun FeedbackHost(
                                 MaterialTheme.typography.bodyMedium
                             },
                             color = MaterialTheme.colorScheme.inverseOnSurface,
-                            maxLines = 2,
+                            maxLines = 3,
+                            softWrap = true,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .align(Alignment.CenterVertically)
+                                .padding(end = DesignSpacing.sm)
                         )
                         if (!active.actionLabel.isNullOrBlank() && active.onAction != null) {
                             TextButton(
@@ -377,7 +414,9 @@ fun FeedbackHost(
                                     controller.dismiss(active.id)
                                     active.onAction.invoke()
                                 },
-                                modifier = Modifier.appTestTag("feedback_undo_action_button")
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .appTestTag("feedback_undo_action_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.Undo,
