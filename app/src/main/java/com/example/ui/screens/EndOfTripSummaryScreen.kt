@@ -475,14 +475,6 @@ fun EndOfTripSummaryScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
-                        if (routeStops.isNotEmpty()) {
-                            RouteMapCanvasCard(
-                                stops = routeStops,
-                                isHindi = strings.isHindi,
-                                nextOrActiveOrder = null,
-                                reachedOrders = summary.stopsReached.map { it.order }.toSet()
-                            )
-                        }
                         val stopByOrder = remember(routeStops) { routeStops.associateBy { it.order } }
                         summary.stopsReached.forEachIndexed { idx, rec ->
                             if (idx > 0) {
@@ -497,7 +489,7 @@ fun EndOfTripSummaryScreen(
                             val dwellMins = rec.departedAtMs?.takeIf { it > rec.arrivedAtMs }?.let { ((it - rec.arrivedAtMs) / 60_000L).toInt() }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "#${rec.order} · $stopLabel${planned?.let { " ($it)" }.orEmpty()}",
+                                    text = "#${rec.order} · $stopLabel",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -506,12 +498,25 @@ fun EndOfTripSummaryScreen(
                                 } else {
                                     strings.str(R.string.trip_history_arrived_only, arrived)
                                 }
+                                val subParts = buildList {
+                                    planned?.let { add(if (strings.isHindi) "निर्धारित $it" else "Plan $it") }
+                                    add(timingLine)
+                                    if (dwellMins != null && dwellMins > 0) add("${dwellMins}m")
+                                }.joinToString(" · ")
                                 Text(
-                                    text = if (dwellMins != null && dwellMins > 0) "$timingLine · ${dwellMins}m" else timingLine,
+                                    text = subParts,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                        }
+                        if (routeStops.isNotEmpty()) {
+                            RouteMapCanvasCard(
+                                stops = routeStops,
+                                isHindi = strings.isHindi,
+                                nextOrActiveOrder = null,
+                                reachedOrders = summary.stopsReached.map { it.order }.toSet()
+                            )
                         }
                     }
                 }

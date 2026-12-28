@@ -53,12 +53,13 @@ class StopEtaAndSafetyEngineTest {
         )
         val summary = VehicleLogAnalytics.summarize(entries)
         assertEquals(120, summary.kmSpan)
+        assertEquals(40.0, summary.totalFuelLitres, 0.01)
         assertEquals(500.0, summary.maintenanceTotal, 0.01)
         assertEquals(120.0, summary.tollTotal, 0.01)
-        assertEquals(660.0, summary.totalExpenseAmount, 0.01)
+        assertEquals(620.0, summary.totalExpenseAmount, 0.01)
         val report = VehicleLogAnalytics.buildExpenseReport("Bus 1", entries)
-        assertTrue(report.contains("Maintenance: 500.0"))
-        assertTrue(report.contains("Toll/Parking: 120.0"))
+        assertTrue(report.contains("Maintenance: ₹500"))
+        assertTrue(report.contains("Toll/Parking: ₹120"))
     }
 
     @Test

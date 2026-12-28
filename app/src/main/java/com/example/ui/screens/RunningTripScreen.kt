@@ -633,11 +633,17 @@ fun RunningTripScreen(
                                                 distanceKm = distM / 1000.0
                                             )
                                             Text(
-                                                text = "${strings.str(R.string.running_next_stop_distance_fmt, distM)} · ${com.example.domain.StopEtaAndSafetyEngine.formatEtaChip(etaMin, strings.isHindi)}",
+                                                text = strings.str(R.string.running_next_stop_distance_fmt, distM),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 modifier = Modifier.appTestTag("running_next_stop_distance")
+                                            )
+                                            StatusChip(
+                                                text = com.example.domain.StopEtaAndSafetyEngine.formatEtaChip(etaMin, strings.isHindi),
+                                                icon = Icons.Rounded.Schedule,
+                                                tone = StatusTone.INFO,
+                                                modifier = Modifier.appTestTag("running_next_stop_eta")
                                             )
                                         }
                                     }
