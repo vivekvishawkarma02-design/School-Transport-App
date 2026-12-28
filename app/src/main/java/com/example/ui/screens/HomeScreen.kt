@@ -422,22 +422,27 @@ fun HomeScreen(
 
                     item {
                         val todayIso = remember(nowMs) { IstDateClassifier.todayIst(nowMs).toIsoString() }
-                        val allChecks = remember(selectedBus.vehicleChecks, selectedBus.driverChecks, nowMs) {
-                            VehicleExpiryClassifier.classifyAll(selectedBus.vehicleChecks + selectedBus.driverChecks, nowMs)
+                        val vehicleChecks = remember(selectedBus.vehicleChecks, nowMs) {
+                            VehicleExpiryClassifier.classifyAll(selectedBus.vehicleChecks, nowMs)
                         }
-                        val validChecksCount = allChecks.count { it.severity != ExpirySeverity.EXPIRED }
+                        val driverChecks = remember(selectedBus.driverChecks, nowMs) {
+                            com.example.domain.DriverChecksClassifier.classifyAll(selectedBus.driverChecks, nowMs)
+                        }
+                        val validChecksCount = vehicleChecks.count { it.severity != ExpirySeverity.EXPIRED } +
+                            driverChecks.count { it.severity != ExpirySeverity.EXPIRED }
+                        val totalChecksCount = vehicleChecks.size + driverChecks.size
                         val sweepDone = remember(context, selectedBus.busKey, todayIso) {
                             UiPreferencesStore.getPostTripSweep(context, selectedBus.busKey, todayIso).isComplete
                         }
                         val readinessSnapshot = remember(
                             validChecksCount,
-                            allChecks.size,
+                            totalChecksCount,
                             selectedBus.routes,
                             sweepDone
                         ) {
                             StopEtaAndSafetyEngine.computeSafetyReadiness(
                                 validChecks = validChecksCount,
-                                totalChecks = allChecks.size,
+                                totalChecks = totalChecksCount,
                                 routeCount = selectedBus.routes.size,
                                 stopsCount = selectedBus.routes.sumOf { it.stops.size },
                                 sweepComplete = sweepDone,
