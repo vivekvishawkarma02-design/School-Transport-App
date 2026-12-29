@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Forum
@@ -47,6 +46,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import com.example.ui.i18n.transportUiStr
+import com.example.ui.theme.LocalTransportArchSpec
+import com.example.ui.theme.transportShapeFor
 
 @Composable
 fun TransportFeedbackBurstOverlay(
@@ -94,8 +95,9 @@ fun TransportFeedbackBurstOverlay(
                 }
             }
         }
+        val burstArch = LocalTransportArchSpec.current
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = transportShapeFor(burstArch, burstArch.cornerChipDp),
             color = c1.copy(alpha = 0.95f * fade),
             tonalElevation = 6.dp,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp, start = 24.dp, end = 24.dp)
