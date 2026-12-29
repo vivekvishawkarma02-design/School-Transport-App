@@ -267,7 +267,7 @@
     <string name="waiting_status_active">অনুমোদিত ও সক্রিয়</string>
     <string name="waiting_status_rejected">অনুরোধ অনুমোদিত হয়নি</string>
     <string name="waiting_status_cancelled">অনুরোধ বাতিল করা হয়েছে</string>
-    <string name="waiting_status_removed">সদस्यপদ সরানো হয়েছে বা নিষ্ক্রিয়</string>
+    <string name="waiting_status_removed">সদস্যপদ সরানো হয়েছে বা নিষ্ক্রিয়</string>
     <string name="waiting_requested_role_label">অনুরোধকৃত ভূমিকা</string>
     <string name="waiting_submitted_label">জমা দেওয়া হয়েছে</string>
     <string name="waiting_updated_label">সর্বশেষ আপডেট</string>
@@ -430,7 +430,7 @@
     <string name="cd_success_icon">সফল</string>
     <string name="cd_offline_icon">অফলাইন</string>
     <string name="cd_gps_off_icon">GPS বন্ধ আছে</string>
-    <string name="cd_location_icon">लोকেশন অনুমতি</string>
+    <string name="cd_location_icon">লোকেশন অনুমতি</string>
     <string name="cd_notification_icon">নোটিফিকেশন অনুমতি</string>
     <string name="cd_battery_icon">ব্যাটারি সেটিংস পরামর্শ</string>
     <string name="cd_lock_icon">অ্যাপ লক করা আছে</string>
