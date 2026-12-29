@@ -229,8 +229,8 @@ fun FloatingActionBar(
                 archSpec.borderWidthDp.dp,
                 transportColors.floatingBarBorder
             ),
-            tonalElevation = DesignElevation.level2,
-            shadowElevation = DesignElevation.level2
+            tonalElevation = DesignElevation.level3,
+            shadowElevation = DesignElevation.level3
         ) {
             Column(
                 modifier = Modifier

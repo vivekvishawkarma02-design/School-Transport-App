@@ -167,8 +167,8 @@ fun TransportFiveTabBottomBar(
             shape = transportNavBarShape(archSpec),
             color = transportColors.floatingBarSurface,
             border = BorderStroke(archSpec.borderWidthDp.dp, transportColors.floatingBarBorder),
-            tonalElevation = if (isFloating && archSpec.offsetShadowDp == 0f) DesignElevation.level4 else DesignElevation.level0,
-            shadowElevation = if (isFloating && archSpec.offsetShadowDp == 0f) DesignElevation.level4 else DesignElevation.level0
+            tonalElevation = if (isFloating && archSpec.offsetShadowDp == 0f) DesignElevation.level3 else DesignElevation.level0,
+            shadowElevation = if (isFloating && archSpec.offsetShadowDp == 0f) DesignElevation.level3 else DesignElevation.level0
         ) {
             Row(
                 modifier = Modifier
