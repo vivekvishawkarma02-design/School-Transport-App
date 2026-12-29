@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Forum
@@ -97,7 +98,7 @@ fun TransportFeedbackBurstOverlay(
         }
         val burstArch = LocalTransportArchSpec.current
         Surface(
-            shape = transportShapeFor(burstArch, burstArch.cornerChipDp),
+            shape = transportShapeFor(burstArch, burstArch.cornerLargeDp),
             color = c1.copy(alpha = 0.95f * fade),
             tonalElevation = 6.dp,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp, start = 24.dp, end = 24.dp)
@@ -131,8 +132,9 @@ fun TransportSlideChatDrawerOverlay(
             enter = slideInHorizontally(tween(240)) { it },
             exit = slideOutHorizontally(tween(200)) { it }
         ) {
+            val drawerArch = LocalTransportArchSpec.current
             Surface(
-                shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
+                shape = RoundedCornerShape(topStart = drawerArch.cornerLargeDp.dp, bottomStart = drawerArch.cornerLargeDp.dp),
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 8.dp,
                 modifier = Modifier.fillMaxHeight().fillMaxWidth(0.88f).widthIn(max = 420.dp)
