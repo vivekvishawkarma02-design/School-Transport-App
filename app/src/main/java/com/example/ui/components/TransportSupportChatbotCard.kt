@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.design.DesignSpacing
 import com.example.ui.design.FormField
 import com.example.ui.design.InfoCard
-import com.example.ui.design.appTestTag
+import com.example.ui.components.appTestTag
 import com.example.ui.i18n.TransportLangCatalogRegistry
 import com.example.ui.theme.LocalTransportArchPalette
 import com.example.ui.theme.LocalTransportArchSpec
