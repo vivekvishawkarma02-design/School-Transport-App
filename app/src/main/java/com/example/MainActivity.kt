@@ -21,10 +21,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -316,12 +319,15 @@ private fun SchoolTransportRoot(
         }
     }
     val regionalCode by UiPreferencesStore.rememberRegionalLangCode(context)
-    val isDevanagari = isHindiLocale || regionalCode == "hi" || regionalCode == "mr"
+    val tallIndicScripts = setOf("hi", "mr", "gu", "bn", "ta", "te", "kn", "ml", "pa", "or", "as", "ur")
+    val isTallScript = isHindiLocale || regionalCode in tallIndicScripts
     var vibrationEnabled by rememberVibrationEnabled(context)
     val feedbackController = rememberFeedbackController()
     var showGlobalReportDialog by remember { mutableStateOf(false) }
 
-    SchoolTransportTheme(themeMode = prefs.themeMode, isHindi = isDevanagari) {
+    @OptIn(ExperimentalComposeUiApi::class)
+    SchoolTransportTheme(themeMode = prefs.themeMode, isHindi = isTallScript) {
+        Box(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         ProvideAppLanguage(language = prefs.language, regionalCode = regionalCode) {
             CompositionLocalProvider(
                 LocalFeedbackController provides feedbackController,
@@ -1230,6 +1236,7 @@ private fun SchoolTransportRoot(
                 onDismiss = { showGlobalReportDialog = false }
             )
             DebugCrashBridgeHost.CrashRecoveryHost()
+        }
         }
     }
 }

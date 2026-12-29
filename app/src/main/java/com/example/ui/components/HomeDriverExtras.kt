@@ -345,6 +345,7 @@ fun HomeLiveDispatchBriefCard(
     dispatchMessages: List<TransportDispatchMessage>,
     onOpenChecklistTab: () -> Unit,
     onOpenDispatchTab: () -> Unit,
+    busKey: String = "default",
     showDispatchButton: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -369,9 +370,9 @@ fun HomeLiveDispatchBriefCard(
             )
         )
     }
-    val unifiedSnapshot = remember(effectiveChecklists, checkedIds, context) {
+    val unifiedSnapshot = remember(effectiveChecklists, checkedIds, context, busKey) {
         com.example.domain.UnifiedChecklistAggregator.build(
-            preTrip = UiPreferencesStore.getPreTripChecklist(context, "default"),
+            preTrip = UiPreferencesStore.getPreTripChecklist(context, busKey.ifBlank { "default" }),
             remoteChecklists = effectiveChecklists,
             checkedRemoteIds = checkedIds,
             includePostTrip = false

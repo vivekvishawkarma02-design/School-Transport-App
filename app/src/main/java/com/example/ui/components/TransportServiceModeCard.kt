@@ -131,31 +131,11 @@ fun TransportServiceModeCard(
                     }
                 }
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
-                ) {
-                    FilterChip(
-                        selected = false,
-                        onClick = {
-                            hubInitialTab = 1
-                            showHubSheet = true
-                        },
-                        label = { Text(transportUiStr(strings.isHindi, "प्री-ट्रिप चेकलिस्ट", "Checklists")) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
-                    if (policy.allowTransportCommunityChat) {
-                        FilterChip(
-                            selected = false,
-                            onClick = {
-                                hubInitialTab = 2
-                                showHubSheet = true
-                            },
-                            label = { Text(transportUiStr(strings.isHindi, "डिस्पैच चैट", "Dispatch Chat")) },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        )
-                    }
-                    if (policy.studyToolsEnabled) {
+                if (policy.studyToolsEnabled) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
+                    ) {
                         FilterChip(
                             selected = false,
                             onClick = {

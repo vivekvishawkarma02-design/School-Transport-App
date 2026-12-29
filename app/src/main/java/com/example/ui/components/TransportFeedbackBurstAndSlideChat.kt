@@ -15,12 +15,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Forum
@@ -97,6 +102,7 @@ fun TransportFeedbackBurstOverlay(
             }
         }
         val burstArch = LocalTransportArchSpec.current
+        val burstFg = if (c1.luminance() > 0.5f) MaterialTheme.colorScheme.onSurface else Color.White
         Surface(
             shape = transportShapeFor(burstArch, burstArch.cornerLargeDp),
             color = c1.copy(alpha = 0.95f * fade),
@@ -107,7 +113,7 @@ fun TransportFeedbackBurstOverlay(
                 text = transportUiStr(isHindi, effect.labelHi, effect.labelEn),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = burstFg,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
             )
         }
@@ -123,8 +129,9 @@ fun TransportSlideChatDrawerOverlay(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit
 ) {
+    val scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f)
     AnimatedVisibility(visible = visible, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)).clickable(onClick = onDismiss))
+        Box(modifier = Modifier.fillMaxSize().background(scrimColor).clickable(onClick = onDismiss))
     }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
         AnimatedVisibility(
@@ -139,15 +146,29 @@ fun TransportSlideChatDrawerOverlay(
                 tonalElevation = 8.dp,
                 modifier = Modifier.fillMaxHeight().fillMaxWidth(0.88f).widthIn(max = 420.dp)
             ) {
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Icon(Icons.Rounded.Forum, contentDescription = null, tint = MaterialTheme.colorScheme.primary) // decorative
-                            Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Rounded.Close, contentDescription = transportUiStr(isHindi, "बंद करें", "Close"))

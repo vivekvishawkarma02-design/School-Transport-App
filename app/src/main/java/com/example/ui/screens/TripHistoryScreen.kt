@@ -230,6 +230,16 @@ fun TripHistoryScreen(
                                 modifier = Modifier.appTestTag("trip_history_empty_card")
                             )
                         }
+                        item(key = "empty_vehicle_logs_shortcut") {
+                            SecondaryButton(
+                                text = strings.str(R.string.vehicle_log_button),
+                                leadingIcon = Icons.Rounded.Speed,
+                                onClick = { showVehicleLogs = true },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .appTestTag("trip_history_open_logs_button")
+                            )
+                        }
                     }
                     else -> {
                     item(key = "fleet_summary_bar") {
@@ -311,6 +321,14 @@ fun TripHistoryScreen(
                                     modifier = Modifier.appTestTag("trip_history_open_logs_button")
                                 )
                             }
+                        }
+                    }
+                    if (filteredTrips.isNotEmpty()) {
+                        item(key = "fleet_kpi_stats_card") {
+                            DriverFleetStatsBarCard(
+                                trips = filteredTrips,
+                                isHindi = strings.isHindi
+                            )
                         }
                     }
                     if (groupedTrips.isEmpty() && historyState.trips.isNotEmpty()) {
@@ -473,14 +491,6 @@ fun TripHistoryScreen(
                                     }
                                 }
                             }
-                        }
-                    }
-                    if (filteredTrips.isNotEmpty()) {
-                        item(key = "fleet_kpi_stats_card") {
-                            DriverFleetStatsBarCard(
-                                trips = filteredTrips,
-                                isHindi = strings.isHindi
-                            )
                         }
                     }
                     }

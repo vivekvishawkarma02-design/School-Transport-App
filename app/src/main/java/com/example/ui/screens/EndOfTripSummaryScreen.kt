@@ -251,6 +251,26 @@ fun EndOfTripSummaryScreen(
                             )
                         }
                     }
+                }
+            }
+
+            item {
+                com.example.ui.components.PostTripChildSweepCard(
+                    sweepState = sweepState,
+                    onSweepChange = { updated ->
+                        sweepState = updated
+                        com.example.ui.design.UiPreferencesStore.savePostTripSweep(
+                            context,
+                            summary.busKey,
+                            summary.date,
+                            updated
+                        )
+                    }
+                )
+            }
+
+            item {
+                InfoCard {
                     val shareTripReport = remember(summary, busName, shiftLabel, endedByLabel, stopNamesByOrder, sweepState, strings.isHindi) {
                         buildString {
                             appendLine(
@@ -309,21 +329,6 @@ fun EndOfTripSummaryScreen(
                             .appTestTag("trip_summary_quick_log_button")
                     )
                 }
-            }
-
-            item {
-                com.example.ui.components.PostTripChildSweepCard(
-                    sweepState = sweepState,
-                    onSweepChange = { updated ->
-                        sweepState = updated
-                        com.example.ui.design.UiPreferencesStore.savePostTripSweep(
-                            context,
-                            summary.busKey,
-                            summary.date,
-                            updated
-                        )
-                    }
-                )
             }
 
             item {

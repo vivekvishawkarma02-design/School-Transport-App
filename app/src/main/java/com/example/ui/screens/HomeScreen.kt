@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -398,10 +400,13 @@ fun HomeScreen(
                 if (selectedBus != null) {
                     if (syncedPolicy.announcementBanner.isNotBlank()) {
                         item {
-                            StatusChip(
-                                text = syncedPolicy.announcementBanner,
-                                tone = StatusTone.INFO
-                            )
+                            InfoCard {
+                                Text(
+                                    text = syncedPolicy.announcementBanner,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                     }
                     item {
@@ -470,6 +475,7 @@ fun HomeScreen(
                                 dispatchMessages = syncedDispatch,
                                 onOpenChecklistTab = { quickHubTab = 1 },
                                 onOpenDispatchTab = { showSlideChatDrawer = true },
+                                busKey = selectedBus.busKey,
                                 showDispatchButton = syncedPolicy.allowTransportCommunityChat
                             )
                         }
@@ -561,23 +567,34 @@ fun HomeScreen(
             isHindi = strings.isHindi,
             onDismiss = { showSlideChatDrawer = false }
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (syncedDispatch.isEmpty()) {
-                    Text(
-                        text = transportUiStr(strings.isHindi, "कोई सक्रिय डिस्पैच संदेश नहीं।", "No dispatch updates yet."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    syncedDispatch.take(10).forEach { msg ->
-                        androidx.compose.material3.Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("${msg.authorName} · ${msg.groupTag}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                Text(msg.message, style = MaterialTheme.typography.bodySmall)
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (syncedDispatch.isEmpty()) {
+                        Text(
+                            text = transportUiStr(strings.isHindi, "कोई सक्रिय डिस्पैच संदेश नहीं।", "No dispatch updates yet."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        syncedDispatch.take(10).forEach { msg ->
+                            androidx.compose.material3.Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("${msg.authorName} · ${msg.groupTag}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                    Text(msg.message, style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
                     }
@@ -586,7 +603,6 @@ fun HomeScreen(
                     onClick = {
                         showSlideChatDrawer = false
                         quickHubTab = 2
-                        activeFeedbackEffect = com.example.domain.TransportFeedbackEffectsCatalog.find("TRANSPORT", "SENT")
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
