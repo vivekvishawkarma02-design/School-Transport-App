@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.app.Activity
+import android.content.ContextWrapper
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -153,7 +154,9 @@ fun RunningTripScreen(
     // Keep screen on ONLY while this screen is visible (no WakeLock used)
     if (keepScreenOnEnabled) {
         DisposableEffect(context) {
-            val window = (context as? Activity)?.window
+            val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+                .firstOrNull { it is Activity } as? Activity
+            val window = activity?.window
             window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             onDispose {
                 window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

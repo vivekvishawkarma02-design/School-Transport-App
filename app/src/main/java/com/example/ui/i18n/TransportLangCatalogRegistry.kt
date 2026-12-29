@@ -15,7 +15,7 @@ object TransportLangCatalogRegistry {
 
     private val pairMaps = HashMap<String, Map<String, String>>(16)
     private val enMaps = HashMap<String, Map<String, String>>(16)
-    private val loaded = HashSet<String>(16)
+    private val loaded = HashMap<String, Boolean>(16)
 
     fun setActiveCode(code: String) {
         val clean = code.trim().lowercase(Locale.US).ifBlank { "en" }
@@ -24,8 +24,8 @@ object TransportLangCatalogRegistry {
 
     @Synchronized
     private fun ensureLoaded(code: String) {
-        if (code in loaded) return
-        loaded.add(code)
+        if (loaded.containsKey(code)) return
+        loaded[code] = true
         val raw = loadGeneratedTransportLangPack(code)
         if (raw.isEmpty()) return
         pairMaps[code] = raw

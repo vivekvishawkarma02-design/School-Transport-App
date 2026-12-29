@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.res.Configuration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -71,14 +72,18 @@ fun ProvideAppLanguage(
             setLocale(targetLocale)
             setLayoutDirection(targetLocale)
         }
-        val ctx = baseContext.createConfigurationContext(config)
+        val resCtx = baseContext.createConfigurationContext(config)
+        val res = resCtx.resources
+        val wrapped: Context = object : ContextWrapper(baseContext) {
+            override fun getResources() = res
+        }
         Triple(
             LocalizedResources(
-                context = ctx,
+                context = resCtx,
                 isHindi = resolvedCode == "hi",
                 languageCode = resolvedCode
             ),
-            ctx,
+            wrapped,
             config
         )
     }
