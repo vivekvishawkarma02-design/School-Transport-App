@@ -71,6 +71,10 @@ object DriverRouteGameAndCommunityEngine {
         TransportRegionalLangOption("ur", "اردو")
     )
 
+    /** Top 7 languages shown in UI pickers: English + Hindi + top 5 regional Indian languages. */
+    val featuredRegionalLanguages: List<TransportRegionalLangOption> = listOf("en", "hi", "bn", "mr", "te", "ta", "gu")
+        .mapNotNull { code -> regionalLanguages.find { it.code == code } }
+
     fun answerRouteAssistant(
         query: String,
         mode: TransportServiceMode,

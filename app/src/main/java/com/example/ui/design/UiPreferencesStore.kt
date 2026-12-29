@@ -216,7 +216,10 @@ object UiPreferencesStore {
             DriverPreferences.PREFS_NAME,
             Context.MODE_PRIVATE
         )
-        return prefs.getString("transport_regional_lang_code", "en")?.ifBlank { "en" } ?: "en"
+        val stored = prefs.getString("transport_regional_lang_code", null)
+        if (!stored.isNullOrBlank()) return stored
+        val sys = java.util.Locale.getDefault().language.trim().lowercase()
+        return if (com.example.domain.DriverRouteGameAndCommunityEngine.regionalLanguages.any { it.code == sys }) sys else "en"
     }
 
     fun setRegionalLangCode(context: Context, code: String) {

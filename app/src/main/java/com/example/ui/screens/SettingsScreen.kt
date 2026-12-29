@@ -248,7 +248,7 @@ fun SettingsScreen(
                             )
                         }
                         Text(
-                            text = transportUiStr(strings.isHindi, "भाषा (सभी 13 भारतीय भाषाएँ)", "Language (All 13 Indian Languages)"),
+                            text = transportUiStr(strings.isHindi, "भाषा (7 प्रमुख भारतीय भाषाएँ)", "Language (7 Indian Languages)"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.semantics { heading() }
@@ -270,7 +270,7 @@ fun SettingsScreen(
                                     .chipA11y(prefs.language == AppLanguage.SYSTEM, selLabel, notSelLabel)
                                     .appTestTag("lang_system")
                             )
-                            com.example.domain.DriverRouteGameAndCommunityEngine.regionalLanguages.forEach { lang ->
+                            com.example.domain.DriverRouteGameAndCommunityEngine.featuredRegionalLanguages.forEach { lang ->
                                 val isSel = prefs.language != AppLanguage.SYSTEM && selectedRegionalCode == lang.code
                                 val chipTag = when (lang.code) {
                                     "en" -> "lang_english"

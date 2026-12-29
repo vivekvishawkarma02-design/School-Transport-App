@@ -500,7 +500,7 @@ fun DriverOfflineGameAndCommunitySheet(
 
                 else -> {
                     Text(
-                        text = transportUiStr(strings.isHindi, "भाषा चयन अब Settings में एक ही जगह (सभी 13 भारतीय भाषाएँ) उपलब्ध है।", "Language selection is unified in Settings (all 13 Indian languages)."),
+                        text = transportUiStr(strings.isHindi, "भाषा चयन अब Settings में एक ही जगह (7 प्रमुख भारतीय भाषाएँ) उपलब्ध है।", "Language selection is unified in Settings (7 Indian languages)."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
