@@ -410,6 +410,8 @@ class UiFoundationAndFocusModeTest {
 
             activeCase.value = mode to 3
             composeRule.waitForIdle()
+            composeRule.onNodeWithTag("trip_history_screen")
+                .performScrollToNode(hasTestTag("trip_history_item_TRIP_99"))
             composeRule.onNodeWithTag("trip_history_item_TRIP_99").assertIsDisplayed()
 
             toggledVibration = null

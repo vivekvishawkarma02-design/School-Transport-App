@@ -263,7 +263,8 @@ class TransportStudentCardAndTokensTest {
                 }
             }
         }
-        composeRule.onNodeWithTag("trip_summary_share_button").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("end_of_trip_summary_screen").performScrollToNode(hasTestTag("trip_summary_share_button"))
+        composeRule.onNodeWithTag("trip_summary_share_button").assertIsDisplayed()
         composeRule.onNodeWithTag("trip_summary_done_button").assertIsDisplayed()
     }
 

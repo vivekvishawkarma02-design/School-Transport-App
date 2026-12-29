@@ -309,8 +309,10 @@ class ComposeUiTransport2Test {
             }
         }
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("trip_history_screen").performScrollToNode(hasTestTag("trip_history_item_T1"))
         composeRule.onNodeWithText("2 trips").assertIsDisplayed()
         composeRule.onNodeWithTag("trip_history_item_T1").assertIsDisplayed()
+        composeRule.onNodeWithTag("trip_history_screen").performScrollToNode(hasTestTag("trip_history_item_T2"))
         composeRule.onNodeWithTag("trip_history_item_T2").assertIsDisplayed()
     }
 

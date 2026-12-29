@@ -556,6 +556,7 @@ class ComposeScreensTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("trip_history_offline_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("trip_history_screen").performScrollToNode(hasTestTag("trip_history_item_HIST1"))
         composeRule.onNodeWithTag("trip_history_item_HIST1").assertIsDisplayed()
         composeRule.onNodeWithTag("trip_history_item_HIST1").performClick()
         org.junit.Assert.assertEquals("HIST1", selected?.tripId)
