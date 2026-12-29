@@ -127,22 +127,22 @@ object VehicleLogAnalytics {
         val summary = summarize(entries)
         return buildString {
             appendLine(transportUiStr(isHindi, "=== वाहन खर्च सारांश ===", "=== VEHICLE EXPENSE SUMMARY ==="))
-            appendLine("${if (isHindi) "वाहन" else "Vehicle"}: ${busLabel.ifBlank { "School Shuttle" }}")
-            appendLine("${if (isHindi) "प्रविष्टियाँ" else "Entries"}: ${entries.size} | ${if (isHindi) "दूरी अंतर" else "Km Span"}: ${summary.kmSpan} km")
+            appendLine("${transportUiStr(isHindi, "वाहन", "Vehicle")}: ${busLabel.ifBlank { "School Shuttle" }}")
+            appendLine("${transportUiStr(isHindi, "प्रविष्टियाँ", "Entries")}: ${entries.size} | ${transportUiStr(isHindi, "दूरी अंतर", "Km Span")}: ${summary.kmSpan} km")
             if (summary.totalFuelLitres > 0.0) {
-                appendLine("${if (isHindi) "ईंधन (लीटर)" else "Fuel (Litres)"}: ${String.format(Locale.US, "%.1f L", summary.totalFuelLitres)}")
+                appendLine("${transportUiStr(isHindi, "ईंधन (लीटर)", "Fuel (Litres)")}: ${String.format(Locale.US, "%.1f L", summary.totalFuelLitres)}")
             }
             if (summary.totalFuelRupees > 0.0) {
-                appendLine("${if (isHindi) "ईंधन (राशि)" else "Fuel (Cost)"}: ₹${String.format(Locale.US, "%.0f", summary.totalFuelRupees)}")
+                appendLine("${transportUiStr(isHindi, "ईंधन (राशि)", "Fuel (Cost)")}: ₹${String.format(Locale.US, "%.0f", summary.totalFuelRupees)}")
             }
             summary.estimatedKmPerLitre?.let { eff ->
-                appendLine("${if (isHindi) "माइलेज" else "Mileage"}: ${String.format(Locale.US, "%.2f km/L", eff)}")
+                appendLine("${transportUiStr(isHindi, "माइलेज", "Mileage")}: ${String.format(Locale.US, "%.2f km/L", eff)}")
             }
-            appendLine("${if (isHindi) "मरम्मत" else "Maintenance"}: ₹${String.format(Locale.US, "%.0f", summary.maintenanceTotal)}")
-            appendLine("${if (isHindi) "टोल / पार्किंग" else "Toll/Parking"}: ₹${String.format(Locale.US, "%.0f", summary.tollTotal)}")
-            appendLine("${if (isHindi) "कुल खर्च राशि" else "Combined Rupee Total"}: ₹${String.format(Locale.US, "%.0f", summary.totalExpenseAmount)}")
+            appendLine("${transportUiStr(isHindi, "मरम्मत", "Maintenance")}: ₹${String.format(Locale.US, "%.0f", summary.maintenanceTotal)}")
+            appendLine("${transportUiStr(isHindi, "टोल / पार्किंग", "Toll/Parking")}: ₹${String.format(Locale.US, "%.0f", summary.tollTotal)}")
+            appendLine("${transportUiStr(isHindi, "कुल खर्च राशि", "Combined Rupee Total")}: ₹${String.format(Locale.US, "%.0f", summary.totalExpenseAmount)}")
             if (summary.incidentCount > 0) {
-                appendLine("${if (isHindi) "दर्ज घटनाएँ" else "Incidents Flagged"}: ${summary.incidentCount}")
+                appendLine("${transportUiStr(isHindi, "दर्ज घटनाएँ", "Incidents Flagged")}: ${summary.incidentCount}")
             }
         }.trim()
     }
@@ -157,23 +157,23 @@ object VehicleLogAnalytics {
         val summary = summarize(entries)
         return buildString {
             appendLine(transportUiStr(isHindi, "=== शिफ्ट हैंडओवर रिपोर्ट ===", "=== SHIFT HANDOVER REPORT ==="))
-            appendLine("${if (isHindi) "वाहन" else "Vehicle"}: ${busLabel.ifBlank { "School Shuttle" }} (${if (isHindi) mode.labelHi else mode.labelEn})")
+            appendLine("${transportUiStr(isHindi, "वाहन", "Vehicle")}: ${busLabel.ifBlank { "School Shuttle" }} (${transportUiStr(isHindi, mode.labelHi, mode.labelEn)})")
             if (startOdometerKm.isNotBlank()) {
-                appendLine("${if (isHindi) "प्रारंभिक ओडोमीटर" else "Pre-Trip Start Odometer"}: ${startOdometerKm.trim()} km")
+                appendLine("${transportUiStr(isHindi, "प्रारंभिक ओडोमीटर", "Pre-Trip Start Odometer")}: ${startOdometerKm.trim()} km")
             }
             if (summary.minOdometerKm != null && summary.maxOdometerKm != null) {
-                appendLine("${if (isHindi) "ओडोमीटर अंतर" else "Odometer Span"}: ${summary.minOdometerKm} -> ${summary.maxOdometerKm} km (${summary.kmSpan} km)")
+                appendLine("${transportUiStr(isHindi, "ओडोमीटर अंतर", "Odometer Span")}: ${summary.minOdometerKm} -> ${summary.maxOdometerKm} km (${summary.kmSpan} km)")
             }
             if (summary.totalFuelLitres > 0.0) {
-                appendLine("${if (isHindi) "ईंधन (लीटर)" else "Fuel Litres"}: ${String.format(Locale.US, "%.1f L", summary.totalFuelLitres)} (${summary.fuelEntriesCount})")
+                appendLine("${transportUiStr(isHindi, "ईंधन (लीटर)", "Fuel Litres")}: ${String.format(Locale.US, "%.1f L", summary.totalFuelLitres)} (${summary.fuelEntriesCount})")
             }
             if (summary.totalFuelRupees > 0.0) {
-                appendLine("${if (isHindi) "ईंधन खर्च" else "Fuel Cost"}: ₹${String.format(Locale.US, "%.0f", summary.totalFuelRupees)}")
+                appendLine("${transportUiStr(isHindi, "ईंधन खर्च", "Fuel Cost")}: ₹${String.format(Locale.US, "%.0f", summary.totalFuelRupees)}")
             }
             summary.estimatedKmPerLitre?.let { eff ->
-                appendLine("${if (isHindi) "अनुमानित माइलेज" else "Estimated Mileage"}: ${String.format(Locale.US, "%.2f km/L", eff)}")
+                appendLine("${transportUiStr(isHindi, "अनुमानित माइलेज", "Estimated Mileage")}: ${String.format(Locale.US, "%.2f km/L", eff)}")
             }
-            appendLine("${if (isHindi) "दर्ज घटनाएँ" else "Incidents Flagged"}: ${summary.incidentCount}")
+            appendLine("${transportUiStr(isHindi, "दर्ज घटनाएँ", "Incidents Flagged")}: ${summary.incidentCount}")
             entries.take(5).forEach { e ->
                 val odoPart = e.odometerKm.takeIf { it.isNotBlank() }?.let { " | Odo: ${it}km" }.orEmpty()
                 val amtPart = e.fuelOrAmount.takeIf { it.isNotBlank() }?.let { " | $it" }.orEmpty()
