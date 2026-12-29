@@ -220,11 +220,37 @@ object UiPreferencesStore {
     }
 
     fun setRegionalLangCode(context: Context, code: String) {
+        val clean = code.trim().lowercase().ifBlank { "en" }
         val prefs = context.applicationContext.getSharedPreferences(
             DriverPreferences.PREFS_NAME,
             Context.MODE_PRIVATE
         )
-        prefs.edit().putString("transport_regional_lang_code", code.trim().lowercase().ifBlank { "en" }).apply()
+        prefs.edit().putString("transport_regional_lang_code", clean).apply()
+        com.example.ui.i18n.TransportLangCatalogRegistry.setActiveCode(clean)
+    }
+
+    @Composable
+    fun rememberRegionalLangCode(
+        context: Context = LocalContext.current.applicationContext
+    ): MutableState<String> {
+        val appContext = context.applicationContext
+        val state = remember(appContext) {
+            mutableStateOf(getRegionalLangCode(appContext))
+        }
+        DisposableEffect(appContext) {
+            val prefs = appContext.getSharedPreferences(
+                DriverPreferences.PREFS_NAME,
+                Context.MODE_PRIVATE
+            )
+            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
+                if (changedKey == null || changedKey == "transport_regional_lang_code") {
+                    state.value = getRegionalLangCode(appContext)
+                }
+            }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
+        return state
     }
 
     fun setTransportServiceMode(
@@ -500,64 +526,64 @@ enum class TransportUiPattern(
     val darkBorderHex: Long
 ) {
     AURORA_GLASS(
-        "AURORA_GLASS", "Aurora Glass", "ऑरोरा ग्लास",
-        "Frosted translucent glass depth & smooth rounded cards", "हल्का ग्लास और मुलायम गोलाकार किनारे",
-        18, 1.0f, true, false,
-        0xFF0066FF, 0xFF60A5FA, 0xF0FFFFFF, 0xE6141B2D, 0x8094A3B8, 0x6664748B
+        "AURORA_GLASS", "Apple Liquid Glass", "एप्पल लिक्विड ग्लास",
+        "Cupertino floating capsule dock, frosted depth & inset grouped cards", "क्यूपर्टिनो फ्लोटिंग पिल डॉक, फ्रॉस्टेड ग्लास और ग्रुप कार्ड",
+        20, 1.0f, true, false,
+        0xFF1E3A8A, 0xFF93C5FD, 0xFFFFFFFF, 0xFF131D31, 0xFFD8E1EE, 0xFF2B3B5E
     ),
     CLEAN_PAPER(
-        "CLEAN_PAPER", "Clean Paper", "क्लीन पेपर",
-        "Crisp high-contrast paper card edges", "साफ़ और उच्च-कंट्रास्ट पेपर कार्ड लेआउट",
-        10, 1.25f, false, false,
-        0xFF0F172A, 0xFFE2E8F0, 0xFFFFFFFF, 0xFF0F172A, 0xFF94A3B8, 0xFF475569
+        "CLEAN_PAPER", "Classic Vintage Register", "क्लासिक विंटेज रजिस्टर",
+        "Matte ledger paper, serif masthead, double ink rules & docked bar", "पुराने जमाने की बही-खाता शैली, सेरिफ़ शीर्षक और डबल बॉर्डर",
+        4, 1.5f, false, false,
+        0xFF1B365D, 0xFFE6D3A3, 0xFFFAF6EE, 0xFF1D1A16, 0xFF5C5343, 0xFF7A705E
     ),
     ROYAL_CAMPUS(
-        "ROYAL_CAMPUS", "Royal Campus", "रॉयल कैंपस",
-        "Framed gold campus accent borders", "गोल्ड एक्सेंट बॉर्डर और प्रीमियम फ़िनिश",
-        14, 1.5f, false, false,
-        0xFF15437D, 0xFFD9B25F, 0xFFFFFCF3, 0xFF141D33, 0xFFB48228, 0xFFD9B25F
+        "ROYAL_CAMPUS", "Android Material Expressive", "एंड्रॉइड एक्सप्रेसिव",
+        "Material 3 tonal containers, squircle badges & expressive docked nav", "मटेरियल 3 टोनल कंटेनर, स्क्वर्कल बैज और डॉक्ड नेविगेशन बार",
+        24, 1.0f, false, false,
+        0xFF1D4ED8, 0xFF93C5FD, 0xFFFFFFFF, 0xFF151E32, 0xFF93C5FD, 0xFF3B82F6
     ),
     CARTOON_POP(
-        "CARTOON_POP", "Cartoon Pop", "कार्टून पॉप",
-        "Playful rounded comic cards with bold vibrant outlines", "चंचल गोल कार्ड और रंगीन कॉमिक आउटलाइन",
-        24, 2.5f, false, true,
-        0xFF7C3AED, 0xFFF472B6, 0xFFFFFBEB, 0xFF1E1B4B, 0xFF1E1B4B, 0xFFFDE047
+        "CARTOON_POP", "Cartoon Comic Pop", "कार्टून कॉमिक पॉप",
+        "Bold comic ink outlines, hard 2D offset shadows & yellow pop dock", "बोल्ड कॉमिक आउटलाइन, 2D ऑफ़सेट शैडो और पॉप डॉक स्टाइल",
+        22, 2.25f, false, true,
+        0xFF6D28D9, 0xFFF472B6, 0xFFFFFFFF, 0xFF201B3B, 0xFF18181B, 0xFFFDE047
     ),
     EMERALD_SCHOLAR(
-        "EMERALD_SCHOLAR", "Emerald Scholar", "एमरल्ड स्कॉलर",
-        "Calm botanical green & ivory palette", "शांत हरित और आइवरी शैक्षणिक थीम",
-        16, 1.25f, false, false,
-        0xFF047857, 0xFF34D399, 0xFFF2FBF7, 0xFF0B221B, 0xFF10B981, 0xFF059669
+        "EMERALD_SCHOLAR", "Bento Grid Studio", "बेंटो ग्रिड स्टूडियो",
+        "Asymmetric Bento mosaic tiles, botanical emerald & studio dot header", "बेंटो मोज़ेक टाइल लेआउट और ताज़ा बॉटैनिकल स्टूडियो डिज़ाइन",
+        22, 1.25f, false, false,
+        0xFF047857, 0xFF34D399, 0xFFFFFFFF, 0xFF0F261E, 0xFF6EE7B7, 0xFF10B981
     ),
     SUNSET_TERRACOTTA(
-        "SUNSET_TERRACOTTA", "Sunset Terracotta", "सनसेट टेराकोटा",
-        "Warm saffron, sandstone & clay tones", "गर्म केसरिया और मिट्टी के सुंदर रंग",
-        18, 1.25f, false, false,
-        0xFFC2410C, 0xFFFB923C, 0xFFFFF7ED, 0xFF291A14, 0xFFEA580C, 0xFFF97316
+        "SUNSET_TERRACOTTA", "Horizon Split Deck", "होराइज़न स्प्लिट डेक",
+        "Left terracotta spine accent cards, notch bottom bar & warm clay canvas", "बायाँ टेराकोटा स्पाइन स्ट्राइप कार्ड और क्लीन नॉच बार",
+        16, 1.25f, false, false,
+        0xFFC2410C, 0xFFFB923C, 0xFFFFFFFF, 0xFF261610, 0xFFEA580C, 0xFFF97316
     ),
     MIDNIGHT_CYBER(
-        "MIDNIGHT_CYBER", "Midnight Cyber", "मिडनाइट साइबर",
-        "Deep obsidian & electric cyan futuristic look", "गहरा ओब्सीडियन और इलेक्ट्रिक स्यान लुक",
-        12, 1.5f, true, false,
-        0xFF0891B2, 0xFF22D3EE, 0xFFECFEFF, 0xFF0B1220, 0xFF06B6D4, 0xFF22D3EE
+        "MIDNIGHT_CYBER", "Command Telemetry HUD", "कमांड टेलीमेट्री HUD",
+        "Chamfered cut corners, cyan HUD corner brackets & monospace telemetry", "कट-कॉर्नर फ्रेम, स्यान HUD ब्रैकेट और मोनोस्पेस रीडआउट",
+        14, 1.5f, true, false,
+        0xFF0369A1, 0xFF22D3EE, 0xFFF5FBFE, 0xFF0A1424, 0xFF0284C7, 0xFF06B6D4
     ),
     PASTEL_CLOUD(
-        "PASTEL_CLOUD", "Pastel Cloud", "पेस्टल क्लाउड",
-        "Airy lavender, soft sky & cloud-pill comfort", "हल्का लैवेंडर और मुलायम बादल जैसा एहसास",
-        22, 1.0f, true, true,
-        0xFF6D28D9, 0xFFC4B5FD, 0xFFF5F3FF, 0xFF1D1830, 0xFFA78BFA, 0xFF8B5CF6
+        "PASTEL_CLOUD", "Soft Montessori Clay", "सॉफ्ट मोंटेसरी क्ले",
+        "Extra-plush 28dp pillow cards, spacious breathing layout & cloud capsule", "मुलायम 28dp पिलो कार्ड, खुली जगह और क्लाउड पिल नेविगेशन",
+        28, 1.25f, true, true,
+        0xFF6D28D9, 0xFFC4B5FD, 0xFFFFFFFF, 0xFF1D1733, 0xFFC4B5FD, 0xFF8B5CF6
     ),
     CLASSIC_SLATE(
-        "CLASSIC_SLATE", "Classic Slate", "क्लासिक स्लेट",
-        "Executive graphite & cool steel precision", "पेशेवर ग्रेफ़ाइट और स्टील ब्लू फिनिश",
-        10, 1.0f, false, false,
-        0xFF334155, 0xFF94A3B8, 0xFFF8FAFC, 0xFF1E293B, 0xFF64748B, 0xFF475569
+        "CLASSIC_SLATE", "Swiss Editorial Minimal", "स्विस एडिटोरियल मिनिमल",
+        "Monochrome newspaper grid, sharp hairline rules & red editorial accent", "मोनोक्रोम न्यूज़पेपर कॉलम, शार्प हेयरलाइन और रेड एक्सेंट",
+        4, 1.0f, false, false,
+        0xFFB91C1C, 0xFFF87171, 0xFFFFFFFF, 0xFF14171C, 0xFF1F2937, 0xFF64748B
     ),
     WARM_PARCHMENT(
-        "WARM_PARCHMENT", "Warm Parchment", "वॉर्म पार्चमेंट",
-        "Eye-friendly sepia vintage library comfort", "आँखों के लिए आरामदायक सेपिया लाइब्रेरी लुक",
-        14, 1.5f, false, false,
-        0xFF92400E, 0xFFF59E0B, 0xFFFDF6E3, 0xFF261F17, 0xFFB45309, 0xFFD97706
+        "WARM_PARCHMENT", "Academic Campus Folio", "एकेडमिक कैंपस फोलियो",
+        "Top leather ribbon band, classic serif headings & sepia index bar", "ऊपरी रिबन पट्टी, सेरिफ़ शीर्षक और सेपिया कैंपस इंडेक्स",
+        12, 1.5f, false, false,
+        0xFF7C2D12, 0xFFFBBF24, 0xFFFFFDF5, 0xFF261D13, 0xFFB45309, 0xFFD97706
     );
 
     companion object {

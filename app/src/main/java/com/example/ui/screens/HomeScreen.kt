@@ -89,6 +89,7 @@ import com.example.ui.design.SecondaryButton
 import com.example.ui.mapHomeAndBusesState
 
 import com.example.ui.components.PermanentEndSyncErrorCard
+import com.example.ui.i18n.transportUiStr
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -556,14 +557,14 @@ fun HomeScreen(
     if (syncedPolicy.allowTransportCommunityChat) {
         com.example.ui.components.TransportSlideChatDrawerOverlay(
             visible = showSlideChatDrawer,
-            title = if (strings.isHindi) "डिस्पैच स्लाइड चैट" else "Dispatch Slide Chat",
+            title = transportUiStr(strings.isHindi, "डिस्पैच स्लाइड चैट", "Dispatch Slide Chat"),
             isHindi = strings.isHindi,
             onDismiss = { showSlideChatDrawer = false }
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (syncedDispatch.isEmpty()) {
                     Text(
-                        text = if (strings.isHindi) "कोई सक्रिय डिस्पैच संदेश नहीं।" else "No dispatch updates yet.",
+                        text = transportUiStr(strings.isHindi, "कोई सक्रिय डिस्पैच संदेश नहीं।", "No dispatch updates yet."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -589,7 +590,7 @@ fun HomeScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (strings.isHindi) "पूरा डिस्पैच खोलें" else "Open Full Dispatch")
+                    Text(transportUiStr(strings.isHindi, "पूरा डिस्पैच खोलें", "Open Full Dispatch"))
                 }
             }
         }

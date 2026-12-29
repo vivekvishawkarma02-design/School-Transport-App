@@ -116,6 +116,8 @@ import com.example.ui.design.performLightHapticIfEnabled
 import com.example.ui.theme.LocalTransportColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.example.ui.i18n.transportUiStr
+import com.example.ui.i18n.transportUiFmt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -497,7 +499,7 @@ fun RunningTripScreen(
                                 )
                                 if (keepScreenOnEnabled) {
                                     StatusChip(
-                                        text = if (strings.isHindi) "स्क्रीन चालू" else "Screen Awake",
+                                        text = transportUiStr(strings.isHindi, "स्क्रीन चालू", "Screen Awake"),
                                         icon = Icons.Rounded.CheckCircle,
                                         tone = StatusTone.INFO,
                                         modifier = Modifier.appTestTag("trip_keep_screen_on_chip")
@@ -872,7 +874,7 @@ fun RunningTripScreen(
                             val msg = preset.buildDispatchMessage(routeLabel, nextStop?.stopName ?: tripState.nearestStopName)
                             if (tripState.isDemoMode || tripState.orgId.isBlank()) {
                                 feedbackController?.showSuccess(
-                                    if (strings.isHindi) "देरी सूचना तैयार (डेमो): +${preset.minutes} मि." else "Delay update logged (demo): +${preset.minutes} min"
+                                    transportUiFmt(strings.isHindi, "देरी सूचना तैयार (डेमो): +{0} मि.", "Delay update logged (demo): +{0} min", preset.minutes)
                                 )
                             } else {
                                 isSendingEmergency = true
@@ -886,11 +888,11 @@ fun RunningTripScreen(
                                     isSendingEmergency = false
                                     if (result.isSuccess) {
                                         feedbackController?.showSuccess(
-                                            if (strings.isHindi) "देरी सूचना स्कूल डेस्क को भेजी गई।" else "Delay alert (+${preset.minutes} min) sent to School Office."
+                                            transportUiFmt(strings.isHindi, "देरी सूचना स्कूल डेस्क को भेजी गई।", "Delay alert (+{0} min) sent to School Office.", preset.minutes)
                                         )
                                     } else {
                                         feedbackController?.showError(
-                                            if (strings.isHindi) "देरी सूचना भेजने में त्रुटि।" else "Failed to send delay update."
+                                            transportUiStr(strings.isHindi, "देरी सूचना भेजने में त्रुटि।", "Failed to send delay update.")
                                         )
                                     }
                                 }
@@ -902,16 +904,12 @@ fun RunningTripScreen(
                 item {
                     InfoCard(modifier = Modifier.appTestTag("running_emergency_dispatch_card")) {
                         Text(
-                            text = if (strings.isHindi) "आपातकालीन व ब्रेकडाउन डिस्पैच" else "Emergency & Breakdown Dispatch",
+                            text = transportUiStr(strings.isHindi, "आपातकालीन व ब्रेकडाउन डिस्पैच", "Emergency & Breakdown Dispatch"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (strings.isHindi) {
-                                "टायर पंचर, ट्रैफिक या वाहन खराबी पर तुरंत स्कूल कार्यालय को सचेत करें।"
-                            } else {
-                                "Immediately alert School Office in case of vehicle breakdown, flat tyre, or major route blockage."
-                            },
+                            text = transportUiStr(strings.isHindi, "टायर पंचर, ट्रैफिक या वाहन खराबी पर तुरंत स्कूल कार्यालय को सचेत करें।", "Immediately alert School Office in case of vehicle breakdown, flat tyre, or major route blockage."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1037,13 +1035,9 @@ fun RunningTripScreen(
 
     if (showEmergencyConfirmDialog) {
         ConfirmDialog(
-            title = if (strings.isHindi) "आपातकालीन / ब्रेकडाउन अलर्ट भेजें?" else "Send Emergency / Breakdown Alert?",
-            message = if (strings.isHindi) {
-                "यह स्कूल एडमिन डेस्क को तुरंत सूचित करेगा कि इस वाहन को मार्ग सहायता या बैकअप की आवश्यकता है।"
-            } else {
-                "This alerts School Office immediately that this vehicle needs backup or delay assistance on route."
-            },
-            confirmText = if (strings.isHindi) "अलर्ट भेजें" else "Send Alert Now",
+            title = transportUiStr(strings.isHindi, "आपातकालीन / ब्रेकडाउन अलर्ट भेजें?", "Send Emergency / Breakdown Alert?"),
+            message = transportUiStr(strings.isHindi, "यह स्कूल एडमिन डेस्क को तुरंत सूचित करेगा कि इस वाहन को मार्ग सहायता या बैकअप की आवश्यकता है।", "This alerts School Office immediately that this vehicle needs backup or delay assistance on route."),
+            confirmText = transportUiStr(strings.isHindi, "अलर्ट भेजें", "Send Alert Now"),
             cancelText = strings.str(R.string.action_cancel),
             isDestructive = true,
             onConfirm = {
@@ -1052,7 +1046,7 @@ fun RunningTripScreen(
                 val stopHint = tripState.nearestStopName?.takeIf { it.isNotBlank() }?.let { " Near $it." }.orEmpty()
                 if (tripState.isDemoMode || tripState.orgId.isBlank()) {
                     feedbackController?.showSuccess(
-                        if (strings.isHindi) "आपातकालीन डिस्पैच अलर्ट तैयार (डेमो)।" else "Emergency dispatch alert logged (demo preview).",
+                        transportUiStr(strings.isHindi, "आपातकालीन डिस्पैच अलर्ट तैयार (डेमो)।", "Emergency dispatch alert logged (demo preview)."),
                         isCritical = true
                     )
                 } else {
@@ -1067,12 +1061,12 @@ fun RunningTripScreen(
                         isSendingEmergency = false
                         if (result.isSuccess) {
                             feedbackController?.showSuccess(
-                                if (strings.isHindi) "आपातकालीन सूचना स्कूल कार्यालय को भेजी गई।" else "Emergency dispatch alert sent to School Office.",
+                                transportUiStr(strings.isHindi, "आपातकालीन सूचना स्कूल कार्यालय को भेजी गई।", "Emergency dispatch alert sent to School Office."),
                                 isCritical = true
                             )
                         } else {
                             feedbackController?.showError(
-                                if (strings.isHindi) "अलर्ट भेजने में नेटवर्क त्रुटि।" else "Failed to send emergency dispatch alert."
+                                transportUiStr(strings.isHindi, "अलर्ट भेजने में नेटवर्क त्रुटि।", "Failed to send emergency dispatch alert.")
                             )
                         }
                     }

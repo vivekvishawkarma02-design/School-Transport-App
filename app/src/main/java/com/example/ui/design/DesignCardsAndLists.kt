@@ -72,8 +72,12 @@ import com.example.R
 import com.example.ui.LocalAppStrings
 import com.example.ui.components.appTestTag
 import com.example.ui.theme.LocalMotionPolicy
+import com.example.ui.theme.LocalTransportArchPalette
+import com.example.ui.theme.LocalTransportArchSpec
 import com.example.ui.theme.LocalTransportColors
 import com.example.ui.theme.LocalTransportUiPattern
+import com.example.ui.theme.transportCardChrome
+import com.example.ui.theme.transportCardShape
 
 enum class StatusTone {
     SUCCESS,
@@ -95,13 +99,14 @@ fun InfoCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val transportColors = LocalTransportColors.current
-    val uiPattern = LocalTransportUiPattern.current
-    val resolvedRadius = uiPattern.cardRadiusDp.dp
-    val strokeWidth = uiPattern.borderWidthDp.dp
-    val shape = RoundedCornerShape(resolvedRadius)
+    val archSpec = LocalTransportArchSpec.current
+    val archPalette = LocalTransportArchPalette.current
+    val strokeWidth = archSpec.borderWidthDp.dp
+    val shape = transportCardShape(archSpec)
     val baseModifier = modifier
         .fillMaxWidth()
         .widthIn(max = DesignTouch.maxContentWidth)
+        .transportCardChrome(archSpec, archPalette)
         .let { m ->
             if (onClick != null) m.clip(shape).clickable(role = Role.Button, onClick = onClick) else m
         }
@@ -111,8 +116,8 @@ fun InfoCard(
         shape = shape,
         color = containerColor ?: transportColors.cardSurface,
         border = BorderStroke(strokeWidth, borderColor ?: transportColors.cardBorder),
-        tonalElevation = DesignElevation.level1,
-        shadowElevation = DesignElevation.level1
+        tonalElevation = DesignElevation.level0,
+        shadowElevation = DesignElevation.level0
     ) {
         Column(
             modifier = Modifier.padding(DesignSpacing.lg),
@@ -131,18 +136,20 @@ fun StatCard(
     accentColor: Color = MaterialTheme.colorScheme.primary
 ) {
     val transportColors = LocalTransportColors.current
-    val uiPattern = LocalTransportUiPattern.current
-    val cardCorner = uiPattern.cardRadiusDp.dp
+    val archSpec = LocalTransportArchSpec.current
+    val archPalette = LocalTransportArchPalette.current
     Surface(
-        modifier = modifier.semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(cardCorner),
+        modifier = modifier
+            .semantics(mergeDescendants = true) {}
+            .transportCardChrome(archSpec, archPalette),
+        shape = transportCardShape(archSpec),
         color = transportColors.cardSurface,
         border = BorderStroke(
-            uiPattern.borderWidthDp.dp,
+            archSpec.borderWidthDp.dp,
             transportColors.cardBorder
         ),
-        tonalElevation = DesignElevation.level1,
-        shadowElevation = DesignElevation.level1
+        tonalElevation = DesignElevation.level0,
+        shadowElevation = DesignElevation.level0
     ) {
         Column(
             modifier = Modifier

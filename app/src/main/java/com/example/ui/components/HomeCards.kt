@@ -72,6 +72,7 @@ import com.example.ui.design.SecondaryButton
 import com.example.ui.design.StatCard
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
+import com.example.ui.i18n.transportUiFmt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -415,21 +416,13 @@ fun BusSummaryHeaderCard(
             }
             if (compCounts.expiredCount > 0) {
                 StatusChip(
-                    text = if (strings.isHindi) {
-                        "${compCounts.expiredCount} दस्तावेज़ समाप्त"
-                    } else {
-                        "${compCounts.expiredCount} Docs Expired"
-                    },
+                    text = transportUiFmt(strings.isHindi, "{0} दस्तावेज़ समाप्त", "{0} Docs Expired", compCounts.expiredCount),
                     icon = Icons.Rounded.WarningAmber,
                     tone = StatusTone.ERROR
                 )
             } else if (compCounts.expiringSoonCount > 0) {
                 StatusChip(
-                    text = if (strings.isHindi) {
-                        "${compCounts.expiringSoonCount} दस्तावेज़ जल्द समाप्त"
-                    } else {
-                        "${compCounts.expiringSoonCount} Docs Due Soon"
-                    },
+                    text = transportUiFmt(strings.isHindi, "{0} दस्तावेज़ जल्द समाप्त", "{0} Docs Due Soon", compCounts.expiringSoonCount),
                     icon = Icons.Rounded.WarningAmber,
                     tone = StatusTone.WARNING
                 )

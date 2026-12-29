@@ -59,6 +59,8 @@ import com.example.ui.design.StatusTone
 import com.example.ui.design.TransportUiPattern
 import com.example.ui.design.UiPreferencesStore
 import kotlinx.coroutines.launch
+import com.example.ui.i18n.transportUiStr
+import com.example.ui.i18n.transportUiFmt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -168,17 +170,13 @@ fun DriverOfflineGameAndCommunitySheet(
                 videoRooms = remoteRooms
             }.onFailure { if (firstErr == null) firstErr = it.message }
             if (firstErr != null) {
-                syncNotice = StatusTone.WARNING to if (strings.isHindi) {
-                    "क्लाउड सिंक अधूरा — स्थानीय डेटा दिख रहा है।"
-                } else {
-                    "Cloud sync unavailable — showing cached/offline items."
-                }
+                syncNotice = StatusTone.WARNING to transportUiStr(strings.isHindi, "क्लाउड सिंक अधूरा — स्थानीय डेटा दिख रहा है।", "Cloud sync unavailable — showing cached/offline items.")
             }
         }
     }
 
     AppBottomSheet(
-        title = if (strings.isHindi) "प्री-ट्रिप चेकलिस्ट व रूट हब" else "Pre-Trip Checklist, Dispatch & AI",
+        title = transportUiStr(strings.isHindi, "प्री-ट्रिप चेकलिस्ट व रूट हब", "Pre-Trip Checklist, Dispatch & AI"),
         onDismissRequest = onDismiss
     ) {
         Column(
@@ -210,10 +208,10 @@ fun DriverOfflineGameAndCommunitySheet(
             ) {
                 visibleTabIds.forEach { idx ->
                     val label = when (idx) {
-                        1 -> if (strings.isHindi) "चेकलिस्ट" else "Checklist"
-                        2 -> if (strings.isHindi) "डिस्पैच चैट" else "Dispatch Chat"
-                        3 -> if (strings.isHindi) "AI व वीडियो" else "AI & Video"
-                        else -> if (strings.isHindi) "भाषाएँ" else "Languages"
+                        1 -> transportUiStr(strings.isHindi, "चेकलिस्ट", "Checklist")
+                        2 -> transportUiStr(strings.isHindi, "डिस्पैच चैट", "Dispatch Chat")
+                        3 -> transportUiStr(strings.isHindi, "AI व वीडियो", "AI & Video")
+                        else -> transportUiStr(strings.isHindi, "भाषाएँ", "Languages")
                     }
                     FilterChip(
                         selected = activeTab == idx,
@@ -346,19 +344,15 @@ fun DriverOfflineGameAndCommunitySheet(
                                                 BusLiveRepository.publishDispatchMessage(orgId, routeLabel, "Driver", quick)
                                                     .onSuccess {
                                                         dispatchMessages = listOf(localMsg) + dispatchMessages
-                                                        syncNotice = StatusTone.SUCCESS to if (strings.isHindi) "अपडेट स्कूल डेस्क को भेजा गया।" else "Dispatch alert sent!"
+                                                        syncNotice = StatusTone.SUCCESS to transportUiStr(strings.isHindi, "अपडेट स्कूल डेस्क को भेजा गया।", "Dispatch alert sent!")
                                                     }
                                                     .onFailure {
-                                                        syncNotice = StatusTone.ERROR to if (strings.isHindi) "संदेश भेजने में त्रुटि (ऑफ़लाइन)।" else "Failed to send update (offline)."
+                                                        syncNotice = StatusTone.ERROR to transportUiStr(strings.isHindi, "संदेश भेजने में त्रुटि (ऑफ़लाइन)।", "Failed to send update (offline).")
                                                     }
                                             }
                                         } else {
                                             dispatchMessages = listOf(localMsg) + dispatchMessages
-                                            syncNotice = StatusTone.INFO to if (strings.isHindi) {
-                                                "डेमो मोड — स्थानीय प्रीव्यू, स्कूल को नहीं भेजा गया।"
-                                            } else {
-                                                "Demo Mode — local preview only, not sent to school."
-                                            }
+                                            syncNotice = StatusTone.INFO to transportUiStr(strings.isHindi, "डेमो मोड — स्थानीय प्रीव्यू, स्कूल को नहीं भेजा गया।", "Demo Mode — local preview only, not sent to school.")
                                         }
                                     },
                                     label = { Text(quick) },
@@ -385,11 +379,7 @@ fun DriverOfflineGameAndCommunitySheet(
                                 ) {
                                     if (isOfficeReply) {
                                         StatusChip(
-                                            text = if (strings.isHindi) {
-                                                "कार्यालय उत्तर (${msg.authorRole})"
-                                            } else {
-                                                "Office Dispatch Reply (${msg.authorRole})"
-                                            },
+                                            text = transportUiFmt(strings.isHindi, "कार्यालय उत्तर ({0})", "Office Dispatch Reply ({0})", msg.authorRole),
                                             tone = StatusTone.SUCCESS
                                         )
                                     }
@@ -403,11 +393,11 @@ fun DriverOfflineGameAndCommunitySheet(
                         FormField(
                             value = msgDraft,
                             onValueChange = { msgDraft = it.take(180) },
-                            label = if (strings.isHindi) "स्कूल / अभिभावक डिस्पैच को संदेश लिखें" else "Send message to Campus / Parent Dispatch",
+                            label = transportUiStr(strings.isHindi, "स्कूल / अभिभावक डिस्पैच को संदेश लिखें", "Send message to Campus / Parent Dispatch"),
                             singleLine = false
                         )
                         PrimaryButton(
-                            text = if (strings.isHindi) "लाइव अपडेट भेजें" else "Send Live Update",
+                            text = transportUiStr(strings.isHindi, "लाइव अपडेट भेजें", "Send Live Update"),
                             leadingIcon = Icons.AutoMirrored.Rounded.Send,
                             onClick = {
                                 if (msgDraft.isNotBlank()) {
@@ -427,20 +417,16 @@ fun DriverOfflineGameAndCommunitySheet(
                                                 .onSuccess {
                                                     dispatchMessages = listOf(localMsg) + dispatchMessages
                                                     msgDraft = ""
-                                                    syncNotice = StatusTone.SUCCESS to if (strings.isHindi) "लाइव अपडेट भेजा गया।" else "Live update sent!"
+                                                    syncNotice = StatusTone.SUCCESS to transportUiStr(strings.isHindi, "लाइव अपडेट भेजा गया।", "Live update sent!")
                                                 }
                                                 .onFailure {
-                                                    syncNotice = StatusTone.ERROR to if (strings.isHindi) "भेजा नहीं जा सका (ऑफ़लाइन)।" else "Failed to send update (offline)."
+                                                    syncNotice = StatusTone.ERROR to transportUiStr(strings.isHindi, "भेजा नहीं जा सका (ऑफ़लाइन)।", "Failed to send update (offline).")
                                                 }
                                         }
                                     } else {
                                         dispatchMessages = listOf(localMsg) + dispatchMessages
                                         msgDraft = ""
-                                        syncNotice = StatusTone.INFO to if (strings.isHindi) {
-                                            "डेमो मोड — स्थानीय प्रीव्यू, स्कूल को नहीं भेजा गया।"
-                                        } else {
-                                            "Demo Mode — local preview only, not sent to school."
-                                        }
+                                        syncNotice = StatusTone.INFO to transportUiStr(strings.isHindi, "डेमो मोड — स्थानीय प्रीव्यू, स्कूल को नहीं भेजा गया।", "Demo Mode — local preview only, not sent to school.")
                                     }
                                 }
                             },
@@ -453,11 +439,11 @@ fun DriverOfflineGameAndCommunitySheet(
                     FormField(
                         value = aiQuery,
                         onValueChange = { aiQuery = it.take(140) },
-                        label = if (strings.isHindi) "रूट AI से पूछें (ब्रेकडाउन, शिफ्ट, सुरक्षा)" else "Ask Route AI (offline queue, batch shuttle, safety)",
+                        label = transportUiStr(strings.isHindi, "रूट AI से पूछें (ब्रेकडाउन, शिफ्ट, सुरक्षा)", "Ask Route AI (offline queue, batch shuttle, safety)"),
                         singleLine = false
                     )
                     PrimaryButton(
-                        text = if (strings.isHindi) "रूट AI से पूछें" else "Ask Route AI",
+                        text = transportUiStr(strings.isHindi, "रूट AI से पूछें", "Ask Route AI"),
                         leadingIcon = Icons.Rounded.AutoAwesome,
                         onClick = {
                             aiReply = DriverRouteGameAndCommunityEngine.answerRouteAssistant(
@@ -498,7 +484,7 @@ fun DriverOfflineGameAndCommunitySheet(
                         }
                     } else {
                         SecondaryButton(
-                            text = if (strings.isHindi) "ट्रांसपोर्ट डिस्पैच वीडियो डेस्क से जुड़ें" else "Join Transport Dispatch Video Desk",
+                            text = transportUiStr(strings.isHindi, "ट्रांसपोर्ट डिस्पैच वीडियो डेस्क से जुड़ें", "Join Transport Dispatch Video Desk"),
                             leadingIcon = Icons.Rounded.VideoCall,
                             onClick = {
                                 runCatching {
@@ -514,11 +500,7 @@ fun DriverOfflineGameAndCommunitySheet(
 
                 else -> {
                     Text(
-                        text = if (strings.isHindi) {
-                            "भाषा चयन अब Settings में एक ही जगह (सभी 13 भारतीय भाषाएँ) उपलब्ध है।"
-                        } else {
-                            "Language selection is unified in Settings (all 13 Indian languages)."
-                        },
+                        text = transportUiStr(strings.isHindi, "भाषा चयन अब Settings में एक ही जगह (सभी 13 भारतीय भाषाएँ) उपलब्ध है।", "Language selection is unified in Settings (all 13 Indian languages)."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

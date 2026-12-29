@@ -42,6 +42,8 @@ import com.example.ui.design.DesignSpacing
 import com.example.ui.design.InfoCard
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
+import com.example.ui.i18n.transportUiStr
+import com.example.ui.i18n.transportUiFmt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -67,7 +69,7 @@ fun PostTripChildSweepCard(
                     tint = if (sweepState.isComplete) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 )
                 Text(
-                    text = if (strings.isHindi) "पोस्ट-ट्रिप चाइल्ड सेफ्टी स्वीप" else "Post-Trip Child Safety Sweep",
+                    text = transportUiStr(strings.isHindi, "पोस्ट-ट्रिप चाइल्ड सेफ्टी स्वीप", "Post-Trip Child Safety Sweep"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
@@ -76,7 +78,7 @@ fun PostTripChildSweepCard(
             }
             StatusChip(
                 text = if (sweepState.isComplete) {
-                    if (strings.isHindi) "सत्यापित 4/4" else "Verified 4/4"
+                    transportUiStr(strings.isHindi, "सत्यापित 4/4", "Verified 4/4")
                 } else {
                     "${sweepState.completedCount}/4"
                 },
@@ -84,30 +86,26 @@ fun PostTripChildSweepCard(
             )
         }
         Text(
-            text = if (strings.isHindi) {
-                "ट्रिप बंद करने के बाद हर पंक्ति जांचें ताकि कोई बच्चा बस में न रह जाए।"
-            } else {
-                "Walk rear-to-front after the last stop to confirm no child or bag is left inside."
-            },
+            text = transportUiStr(strings.isHindi, "ट्रिप बंद करने के बाद हर पंक्ति जांचें ताकि कोई बच्चा बस में न रह जाए।", "Walk rear-to-front after the last stop to confirm no child or bag is left inside."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         val checks = listOf(
             Triple(
-                if (strings.isHindi) "पिछली सभी सीटें जाँची गईं" else "Back & rear seats checked clear",
+                transportUiStr(strings.isHindi, "पिछली सभी सीटें जाँची गईं", "Back & rear seats checked clear"),
                 sweepState.backSeatsClear,
             ) { checked: Boolean -> sweepState.copy(backSeatsClear = checked) },
             Triple(
-                if (strings.isHindi) "सीटों के नीचे खाली है" else "Under-seat rows checked clear",
+                transportUiStr(strings.isHindi, "सीटों के नीचे खाली है", "Under-seat rows checked clear"),
                 sweepState.underSeatsClear,
             ) { checked: Boolean -> sweepState.copy(underSeatsClear = checked) },
             Triple(
-                if (strings.isHindi) "कोई सोता बच्चा नहीं है" else "Sleeping-child check complete",
+                transportUiStr(strings.isHindi, "कोई सोता बच्चा नहीं है", "Sleeping-child check complete"),
                 sweepState.sleepingChildChecked,
             ) { checked: Boolean -> sweepState.copy(sleepingChildChecked = checked) },
             Triple(
-                if (strings.isHindi) "दरवाज़े व खिड़कियाँ बंद हैं" else "Doors & windows secured",
+                transportUiStr(strings.isHindi, "दरवाज़े व खिड़कियाँ बंद हैं", "Doors & windows secured"),
                 sweepState.doorsWindowsSecured,
             ) { checked: Boolean -> sweepState.copy(doorsWindowsSecured = checked) },
         )
@@ -174,7 +172,7 @@ fun QuickDelayBroadcastCard(
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = if (strings.isHindi) "त्वरित देरी सूचना व ETA" else "Quick Delay Broadcast & ETA",
+                    text = transportUiStr(strings.isHindi, "त्वरित देरी सूचना व ETA", "Quick Delay Broadcast & ETA"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -228,17 +226,13 @@ fun EmergencyHelplinesPocketCard(
                 tint = MaterialTheme.colorScheme.error,
             )
             Text(
-                text = if (strings.isHindi) "आपातकालीन हेल्पलाइन (ऑफ़लाइन)" else "Emergency Helplines (Offline)",
+                text = transportUiStr(strings.isHindi, "आपातकालीन हेल्पलाइन (ऑफ़लाइन)", "Emergency Helplines (Offline)"),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )
         }
         Text(
-            text = if (strings.isHindi) {
-                "पहले वाहन सुरक्षित स्थान पर रोकें, हैज़र्ड लाइट जलाएँ, और ज़रूरत होने पर सीधे कॉल करें।"
-            } else {
-                "Pull over safely, switch on hazard lights, keep children seated, and dial emergency help if needed."
-            },
+            text = transportUiStr(strings.isHindi, "पहले वाहन सुरक्षित स्थान पर रोकें, हैज़र्ड लाइट जलाएँ, और ज़रूरत होने पर सीधे कॉल करें।", "Pull over safely, switch on hazard lights, keep children seated, and dial emergency help if needed."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -294,7 +288,7 @@ fun DriverSafetyReadinessCard(
                     tint = if (snapshot.isAllReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
                 )
                 Text(
-                    text = if (strings.isHindi) "वाहन व ट्रिप सुरक्षा तैयारी" else "Safety & Trip Readiness",
+                    text = transportUiStr(strings.isHindi, "वाहन व ट्रिप सुरक्षा तैयारी", "Safety & Trip Readiness"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
@@ -316,7 +310,7 @@ fun DriverSafetyReadinessCard(
         ) {
             StatusChip(
                 text = when {
-                    snapshot.checksTotal == 0 -> if (strings.isHindi) "कागज़ात जोड़ना शेष" else "Checks Unset"
+                    snapshot.checksTotal == 0 -> transportUiStr(strings.isHindi, "कागज़ात जोड़ना शेष", "Checks Unset")
                     strings.isHindi -> "कागज़ात: ${snapshot.checksReady}/${snapshot.checksTotal}"
                     else -> "Checks: ${snapshot.checksReady}/${snapshot.checksTotal}"
                 },
@@ -328,17 +322,17 @@ fun DriverSafetyReadinessCard(
             )
             StatusChip(
                 text = if (snapshot.hasAssignedRoute) {
-                    if (strings.isHindi) "${snapshot.stopsCount} स्टॉप सक्रिय" else "${snapshot.stopsCount} stops active"
+                    transportUiFmt(strings.isHindi, "{0} स्टॉप सक्रिय", "{0} stops active", snapshot.stopsCount)
                 } else {
-                    if (strings.isHindi) "रूट लंबित" else "No route assigned"
+                    transportUiStr(strings.isHindi, "रूट लंबित", "No route assigned")
                 },
                 tone = if (snapshot.hasAssignedRoute) StatusTone.INFO else StatusTone.WARNING,
             )
             StatusChip(
                 text = if (snapshot.sweepComplete) {
-                    if (strings.isHindi) "स्वीप पूर्ण (4/4)" else "Sweep Done (4/4)"
+                    transportUiStr(strings.isHindi, "स्वीप पूर्ण (4/4)", "Sweep Done (4/4)")
                 } else {
-                    if (strings.isHindi) "स्वीप लंबित" else "Sweep Pending"
+                    transportUiStr(strings.isHindi, "स्वीप लंबित", "Sweep Pending")
                 },
                 tone = if (snapshot.sweepComplete) StatusTone.SUCCESS else StatusTone.NEUTRAL,
             )

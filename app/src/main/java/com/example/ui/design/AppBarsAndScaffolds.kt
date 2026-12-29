@@ -49,8 +49,13 @@ import com.example.ui.LocalAppStrings
 import com.example.ui.components.DemoDataChip
 import com.example.ui.components.TransportBackdrop
 import com.example.ui.components.appTestTag
+import com.example.ui.theme.LocalTransportArchPalette
+import com.example.ui.theme.LocalTransportArchSpec
 import com.example.ui.theme.LocalTransportColors
 import com.example.ui.theme.LocalTransportUiPattern
+import com.example.ui.theme.transportCardChrome
+import com.example.ui.theme.transportCardShape
+import com.example.ui.theme.transportTopBarChrome
 
 /**
  * Shared AppTopBar used on every screen.
@@ -68,20 +73,22 @@ fun AppTopBar(
 ) {
     val strings = LocalAppStrings.current
     val transportColors = LocalTransportColors.current
-    val uiPattern = LocalTransportUiPattern.current
-    val topBarColor = transportColors.cardSurface.copy(
-        alpha = if (uiPattern.isGlass) 0.94f else 0.98f
+    val archSpec = LocalTransportArchSpec.current
+    val archPalette = LocalTransportArchPalette.current
+    val topBarColor = archPalette.navBg.copy(
+        alpha = if (archSpec.supportsLiquidGlass) 0.92f else 0.99f
     )
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .transportTopBarChrome(archSpec, archPalette)
             .semantics {
                 isTraversalGroup = true
                 traversalIndex = -2f
             },
         color = topBarColor,
-        tonalElevation = DesignElevation.level1,
+        tonalElevation = DesignElevation.level0,
         shadowElevation = DesignElevation.level0
     ) {
         Row(
@@ -196,8 +203,9 @@ fun FloatingActionBar(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val transportColors = LocalTransportColors.current
-    val uiPattern = LocalTransportUiPattern.current
-    val barShape = RoundedCornerShape(uiPattern.cardRadiusDp.dp)
+    val archSpec = LocalTransportArchSpec.current
+    val archPalette = LocalTransportArchPalette.current
+    val barShape = transportCardShape(archSpec)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -213,15 +221,16 @@ fun FloatingActionBar(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = DesignTouch.maxContentWidth),
+                .widthIn(max = DesignTouch.maxContentWidth)
+                .transportCardChrome(archSpec, archPalette),
             shape = barShape,
             color = containerColor ?: transportColors.floatingBarSurface,
             border = BorderStroke(
-                uiPattern.borderWidthDp.dp,
+                archSpec.borderWidthDp.dp,
                 transportColors.floatingBarBorder
             ),
-            tonalElevation = DesignElevation.level6,
-            shadowElevation = DesignElevation.level6
+            tonalElevation = DesignElevation.level2,
+            shadowElevation = DesignElevation.level2
         ) {
             Column(
                 modifier = Modifier

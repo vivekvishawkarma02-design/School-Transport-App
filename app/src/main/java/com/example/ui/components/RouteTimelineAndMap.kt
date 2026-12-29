@@ -41,6 +41,8 @@ import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 import com.example.ui.theme.LocalTransportColors
 import kotlin.math.roundToInt
+import com.example.ui.i18n.transportUiStr
+import com.example.ui.i18n.transportUiFmt
 
 data class FleetKpiSummary(
     val tripCount: Int,
@@ -113,18 +115,14 @@ fun RouteMapCanvasCard(
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = if (isHindi) "रूट मार्ग और स्टॉप मानचित्र" else "Live Route Path & Stop Plot",
+                    text = transportUiStr(isHindi, "रूट मार्ग और स्टॉप मानचित्र", "Live Route Path & Stop Plot"),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
 
-            val mapSummaryCd = if (isHindi) {
-                "रूट मानचित्र: ${orderedStops.size} स्टॉप, ${reachedOrders.size} पूर्ण"
-            } else {
-                "Route map: ${orderedStops.size} stops, ${reachedOrders.size} reached"
-            }
+            val mapSummaryCd = transportUiFmt(isHindi, "रूट मानचित्र: {0} स्टॉप, {1} पूर्ण", "Route map: {0} stops, {1} reached", orderedStops.size, reachedOrders.size)
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -207,17 +205,17 @@ fun RouteMapCanvasCard(
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
             ) {
                 StatusChip(
-                    text = if (isHindi) "${orderedStops.size} स्टॉप" else "${orderedStops.size} Stops",
+                    text = transportUiFmt(isHindi, "{0} स्टॉप", "{0} Stops", orderedStops.size),
                     tone = StatusTone.INFO,
                 )
                 StatusChip(
-                    text = if (isHindi) "GPS: ${geoStops.size}/${orderedStops.size}" else "GPS: ${geoStops.size}/${orderedStops.size}",
+                    text = transportUiFmt(isHindi, "GPS: {0}/{1}", "GPS: {0}/{1}", geoStops.size, orderedStops.size),
                     icon = Icons.Rounded.GpsFixed,
                     tone = if (geoStops.size == orderedStops.size) StatusTone.SUCCESS else StatusTone.WARNING,
                 )
                 if (reachedOrders.isNotEmpty()) {
                     StatusChip(
-                        text = if (isHindi) "पूर्ण: ${reachedOrders.size}" else "Reached: ${reachedOrders.size}",
+                        text = transportUiFmt(isHindi, "पूर्ण: {0}", "Reached: {0}", reachedOrders.size),
                         icon = Icons.Rounded.DoneAll,
                         tone = StatusTone.SUCCESS,
                     )
@@ -246,25 +244,25 @@ fun DriverFleetStatsBarCard(
         if (singleColumn) {
             Column(verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)) {
                 StatCard(
-                    label = if (isHindi) "कुल ट्रिप्स" else "Total Trips",
+                    label = transportUiStr(isHindi, "कुल ट्रिप्स", "Total Trips"),
                     value = summary.tripCount.toString(),
                     icon = Icons.Rounded.DirectionsBus,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 StatCard(
-                    label = if (isHindi) "कुल दूरी" else "Total Distance",
+                    label = transportUiStr(isHindi, "कुल दूरी", "Total Distance"),
                     value = distText,
                     icon = Icons.Rounded.Speed,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 StatCard(
-                    label = if (isHindi) "कुल बोर्डिंग" else "Students Boarded",
+                    label = transportUiStr(isHindi, "कुल बोर्डिंग", "Students Boarded"),
                     value = summary.totalBoarded.toString(),
                     icon = Icons.Rounded.Groups,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 StatCard(
-                    label = if (isHindi) "सुरक्षित ड्रॉप दर" else "Drop Completion",
+                    label = transportUiStr(isHindi, "सुरक्षित ड्रॉप दर", "Drop Completion"),
                     value = "${summary.dropCompletionPct}%",
                     icon = Icons.Rounded.DoneAll,
                     modifier = Modifier.fillMaxWidth(),
@@ -277,13 +275,13 @@ fun DriverFleetStatsBarCard(
                     horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
                 ) {
                     StatCard(
-                        label = if (isHindi) "कुल ट्रिप्स" else "Total Trips",
+                        label = transportUiStr(isHindi, "कुल ट्रिप्स", "Total Trips"),
                         value = summary.tripCount.toString(),
                         icon = Icons.Rounded.DirectionsBus,
                         modifier = Modifier.weight(1f),
                     )
                     StatCard(
-                        label = if (isHindi) "कुल दूरी" else "Total Distance",
+                        label = transportUiStr(isHindi, "कुल दूरी", "Total Distance"),
                         value = distText,
                         icon = Icons.Rounded.Speed,
                         modifier = Modifier.weight(1f),
@@ -294,13 +292,13 @@ fun DriverFleetStatsBarCard(
                     horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
                 ) {
                     StatCard(
-                        label = if (isHindi) "कुल बोर्डिंग" else "Students Boarded",
+                        label = transportUiStr(isHindi, "कुल बोर्डिंग", "Students Boarded"),
                         value = summary.totalBoarded.toString(),
                         icon = Icons.Rounded.Groups,
                         modifier = Modifier.weight(1f),
                     )
                     StatCard(
-                        label = if (isHindi) "सुरक्षित ड्रॉप दर" else "Drop Completion",
+                        label = transportUiStr(isHindi, "सुरक्षित ड्रॉप दर", "Drop Completion"),
                         value = "${summary.dropCompletionPct}%",
                         icon = Icons.Rounded.DoneAll,
                         modifier = Modifier.weight(1f),

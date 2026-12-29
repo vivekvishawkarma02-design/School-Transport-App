@@ -63,6 +63,8 @@ import com.example.ui.design.TextActionButton
 import com.example.ui.design.UiPreferencesStore
 import java.util.UUID
 import kotlinx.coroutines.launch
+import com.example.ui.i18n.transportUiStr
+import com.example.ui.i18n.transportUiFmt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -108,8 +110,8 @@ fun DriverVehicleLogSheet(
                 Triple("TOLL", R.string.vehicle_log_cat_fuel, Icons.Rounded.DirectionsCar)
             ).forEach { (code, labelRes, icon) ->
                 val chipText = when (code) {
-                    "MAINTENANCE" -> if (strings.isHindi) "मरम्मत" else "Maintenance"
-                    "TOLL" -> if (strings.isHindi) "टोल / पार्किंग" else "Toll"
+                    "MAINTENANCE" -> transportUiStr(strings.isHindi, "मरम्मत", "Maintenance")
+                    "TOLL" -> transportUiStr(strings.isHindi, "टोल / पार्किंग", "Toll")
                     else -> strings.str(labelRes)
                 }
                 val isSel = category == code
@@ -322,16 +324,16 @@ fun DriverVehicleLogSheet(
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
             ) {
                 StatusChip(
-                    text = if (strings.isHindi) "कुल लॉग: ${entries.size}" else "Total Logs: ${entries.size}",
+                    text = transportUiFmt(strings.isHindi, "कुल लॉग: {0}", "Total Logs: {0}", entries.size),
                     tone = StatusTone.INFO
                 )
                 StatusChip(
-                    text = if (strings.isHindi) "ईंधन: $fuelCount" else "Fuel: $fuelCount",
+                    text = transportUiFmt(strings.isHindi, "ईंधन: {0}", "Fuel: {0}", fuelCount),
                     tone = StatusTone.SUCCESS
                 )
                 if (incidentCount > 0) {
                     StatusChip(
-                        text = if (strings.isHindi) "घटनाएँ: $incidentCount" else "Incidents: $incidentCount",
+                        text = transportUiFmt(strings.isHindi, "घटनाएँ: {0}", "Incidents: {0}", incidentCount),
                         tone = StatusTone.WARNING
                     )
                 }
@@ -375,7 +377,7 @@ fun DriverVehicleLogSheet(
                     }
                     if (analytics.kmSpan > 0) {
                         StatusChip(
-                            text = if (strings.isHindi) "दूरी: ${analytics.kmSpan} किमी" else "Span: ${analytics.kmSpan} km",
+                            text = transportUiFmt(strings.isHindi, "दूरी: {0} किमी", "Span: {0} km", analytics.kmSpan),
                             tone = StatusTone.SUCCESS
                         )
                     }
@@ -411,7 +413,7 @@ fun DriverVehicleLogSheet(
                     }
                 }
                 SecondaryButton(
-                    text = if (strings.isHindi) "खर्च सारांश शेयर करें" else "Share Expense Summary",
+                    text = transportUiStr(strings.isHindi, "खर्च सारांश शेयर करें", "Share Expense Summary"),
                     leadingIcon = Icons.Rounded.Share,
                     onClick = {
                         val report = VehicleLogAnalytics.buildExpenseReport(busLabel, entries, isHindi = strings.isHindi)
@@ -427,7 +429,7 @@ fun DriverVehicleLogSheet(
                         .appTestTag("driver_log_expense_report_button")
                 )
                 SecondaryButton(
-                    text = if (strings.isHindi) "CSV एक्सपोर्ट / शेयर" else "Export CSV",
+                    text = transportUiStr(strings.isHindi, "CSV एक्सपोर्ट / शेयर", "Export CSV"),
                     leadingIcon = Icons.Rounded.Share,
                     onClick = {
                         val csv = VehicleLogAnalytics.buildCsvReport(busLabel, entries)
@@ -471,7 +473,7 @@ fun DriverVehicleLogSheet(
             if (!isDemoMode && orgId.isNotBlank() && entries.isNotEmpty()) {
                 val latest = entries.first()
                 SecondaryButton(
-                    text = if (strings.isHindi) "नवीनतम लॉग स्कूल डेस्क को भेजें" else "Send Latest Log to School Dispatch",
+                    text = transportUiStr(strings.isHindi, "नवीनतम लॉग स्कूल डेस्क को भेजें", "Send Latest Log to School Dispatch"),
                     onClick = {
                         val summaryMsg = listOfNotNull(
                             "[${latest.category}]",
@@ -486,7 +488,7 @@ fun DriverVehicleLogSheet(
                                 driverName = "Driver",
                                 message = summaryMsg
                             ).onSuccess {
-                                dispatchSyncedStatus = StatusTone.SUCCESS to if (strings.isHindi) "स्कूल डेस्क को भेजा गया।" else "Sent to School Dispatch!"
+                                dispatchSyncedStatus = StatusTone.SUCCESS to transportUiStr(strings.isHindi, "स्कूल डेस्क को भेजा गया।", "Sent to School Dispatch!")
                             }.onFailure { err ->
                                 dispatchSyncedStatus = StatusTone.ERROR to if (strings.isHindi) {
                                     "भेजा नहीं जा सका: ${err.message ?: "ऑफ़लाइन"}"
@@ -514,8 +516,8 @@ fun DriverVehicleLogSheet(
                         "ALL" -> strings.str(R.string.filter_all)
                         "FUEL" -> strings.str(R.string.vehicle_log_cat_fuel)
                         "ODO" -> strings.str(R.string.vehicle_log_cat_odo)
-                        "MAINTENANCE" -> if (strings.isHindi) "मरम्मत" else "Maintenance"
-                        "TOLL" -> if (strings.isHindi) "टोल" else "Toll"
+                        "MAINTENANCE" -> transportUiStr(strings.isHindi, "मरम्मत", "Maintenance")
+                        "TOLL" -> transportUiStr(strings.isHindi, "टोल", "Toll")
                         else -> strings.str(R.string.vehicle_log_cat_incident)
                     }
                     val isSel = filterCat == tabCat
@@ -533,7 +535,7 @@ fun DriverVehicleLogSheet(
             var showAllEntries by remember(filterCat) { mutableStateOf(false) }
             if (visibleEntries.isEmpty()) {
                 Text(
-                    text = if (strings.isHindi) "इस श्रेणी में अभी कोई वाहन लॉग नहीं है।" else "No vehicle logs found for this category.",
+                    text = transportUiStr(strings.isHindi, "इस श्रेणी में अभी कोई वाहन लॉग नहीं है।", "No vehicle logs found for this category."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -544,8 +546,8 @@ fun DriverVehicleLogSheet(
                     val catDisplay = when (rec.category.uppercase(Locale.US)) {
                         "FUEL" -> strings.str(R.string.vehicle_log_cat_fuel)
                         "ODO" -> strings.str(R.string.vehicle_log_cat_odo)
-                        "MAINTENANCE" -> if (strings.isHindi) "मरम्मत" else "Maintenance"
-                        "TOLL" -> if (strings.isHindi) "टोल" else "Toll"
+                        "MAINTENANCE" -> transportUiStr(strings.isHindi, "मरम्मत", "Maintenance")
+                        "TOLL" -> transportUiStr(strings.isHindi, "टोल", "Toll")
                         "INCIDENT" -> strings.str(R.string.vehicle_log_cat_incident)
                         else -> rec.category
                     }
@@ -581,11 +583,11 @@ fun DriverVehicleLogSheet(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
-                                    contentDescription = if (strings.isHindi) "लॉग हटाएँ" else "Delete entry"
+                                    contentDescription = transportUiStr(strings.isHindi, "लॉग हटाएँ", "Delete entry")
                                 )
                             }
                         }
-                        val odoPrefix = if (strings.isHindi) "ओडो" else "Odo"
+                        val odoPrefix = transportUiStr(strings.isHindi, "ओडो", "Odo")
                         val detail = listOfNotNull(
                             rec.odometerKm.takeIf { it.isNotBlank() }?.let { "$odoPrefix: $it km" },
                             rec.fuelOrAmount.takeIf { it.isNotBlank() },
@@ -604,9 +606,9 @@ fun DriverVehicleLogSheet(
                 if (visibleEntries.size > 8) {
                     TextActionButton(
                         text = if (showAllEntries) {
-                            if (strings.isHindi) "कम दिखाएँ" else "Show less"
+                            transportUiStr(strings.isHindi, "कम दिखाएँ", "Show less")
                         } else {
-                            if (strings.isHindi) "सभी ${visibleEntries.size} लॉग दिखाएँ" else "Show all ${visibleEntries.size} entries"
+                            transportUiFmt(strings.isHindi, "सभी {0} लॉग दिखाएँ", "Show all {0} entries", visibleEntries.size)
                         },
                         onClick = { showAllEntries = !showAllEntries },
                         modifier = Modifier.appTestTag("driver_log_show_all_toggle")

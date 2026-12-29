@@ -97,6 +97,7 @@ import com.example.ui.design.ScreenState
 import com.example.ui.design.SecondaryButton
 import com.example.ui.mapLinkCheckState
 import com.example.ui.theme.LocalMotionPolicy
+import com.example.ui.i18n.transportUiStr
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -681,7 +682,7 @@ fun LinkCheckScreen(
                     sdkInt = Build.VERSION.SDK_INT,
                     manufacturer = Build.MANUFACTURER,
                     model = Build.MODEL,
-                    languageCode = if (strings.isHindi) "hi" else "en",
+                    languageCode = transportUiStr(strings.isHindi, "hi", "en"),
                     isDemoMode = isDemoMode,
                     uidTail = session.uidTail,
                     busCount = dataState.buses.size,

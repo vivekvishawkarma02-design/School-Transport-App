@@ -44,6 +44,7 @@ import com.example.ui.design.InfoCard
 import com.example.ui.design.SecondaryButton
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
+import com.example.ui.i18n.transportUiFmt
 
 data class ComplianceOverviewCounts(
     val totalDocs: Int = 8,
@@ -172,11 +173,7 @@ fun ComplianceVaultCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = if (strings.isHindi) {
-                            "${counts.expiredCount} दस्तावेज़ समाप्त · ${counts.expiringSoonCount} शीघ्र नवीनीकरण योग्य"
-                        } else {
-                            "${counts.expiredCount} expired · ${counts.expiringSoonCount} expiring soon — notify office"
-                        },
+                        text = transportUiFmt(strings.isHindi, "{0} दस्तावेज़ समाप्त · {1} शीघ्र नवीनीकरण योग्य", "{0} expired · {1} expiring soon — notify office", counts.expiredCount, counts.expiringSoonCount),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = if (counts.expiredCount > 0) {

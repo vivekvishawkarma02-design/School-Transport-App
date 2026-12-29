@@ -67,6 +67,8 @@ import com.example.ui.theme.LocalTransportColors
 
 import com.example.data.PendingEndWrite
 import com.example.ui.components.PermanentEndSyncErrorCard
+import com.example.ui.i18n.transportUiStr
+import com.example.ui.i18n.transportUiFmt
 
 @Composable
 fun EndOfTripSummaryScreen(
@@ -252,18 +254,10 @@ fun EndOfTripSummaryScreen(
                     val shareTripReport = remember(summary, busName, shiftLabel, endedByLabel, stopNamesByOrder, sweepState, strings.isHindi) {
                         buildString {
                             appendLine(
-                                if (strings.isHindi) {
-                                    "${busName.ifBlank { summary.busKey }} - ट्रिप सारांश"
-                                } else {
-                                    "${busName.ifBlank { summary.busKey }} - Trip Summary"
-                                }
+                                transportUiFmt(strings.isHindi, "{0} - ट्रिप सारांश", "{0} - Trip Summary", busName.ifBlank { summary.busKey })
                             )
                             appendLine(
-                                if (strings.isHindi) {
-                                    "तिथि: ${summary.date} | शिफ्ट: $shiftLabel | समाप्ति: $endedByLabel"
-                                } else {
-                                    "Date: ${summary.date} | Shift: $shiftLabel | Ended by: $endedByLabel"
-                                }
+                                transportUiFmt(strings.isHindi, "तिथि: {0} | शिफ्ट: {1} | समाप्ति: {2}", "Date: {0} | Shift: {1} | Ended by: {2}", summary.date, shiftLabel, endedByLabel)
                             )
                             appendLine(
                                 if (strings.isHindi) {
@@ -273,25 +267,17 @@ fun EndOfTripSummaryScreen(
                                 }
                             )
                             appendLine(
-                                if (strings.isHindi) {
-                                    "चढ़े: ${summary.boardedCount} | उतरे: ${summary.droppedCount} | अनुपस्थित: ${summary.absentCount} | अचिह्नित: ${summary.unmarkedCount}"
-                                } else {
-                                    "Boarded: ${summary.boardedCount} | Dropped: ${summary.droppedCount} | Absent: ${summary.absentCount} | Unmarked: ${summary.unmarkedCount}"
-                                }
+                                transportUiFmt(strings.isHindi, "चढ़े: {0} | उतरे: {1} | अनुपस्थित: {2} | अचिह्नित: {3}", "Boarded: {0} | Dropped: {1} | Absent: {2} | Unmarked: {3}", summary.boardedCount, summary.droppedCount, summary.absentCount, summary.unmarkedCount)
                             )
                             if (summary.pendingDropCount > 0 || summary.boardedCount > summary.droppedCount) {
                                 val remaining = maxOf(summary.pendingDropCount, summary.boardedCount - summary.droppedCount)
                                 appendLine(
-                                    if (strings.isHindi) {
-                                        "सुरक्षा चेतावनी: $remaining छात्र ड्रॉप लंबित!"
-                                    } else {
-                                        "SAFETY ALERT: $remaining boarded child(ren) pending drop verification!"
-                                    }
+                                    transportUiFmt(strings.isHindi, "सुरक्षा चेतावनी: {0} छात्र ड्रॉप लंबित!", "SAFETY ALERT: {0} boarded child(ren) pending drop verification!", remaining)
                                 )
                             }
                             appendLine(sweepState.buildStamp(strings.isHindi))
                             if (summary.stopsReached.isNotEmpty()) {
-                                appendLine(if (strings.isHindi) "स्टॉप (${summary.stopsReached.size}):" else "Stops Reached (${summary.stopsReached.size}):")
+                                appendLine(transportUiFmt(strings.isHindi, "स्टॉप ({0}):", "Stops Reached ({0}):", summary.stopsReached.size))
                                 summary.stopsReached.forEach { r ->
                                     val stopTitle = stopNamesByOrder[r.order] ?: "Stop #${r.order}"
                                     appendLine("  • $stopTitle @ ${IstDateClassifier.formatIstTime(r.arrivedAtMs)}")
@@ -300,7 +286,7 @@ fun EndOfTripSummaryScreen(
                         }.trim()
                     }
                     SecondaryButton(
-                        text = if (strings.isHindi) "ट्रिप रिपोर्ट शेयर करें" else "Share Trip Report",
+                        text = transportUiStr(strings.isHindi, "ट्रिप रिपोर्ट शेयर करें", "Share Trip Report"),
                         leadingIcon = Icons.Rounded.Share,
                         onClick = {
                             val intent = Intent(Intent.ACTION_SEND).apply {
@@ -442,11 +428,7 @@ fun EndOfTripSummaryScreen(
                     val pendingSafetyCount = maxOf(summary.pendingDropCount, (summary.boardedCount - summary.droppedCount).coerceAtLeast(0))
                     if (pendingSafetyCount > 0 || summary.unmarkedCount > 0) {
                         StatusChip(
-                            text = if (strings.isHindi) {
-                                "सुरक्षा जाँच: ${pendingSafetyCount} ड्रॉप लंबित · ${summary.unmarkedCount} अचिह्नित"
-                            } else {
-                                "Safety Check: $pendingSafetyCount pending drop · ${summary.unmarkedCount} unmarked"
-                            },
+                            text = transportUiFmt(strings.isHindi, "सुरक्षा जाँच: {0} ड्रॉप लंबित · {1} अचिह्नित", "Safety Check: {0} pending drop · {1} unmarked", pendingSafetyCount, summary.unmarkedCount),
                             icon = Icons.Rounded.WarningAmber,
                             tone = StatusTone.ERROR,
                             modifier = Modifier.appTestTag("trip_summary_safety_alert")
@@ -499,7 +481,7 @@ fun EndOfTripSummaryScreen(
                                     strings.str(R.string.trip_history_arrived_only, arrived)
                                 }
                                 val subParts = buildList {
-                                    planned?.let { add(if (strings.isHindi) "निर्धारित $it" else "Plan $it") }
+                                    planned?.let { add(transportUiFmt(strings.isHindi, "निर्धारित {0}", "Plan {0}", it)) }
                                     add(timingLine)
                                     if (dwellMins != null && dwellMins > 0) add("${dwellMins}m")
                                 }.joinToString(" · ")

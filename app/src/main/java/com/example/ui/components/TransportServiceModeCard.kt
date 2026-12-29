@@ -39,6 +39,7 @@ import com.example.ui.design.SecondaryButton
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 import com.example.ui.design.UiPreferencesStore
+import com.example.ui.i18n.transportUiStr
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -94,7 +95,7 @@ fun TransportServiceModeCard(
                     )
                 }
                 StatusChip(
-                    text = if (strings.isHindi) "ऑटो सेटअप" else "Auto",
+                    text = transportUiStr(strings.isHindi, "ऑटो सेटअप", "Auto"),
                     tone = when (mode) {
                         TransportServiceMode.COACHING_BATCH_SHUTTLE -> StatusTone.INFO
                         TransportServiceMode.ACADEMY_SHUTTLE -> StatusTone.WARNING
@@ -103,11 +104,7 @@ fun TransportServiceModeCard(
                 )
             }
             Text(
-                text = if (strings.isHindi) {
-                    "स्कूल / संस्थान सेटअप के अनुसार स्वतः चयनित।"
-                } else {
-                    "Auto-synced from your joined organisation & institution setup."
-                },
+                text = transportUiStr(strings.isHindi, "स्कूल / संस्थान सेटअप के अनुसार स्वतः चयनित।", "Auto-synced from your joined organisation & institution setup."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -144,7 +141,7 @@ fun TransportServiceModeCard(
                             hubInitialTab = 1
                             showHubSheet = true
                         },
-                        label = { Text(if (strings.isHindi) "प्री-ट्रिप चेकलिस्ट" else "Checklists") },
+                        label = { Text(transportUiStr(strings.isHindi, "प्री-ट्रिप चेकलिस्ट", "Checklists")) },
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                     if (policy.allowTransportCommunityChat) {
@@ -154,7 +151,7 @@ fun TransportServiceModeCard(
                                 hubInitialTab = 2
                                 showHubSheet = true
                             },
-                            label = { Text(if (strings.isHindi) "डिस्पैच चैट" else "Dispatch Chat") },
+                            label = { Text(transportUiStr(strings.isHindi, "डिस्पैच चैट", "Dispatch Chat")) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
@@ -165,14 +162,14 @@ fun TransportServiceModeCard(
                                 hubInitialTab = 3
                                 showHubSheet = true
                             },
-                            label = { Text(if (strings.isHindi) "AI व वीडियो" else "AI & Video") },
+                            label = { Text(transportUiStr(strings.isHindi, "AI व वीडियो", "AI & Video")) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
 
                 SecondaryButton(
-                    text = if (strings.isHindi) "प्री-ट्रिप चेकलिस्ट व रूट हब" else "Pre-Trip Checklist & Route Hub",
+                    text = transportUiStr(strings.isHindi, "प्री-ट्रिप चेकलिस्ट व रूट हब", "Pre-Trip Checklist & Route Hub"),
                     onClick = {
                         hubInitialTab = 1
                         showHubSheet = true

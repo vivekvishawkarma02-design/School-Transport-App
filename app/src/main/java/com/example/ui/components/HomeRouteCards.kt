@@ -59,6 +59,7 @@ import com.example.ui.design.InfoCard
 import com.example.ui.design.SectionHeader
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
+import com.example.ui.i18n.transportUiFmt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -222,7 +223,7 @@ fun RoutesSection(
                 tone = StatusTone.INFO
             )
             StatusChip(
-                text = if (strings.isHindi) "GPS मैप्ड: $gpsReadyCount/${currentRoute.stops.size}" else "GPS Mapped: $gpsReadyCount/${currentRoute.stops.size}",
+                text = transportUiFmt(strings.isHindi, "GPS मैप्ड: {0}/{1}", "GPS Mapped: {0}/{1}", gpsReadyCount, currentRoute.stops.size),
                 tone = if (gpsReadyCount == currentRoute.stops.size && currentRoute.stops.isNotEmpty()) StatusTone.SUCCESS else StatusTone.WARNING
             )
             StatusChip(
@@ -360,7 +361,7 @@ private fun StopRowItem(
                                 tint = if (linkedCount == stop.students.size) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = if (strings.isHindi) "$linkedCount/${stop.students.size} लिंक" else "$linkedCount/${stop.students.size} linked",
+                                text = transportUiFmt(strings.isHindi, "{0}/{1} लिंक", "{0}/{1} linked", linkedCount, stop.students.size),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (linkedCount == stop.students.size) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )

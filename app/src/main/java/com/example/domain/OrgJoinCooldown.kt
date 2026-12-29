@@ -2,6 +2,7 @@ package com.example.domain
 
 import android.os.SystemClock
 import kotlin.math.ceil
+import com.example.ui.i18n.transportUiFmt
 
 /**
  * Provides monotonic uptime milliseconds since boot (immune to wall-clock changes).
@@ -147,14 +148,14 @@ object OrgJoinCooldownPolicy {
     fun formatDurationForDisplay(remainingSeconds: Int, isHindi: Boolean): String {
         val safeSec = remainingSeconds.coerceAtLeast(0)
         return if (safeSec < 60) {
-            if (isHindi) "$safeSec सेकंड" else "$safeSec s"
+            transportUiFmt(isHindi, "{0} सेकंड", "{0} s", safeSec)
         } else {
             val mins = safeSec / 60
             val secs = safeSec % 60
             if (secs == 0) {
-                if (isHindi) "$mins मिनट" else "$mins min"
+                transportUiFmt(isHindi, "{0} मिनट", "{0} min", mins)
             } else {
-                if (isHindi) "$mins मिनट $secs सेकंड" else "$mins min $secs s"
+                transportUiFmt(isHindi, "{0} मिनट {1} सेकंड", "{0} min {1} s", mins, secs)
             }
         }
     }

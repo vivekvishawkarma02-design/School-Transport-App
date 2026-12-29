@@ -175,54 +175,26 @@ fun SchoolTransportTheme(
     }
     val context = LocalContext.current
     val uiPattern by UiPreferencesStore.rememberUiPattern(context)
-    val useGlass = remember(context, uiPattern) {
-        isLiquidGlassSupported(context) && uiPattern.isGlass
+    val archSpec = remember(uiPattern) { transportArchSpecFor(uiPattern) }
+    val archPalette = remember(archSpec, darkTheme) { resolvedTransportArchPalette(archSpec, darkTheme) }
+    val useGlass = remember(context, archSpec) {
+        isLiquidGlassSupported(context) && archSpec.supportsLiquidGlass
     }
     val motionPolicy = remember(context) { readMotionPolicy(context) }
-    val typography = remember(isHindi) { transportTypography(isHindi) }
-    val resolvedShapes = remember(uiPattern) {
-        if (uiPattern == TransportUiPattern.AURORA_GLASS) {
-            TransportShapes
-        } else {
-            val r = uiPattern.cardRadiusDp
-            Shapes(
-                small = RoundedCornerShape((r / 2).coerceAtLeast(6).dp),
-                medium = RoundedCornerShape((r - 2).coerceAtLeast(8).dp),
-                large = RoundedCornerShape(r.dp),
-                extraLarge = RoundedCornerShape((r + 6).dp)
-            )
-        }
-    }
+    val typography = remember(archSpec, isHindi) { transportTypographyFor(archSpec, isHindi) }
+    val resolvedShapes = remember(archSpec) { transportShapesFor(archSpec) }
+    val colorScheme = remember(archSpec, darkTheme) { transportColorSchemeFor(archSpec, darkTheme) }
 
-    val baseScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    val colorScheme = remember(baseScheme, darkTheme, uiPattern) {
-        if (uiPattern == TransportUiPattern.AURORA_GLASS) {
-            baseScheme
+    val extended = remember(darkTheme, useGlass, archSpec, archPalette) {
+        val cardSurfaceResolved = if (archSpec.supportsLiquidGlass && useGlass) {
+            archPalette.surface.copy(alpha = if (darkTheme) 0.88f else 0.92f)
         } else {
-            baseScheme.copy(
-                primary = Color(if (darkTheme) uiPattern.darkPrimaryHex else uiPattern.lightPrimaryHex)
-            )
+            archPalette.surface
         }
-    }
-    val extended = remember(darkTheme, useGlass, uiPattern) {
-        val patternBorderDark = if (uiPattern == TransportUiPattern.AURORA_GLASS) {
-            if (useGlass) GlassBorderDark else SolidBorderDark
+        val barSurfaceResolved = if (archSpec.supportsLiquidGlass && useGlass) {
+            archPalette.navBg.copy(alpha = if (darkTheme) 0.90f else 0.94f)
         } else {
-            Color(uiPattern.darkBorderHex)
-        }
-        val patternBorderLight = if (uiPattern == TransportUiPattern.AURORA_GLASS) {
-            if (useGlass) GlassBorderLight else SolidBorderLight
-        } else {
-            Color(uiPattern.lightBorderHex)
-        }
-        val cardSurfaceResolved = if (uiPattern == TransportUiPattern.AURORA_GLASS) {
-            if (darkTheme) {
-                if (useGlass) GlassSurfaceDark else SolidSurfaceDark
-            } else {
-                if (useGlass) GlassSurfaceLight else SolidSurfaceLight
-            }
-        } else {
-            Color(if (darkTheme) uiPattern.darkSurfaceHex else uiPattern.lightSurfaceHex)
+            archPalette.navBg
         }
         if (darkTheme) {
             TransportExtendedColors(
@@ -239,9 +211,9 @@ fun SchoolTransportTheme(
                 infoContainer = InfoContainerDark,
                 onInfoContainer = OnInfoContainerDark,
                 cardSurface = cardSurfaceResolved,
-                cardBorder = patternBorderDark,
-                floatingBarSurface = cardSurfaceResolved,
-                floatingBarBorder = patternBorderDark,
+                cardBorder = archPalette.border,
+                floatingBarSurface = barSurfaceResolved,
+                floatingBarBorder = archPalette.border,
                 useLiquidGlass = useGlass,
                 isDark = true
             )
@@ -260,9 +232,9 @@ fun SchoolTransportTheme(
                 infoContainer = InfoContainerLight,
                 onInfoContainer = OnInfoContainerLight,
                 cardSurface = cardSurfaceResolved,
-                cardBorder = patternBorderLight,
-                floatingBarSurface = cardSurfaceResolved,
-                floatingBarBorder = patternBorderLight,
+                cardBorder = archPalette.border,
+                floatingBarSurface = barSurfaceResolved,
+                floatingBarBorder = archPalette.border,
                 useLiquidGlass = useGlass,
                 isDark = false
             )
@@ -272,7 +244,9 @@ fun SchoolTransportTheme(
     CompositionLocalProvider(
         LocalTransportColors provides extended,
         LocalMotionPolicy provides motionPolicy,
-        LocalTransportUiPattern provides uiPattern
+        LocalTransportUiPattern provides uiPattern,
+        LocalTransportArchSpec provides archSpec,
+        LocalTransportArchPalette provides archPalette
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

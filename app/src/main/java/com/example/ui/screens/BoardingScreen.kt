@@ -119,6 +119,7 @@ import com.example.ui.design.SecondaryButton
 import com.example.ui.design.performLightHapticIfEnabled
 import com.example.ui.mapBoardingState
 import com.example.ui.theme.LocalTransportColors
+import com.example.ui.i18n.transportUiStr
 
 data class BoardingScreenState(
     val busName: String = "",
@@ -1090,7 +1091,7 @@ private fun BoardingStudentRow(
                     }
                     val guardians = student.guardianCount ?: 0
                     val linkHint = if (guardians == 0) {
-                        if (strings.isHindi) "लिंक लंबित" else "Link pending"
+                        transportUiStr(strings.isHindi, "लिंक लंबित", "Link pending")
                     } else null
                     val metaLine = listOfNotNull(
                         classSection.takeIf { it.isNotBlank() },

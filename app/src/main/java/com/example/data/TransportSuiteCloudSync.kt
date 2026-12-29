@@ -7,6 +7,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
+import com.example.ui.i18n.transportUiStr
 
 data class TransportSyncedPolicy(
     val allowTransportCommunityChat: Boolean = false,
@@ -50,9 +51,9 @@ object TransportSuiteCloudSync {
         topic.contains("[Audio", ignoreCase = true)
 
     fun roomModeLabel(topic: String, isHindi: Boolean): String = when {
-        isAudioRoomTopic(topic) -> if (isHindi) "ऑडियो कॉल" else "Audio Call"
-        topic.contains("[Live", ignoreCase = true) -> if (isHindi) "लाइव क्लास" else "Live Class"
-        else -> if (isHindi) "वीडियो कॉल" else "Video Call"
+        isAudioRoomTopic(topic) -> transportUiStr(isHindi, "ऑडियो कॉल", "Audio Call")
+        topic.contains("[Live", ignoreCase = true) -> transportUiStr(isHindi, "लाइव क्लास", "Live Class")
+        else -> transportUiStr(isHindi, "वीडियो कॉल", "Video Call")
     }
 
     fun resolveLaunchUriString(topic: String, joinUrl: String): String {

@@ -70,6 +70,7 @@ import com.example.ui.design.PrimaryButton
 import com.example.ui.design.SecondaryButton
 import com.example.ui.design.TextActionButton
 import com.example.ui.theme.LocalTransportColors
+import com.example.ui.i18n.transportUiStr
 
 val LocalReportProblemOpener = staticCompositionLocalOf<(() -> Unit)?> { null }
 
@@ -419,7 +420,7 @@ fun buildSupportReportFromApp(
             sdkInt = Build.VERSION.SDK_INT,
             manufacturer = Build.MANUFACTURER,
             model = Build.MODEL,
-            languageCode = if (isHindi) "hi" else "en",
+            languageCode = transportUiStr(isHindi, "hi", "en"),
             isDemoMode = session.isDemoGuest || !config.useFirestoreDataSource,
             uidTail = session.uidTail,
             busCount = busCount,

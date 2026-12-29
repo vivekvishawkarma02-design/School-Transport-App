@@ -56,6 +56,8 @@ import com.example.ui.design.SecondaryButton
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 import com.example.ui.design.UiPreferencesStore
+import com.example.ui.i18n.transportUiStr
+import com.example.ui.i18n.transportUiFmt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -234,9 +236,9 @@ fun HomeBoardingAndHistoryCard(
             )
             if (logEntries.isNotEmpty()) {
                 val logSummaryText = if (latestOdo != null) {
-                    if (strings.isHindi) "${logEntries.size} लॉग · ${latestOdo} किमी" else "${logEntries.size} logs · Odo ${latestOdo} km"
+                    transportUiFmt(strings.isHindi, "{0} लॉग · {1} किमी", "{0} logs · Odo {1} km", logEntries.size, latestOdo)
                 } else {
-                    if (strings.isHindi) "${logEntries.size} वाहन लॉग" else "${logEntries.size} vehicle logs"
+                    transportUiFmt(strings.isHindi, "{0} वाहन लॉग", "{0} vehicle logs", logEntries.size)
                 }
                 StatusChip(
                     text = logSummaryText,
@@ -356,7 +358,7 @@ fun HomeLiveDispatchBriefCard(
             TransportChecklistResource(
                 id = "seed_route_safety",
                 kind = "ROUTE_CHECKLIST",
-                title = if (strings.isHindi) "प्री-ट्रिप सुरक्षा जाँच" else "Daily Pre-Trip Safety",
+                title = transportUiStr(strings.isHindi, "प्री-ट्रिप सुरक्षा जाँच", "Daily Pre-Trip Safety"),
                 routeTag = "All Routes",
                 steps = listOf(
                     "First-aid box & fire extinguisher checked",
@@ -386,7 +388,7 @@ fun HomeLiveDispatchBriefCard(
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
         ) {
             Text(
-                text = if (strings.isHindi) "स्कूल डिस्पैच व प्री-ट्रिप ब्रीफ" else "Campus Dispatch & Checklist Brief",
+                text = transportUiStr(strings.isHindi, "स्कूल डिस्पैच व प्री-ट्रिप ब्रीफ", "Campus Dispatch & Checklist Brief"),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -401,11 +403,7 @@ fun HomeLiveDispatchBriefCard(
             modifier = Modifier.fillMaxWidth()
         )
         Text(
-            text = if (strings.isHindi) {
-                "एकीकृत प्री-ट्रिप जाँच: $doneStepsUnified / $totalStepsUnified चरण पूर्ण (${effectiveChecklists.first().title})"
-            } else {
-                "Unified Pre-Trip: $doneStepsUnified / $totalStepsUnified steps done (${effectiveChecklists.first().title})"
-            },
+            text = transportUiFmt(strings.isHindi, "एकीकृत प्री-ट्रिप जाँच: {0} / {1} चरण पूर्ण ({2})", "Unified Pre-Trip: {0} / {1} steps done ({2})", doneStepsUnified, totalStepsUnified, effectiveChecklists.first().title),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface
         )
@@ -413,11 +411,7 @@ fun HomeLiveDispatchBriefCard(
         Text(
             text = if (latest != null) {
                 "${latest.authorName} (${latest.groupTag}): ${latest.message}"
-            } else if (strings.isHindi) {
-                "स्कूल डिस्पैच व अभिभावक अपडेट के लिए तैयार।"
-            } else {
-                "Ready for live Campus Dispatch & Parent Trip messaging."
-            },
+            } else transportUiStr(strings.isHindi, "स्कूल डिस्पैच व अभिभावक अपडेट के लिए तैयार।", "Ready for live Campus Dispatch & Parent Trip messaging."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
@@ -428,12 +422,12 @@ fun HomeLiveDispatchBriefCard(
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
         ) {
             SecondaryButton(
-                text = if (strings.isHindi) "चेकलिस्ट खोलें" else "Open Checklists",
+                text = transportUiStr(strings.isHindi, "चेकलिस्ट खोलें", "Open Checklists"),
                 onClick = onOpenChecklistTab
             )
             if (showDispatchButton) {
                 SecondaryButton(
-                    text = if (strings.isHindi) "डिस्पैच चैट" else "Open Dispatch",
+                    text = transportUiStr(strings.isHindi, "डिस्पैच चैट", "Open Dispatch"),
                     onClick = onOpenDispatchTab
                 )
             }

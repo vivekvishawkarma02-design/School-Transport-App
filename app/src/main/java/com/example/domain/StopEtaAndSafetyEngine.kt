@@ -6,6 +6,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import com.example.ui.i18n.transportUiStr
+import com.example.ui.i18n.transportUiFmt
 
 enum class DelayReasonPreset(
     val minutes: Int,
@@ -40,9 +42,9 @@ data class PostTripSweepState(
         get() = completedCount == 4
 
     fun buildStamp(isHindi: Boolean): String = if (isComplete) {
-        if (isHindi) "पोस्ट-ट्रिप स्वीप सत्यापित (4/4)" else "Post-Trip Child Sweep Verified (4/4)"
+        transportUiStr(isHindi, "पोस्ट-ट्रिप स्वीप सत्यापित (4/4)", "Post-Trip Child Sweep Verified (4/4)")
     } else {
-        if (isHindi) "पोस्ट-ट्रिप स्वीप लंबित ($completedCount/4)" else "Post-Trip Child Sweep Pending ($completedCount/4)"
+        transportUiFmt(isHindi, "पोस्ट-ट्रिप स्वीप लंबित ({0}/4)", "Post-Trip Child Sweep Pending ({0}/4)", completedCount)
     }
 }
 
@@ -112,9 +114,9 @@ object StopEtaAndSafetyEngine {
     }
 
     fun formatEtaChip(minutes: Int, isHindi: Boolean): String = when {
-        minutes <= 0 -> if (isHindi) "पहुँचने वाला" else "Arriving"
-        minutes == 1 -> if (isHindi) "~1 मि." else "~1 min"
-        else -> if (isHindi) "~$minutes मि." else "~$minutes min"
+        minutes <= 0 -> transportUiStr(isHindi, "पहुँचने वाला", "Arriving")
+        minutes == 1 -> transportUiStr(isHindi, "~1 मि.", "~1 min")
+        else -> transportUiFmt(isHindi, "~{0} मि.", "~{0} min", minutes)
     }
 
     fun computeSafetyReadiness(

@@ -46,6 +46,7 @@ import com.example.domain.TransportParticleStyle
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import com.example.ui.i18n.transportUiStr
 
 @Composable
 fun TransportFeedbackBurstOverlay(
@@ -145,7 +146,7 @@ fun TransportSlideChatDrawerOverlay(
                             Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Rounded.Close, contentDescription = if (isHindi) "बंद करें" else "Close")
+                            Icon(Icons.Rounded.Close, contentDescription = transportUiStr(isHindi, "बंद करें", "Close"))
                         }
                     }
                     Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) { content() }

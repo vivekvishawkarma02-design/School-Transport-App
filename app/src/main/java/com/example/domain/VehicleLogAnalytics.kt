@@ -2,6 +2,7 @@ package com.example.domain
 
 import com.example.ui.design.UiPreferencesStore
 import java.util.Locale
+import com.example.ui.i18n.transportUiStr
 
 data class VehicleLogSummary(
     val totalFuelLitresOrRupees: Double = 0.0,
@@ -125,7 +126,7 @@ object VehicleLogAnalytics {
     ): String {
         val summary = summarize(entries)
         return buildString {
-            appendLine(if (isHindi) "=== वाहन खर्च सारांश ===" else "=== VEHICLE EXPENSE SUMMARY ===")
+            appendLine(transportUiStr(isHindi, "=== वाहन खर्च सारांश ===", "=== VEHICLE EXPENSE SUMMARY ==="))
             appendLine("${if (isHindi) "वाहन" else "Vehicle"}: ${busLabel.ifBlank { "School Shuttle" }}")
             appendLine("${if (isHindi) "प्रविष्टियाँ" else "Entries"}: ${entries.size} | ${if (isHindi) "दूरी अंतर" else "Km Span"}: ${summary.kmSpan} km")
             if (summary.totalFuelLitres > 0.0) {
@@ -155,7 +156,7 @@ object VehicleLogAnalytics {
     ): String {
         val summary = summarize(entries)
         return buildString {
-            appendLine(if (isHindi) "=== शिफ्ट हैंडओवर रिपोर्ट ===" else "=== SHIFT HANDOVER REPORT ===")
+            appendLine(transportUiStr(isHindi, "=== शिफ्ट हैंडओवर रिपोर्ट ===", "=== SHIFT HANDOVER REPORT ==="))
             appendLine("${if (isHindi) "वाहन" else "Vehicle"}: ${busLabel.ifBlank { "School Shuttle" }} (${if (isHindi) mode.labelHi else mode.labelEn})")
             if (startOdometerKm.isNotBlank()) {
                 appendLine("${if (isHindi) "प्रारंभिक ओडोमीटर" else "Pre-Trip Start Odometer"}: ${startOdometerKm.trim()} km")

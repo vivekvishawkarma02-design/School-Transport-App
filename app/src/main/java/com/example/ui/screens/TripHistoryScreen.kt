@@ -78,6 +78,8 @@ import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 import com.example.ui.mapTripHistoryState
 import com.example.ui.theme.LocalTransportColors
+import com.example.ui.i18n.transportUiStr
+import com.example.ui.i18n.transportUiFmt
 
 data class TripHistoryUiState(
     val trips: List<BusTripSummary> = emptyList(),
@@ -279,7 +281,7 @@ fun TripHistoryScreen(
                             ) {
                                 if (filteredTrips.isNotEmpty()) {
                                     SecondaryButton(
-                                        text = if (strings.isHindi) "ट्रिप रजिस्टर शेयर करें" else "Share Trip Register",
+                                        text = transportUiStr(strings.isHindi, "ट्रिप रजिस्टर शेयर करें", "Share Trip Register"),
                                         leadingIcon = Icons.Rounded.Share,
                                         onClick = {
                                             val exportText = buildString {
@@ -316,7 +318,7 @@ fun TripHistoryScreen(
                             EmptyState(
                                 icon = Icons.Rounded.History,
                                 title = strings.str(R.string.trip_history_empty_title),
-                                message = if (strings.isHindi) "चयनित शिफ्ट में कोई ट्रिप रिकॉर्ड नहीं है।" else "No trips logged in selected shift filter.",
+                                message = transportUiStr(strings.isHindi, "चयनित शिफ्ट में कोई ट्रिप रिकॉर्ड नहीं है।", "No trips logged in selected shift filter."),
                                 actionLabel = strings.str(R.string.filter_all),
                                 onAction = { selectedShiftFilter = "ALL" }
                             )
@@ -454,9 +456,9 @@ fun TripHistoryScreen(
                                     verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                                 ) {
                                     val endedLabel = when (trip.endedBy) {
-                                        TripEndedBy.DRIVER -> if (strings.isHindi) "ड्राइवर द्वारा समाप्त" else "Ended by Driver"
-                                        TripEndedBy.RECOVERY -> if (strings.isHindi) "रिकवरी समाप्ति" else "Recovered End"
-                                        TripEndedBy.AUTO_MAX_TIME -> if (strings.isHindi) "ऑटो समाप्त" else "Auto Ended"
+                                        TripEndedBy.DRIVER -> transportUiStr(strings.isHindi, "ड्राइवर द्वारा समाप्त", "Ended by Driver")
+                                        TripEndedBy.RECOVERY -> transportUiStr(strings.isHindi, "रिकवरी समाप्ति", "Recovered End")
+                                        TripEndedBy.AUTO_MAX_TIME -> transportUiStr(strings.isHindi, "ऑटो समाप्त", "Auto Ended")
                                     }
                                     StatusChip(
                                         text = endedLabel,
@@ -465,7 +467,7 @@ fun TripHistoryScreen(
                                     if (trip.boardedCount > 0) {
                                         val pct = ((trip.droppedCount * 100.0) / trip.boardedCount).toInt().coerceIn(0, 100)
                                         StatusChip(
-                                            text = if (strings.isHindi) "ड्रॉप $pct%" else "Drop $pct%",
+                                            text = transportUiFmt(strings.isHindi, "ड्रॉप {0}%", "Drop {0}%", pct),
                                             tone = if (pct == 100) StatusTone.INFO else StatusTone.NEUTRAL
                                         )
                                     }
@@ -630,11 +632,7 @@ fun TripHistoryDetailScreen(
                     val pendingSafetyCount = maxOf(trip.pendingDropCount, (trip.boardedCount - trip.droppedCount).coerceAtLeast(0))
                     if (pendingSafetyCount > 0 || trip.unmarkedCount > 0) {
                         StatusChip(
-                            text = if (strings.isHindi) {
-                                "सुरक्षा जाँच: $pendingSafetyCount ड्रॉप लंबित · ${trip.unmarkedCount} अचिह्नित"
-                            } else {
-                                "Safety Check: $pendingSafetyCount pending drop · ${trip.unmarkedCount} unmarked"
-                            },
+                            text = transportUiFmt(strings.isHindi, "सुरक्षा जाँच: {0} ड्रॉप लंबित · {1} अचिह्नित", "Safety Check: {0} pending drop · {1} unmarked", pendingSafetyCount, trip.unmarkedCount),
                             icon = Icons.Rounded.WarningAmber,
                             tone = StatusTone.ERROR,
                             modifier = Modifier.appTestTag("trip_history_detail_safety_alert")
@@ -669,7 +667,7 @@ fun TripHistoryDetailScreen(
                                     strings.str(R.string.trip_history_arrived_only, arrived)
                                 }
                                 val subParts = buildList {
-                                    planned?.let { add(if (strings.isHindi) "निर्धारित $it" else "Plan $it") }
+                                    planned?.let { add(transportUiFmt(strings.isHindi, "निर्धारित {0}", "Plan {0}", it)) }
                                     add(timingLine)
                                     if (dwellMins != null && dwellMins > 0) add("${dwellMins}m")
                                 }.joinToString(" · ")
@@ -700,13 +698,13 @@ fun TripHistoryDetailScreen(
                 }
                 InfoCard {
                     SecondaryButton(
-                        text = if (strings.isHindi) "ट्रिप रिपोर्ट शेयर करें" else "Share Trip Detail",
+                        text = transportUiStr(strings.isHindi, "ट्रिप रिपोर्ट शेयर करें", "Share Trip Detail"),
                         leadingIcon = Icons.Rounded.Share,
                         onClick = {
                             val endedText = when (trip.endedBy) {
-                                TripEndedBy.DRIVER -> if (strings.isHindi) "ड्राइवर द्वारा समाप्त" else "Ended by Driver"
-                                TripEndedBy.RECOVERY -> if (strings.isHindi) "रिकवरी समाप्ति" else "Recovered End"
-                                TripEndedBy.AUTO_MAX_TIME -> if (strings.isHindi) "ऑटो समाप्त" else "Auto Ended"
+                                TripEndedBy.DRIVER -> transportUiStr(strings.isHindi, "ड्राइवर द्वारा समाप्त", "Ended by Driver")
+                                TripEndedBy.RECOVERY -> transportUiStr(strings.isHindi, "रिकवरी समाप्ति", "Recovered End")
+                                TripEndedBy.AUTO_MAX_TIME -> transportUiStr(strings.isHindi, "ऑटो समाप्त", "Auto Ended")
                             }
                             val detailText = buildString {
                                 if (strings.isHindi) {
@@ -734,7 +732,7 @@ fun TripHistoryDetailScreen(
                             runCatching {
                                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, if (strings.isHindi) "ट्रिप रिपोर्ट - ${trip.date}" else "Trip Report - ${trip.date}")
+                                    putExtra(Intent.EXTRA_SUBJECT, transportUiFmt(strings.isHindi, "ट्रिप रिपोर्ट - {0}", "Trip Report - {0}", trip.date))
                                     putExtra(Intent.EXTRA_TEXT, detailText)
                                 }
                                 detailContext.startActivity(Intent.createChooser(sendIntent, null))

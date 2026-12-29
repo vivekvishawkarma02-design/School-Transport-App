@@ -315,12 +315,14 @@ private fun SchoolTransportRoot(
             }
         }
     }
+    val regionalCode by UiPreferencesStore.rememberRegionalLangCode(context)
+    val isDevanagari = isHindiLocale || regionalCode == "hi" || regionalCode == "mr"
     var vibrationEnabled by rememberVibrationEnabled(context)
     val feedbackController = rememberFeedbackController()
     var showGlobalReportDialog by remember { mutableStateOf(false) }
 
-    SchoolTransportTheme(themeMode = prefs.themeMode, isHindi = isHindiLocale) {
-        ProvideAppLanguage(language = prefs.language) {
+    SchoolTransportTheme(themeMode = prefs.themeMode, isHindi = isDevanagari) {
+        ProvideAppLanguage(language = prefs.language, regionalCode = regionalCode) {
             CompositionLocalProvider(
                 LocalFeedbackController provides feedbackController,
                 LocalVibrationEnabled provides vibrationEnabled,

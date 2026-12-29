@@ -25,6 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.LocalTransportArchPalette
+import com.example.ui.theme.LocalTransportArchSpec
+import com.example.ui.theme.transportButtonShape
 
 @Composable
 fun PrimaryButton(
@@ -39,12 +42,13 @@ fun PrimaryButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val minHeight = if (isGiant) DesignTouch.runningTripButtonHeight else DesignTouch.minTarget
+    val archSpec = LocalTransportArchSpec.current
 
     Button(
         onClick = onClick,
         enabled = enabled && !isLoading,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(DesignRadius.button),
+        shape = transportButtonShape(archSpec),
         colors = colors,
         contentPadding = PaddingValues(
             horizontal = DesignSpacing.lg,
@@ -92,12 +96,15 @@ fun SecondaryButton(
     val interactionSource = remember { MutableInteractionSource() }
     val minHeight = if (isGiant) DesignTouch.runningTripButtonHeight else DesignTouch.minTarget
 
+    val archSpec = LocalTransportArchSpec.current
+    val archPalette = LocalTransportArchPalette.current
+
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(DesignRadius.button),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shape = transportButtonShape(archSpec),
+        border = BorderStroke(archSpec.borderWidthDp.dp, archPalette.border),
         contentPadding = PaddingValues(horizontal = DesignSpacing.lg, vertical = DesignSpacing.sm),
         modifier = modifier
             .heightIn(min = minHeight)
@@ -142,7 +149,7 @@ fun TextActionButton(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(DesignRadius.button),
+        shape = transportButtonShape(LocalTransportArchSpec.current),
         colors = colors,
         contentPadding = PaddingValues(horizontal = DesignSpacing.md, vertical = DesignSpacing.sm),
         modifier = modifier

@@ -64,6 +64,8 @@ import com.example.ui.design.SecondaryButton
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 import kotlinx.coroutines.launch
+import com.example.ui.i18n.transportUiStr
+import com.example.ui.i18n.transportUiFmt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -155,11 +157,7 @@ fun StopDetailScreen(
                         )
                         if (stop.students.isNotEmpty()) {
                             StatusChip(
-                                text = if (strings.isHindi) {
-                                    "अभिभावक जुड़े: $linkedCount/${stop.students.size}"
-                                } else {
-                                    "Parent Linked: $linkedCount/${stop.students.size}"
-                                },
+                                text = transportUiFmt(strings.isHindi, "अभिभावक जुड़े: {0}/{1}", "Parent Linked: {0}/{1}", linkedCount, stop.students.size),
                                 icon = Icons.Rounded.PeopleOutline,
                                 tone = if (linkedCount == stop.students.size) StatusTone.SUCCESS else StatusTone.WARNING,
                                 modifier = Modifier.appTestTag("stop_linked_ratio_chip")
@@ -226,9 +224,9 @@ fun StopDetailScreen(
                     InfoCard {
                         StatusChip(
                             text = if (stop.hasCoordinates) {
-                                if (strings.isHindi) "GPS निर्देशांक उपलब्ध" else "GPS Mapped"
+                                transportUiStr(strings.isHindi, "GPS निर्देशांक उपलब्ध", "GPS Mapped")
                             } else {
-                                if (strings.isHindi) "GPS पिन लंबित" else "GPS Pin Pending"
+                                transportUiStr(strings.isHindi, "GPS पिन लंबित", "GPS Pin Pending")
                             },
                             tone = if (stop.hasCoordinates) StatusTone.SUCCESS else StatusTone.WARNING,
                             icon = Icons.Rounded.LocationOn,
@@ -239,7 +237,7 @@ fun StopDetailScreen(
                             verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                         ) {
                             SecondaryButton(
-                                text = if (strings.isHindi) "मैप में खोलें" else "Open in Maps",
+                                text = transportUiStr(strings.isHindi, "मैप में खोलें", "Open in Maps"),
                                 leadingIcon = Icons.Rounded.LocationOn,
                                 onClick = {
                                     val geoUri = if (stop.hasCoordinates) {
@@ -254,7 +252,7 @@ fun StopDetailScreen(
                                     }.getOrElse { false }
                                     if (!opened) {
                                         feedback?.showError(
-                                            if (strings.isHindi) "डिवाइस पर मैप्स ऐप उपलब्ध नहीं है।" else "No maps application available on device."
+                                            transportUiStr(strings.isHindi, "डिवाइस पर मैप्स ऐप उपलब्ध नहीं है।", "No maps application available on device.")
                                         )
                                     }
                                 },
@@ -271,7 +269,7 @@ fun StopDetailScreen(
                                 onClick = {
                                     if (isDemoMode || orgId.isBlank()) {
                                         feedback?.showSuccess(
-                                            if (strings.isHindi) "स्टॉप देरी सूचना तैयार (डेमो पूर्वावलोकन)।" else "Stop delay alert prepared (demo preview).",
+                                            transportUiStr(strings.isHindi, "स्टॉप देरी सूचना तैयार (डेमो पूर्वावलोकन)।", "Stop delay alert prepared (demo preview)."),
                                             isCritical = true
                                         )
                                     } else {
@@ -279,11 +277,7 @@ fun StopDetailScreen(
                                         coroutineScope.launch {
                                             val routeTag = busName.ifBlank { routeName.ifBlank { "Route" } }
                                             val stopLabel = stop.stopName.ifBlank { routeName }
-                                            val msg = if (strings.isHindi) {
-                                                "स्टॉप #${stop.order} ($stopLabel): ट्रैफिक के कारण बस लगभग 10 मिनट विलंब से चल रही है।"
-                                            } else {
-                                                "Stop #${stop.order} ($stopLabel): Bus holding ~10 mins due to traffic."
-                                            }
+                                            val msg = transportUiFmt(strings.isHindi, "स्टॉप #{0} ({1}): ट्रैफिक के कारण बस लगभग 10 मिनट विलंब से चल रही है।", "Stop #{0} ({1}): Bus holding ~10 mins due to traffic.", stop.order, stopLabel)
                                             val res = BusLiveRepository.publishDispatchMessage(
                                                 orgId = orgId,
                                                 routeTag = routeTag,
@@ -293,12 +287,12 @@ fun StopDetailScreen(
                                             isSendingDelay = false
                                             if (res.isSuccess) {
                                                 feedback?.showSuccess(
-                                                    if (strings.isHindi) "देरी सूचना स्कूल डेस्क को भेज दी गई।" else "Stop delay notice sent to school office.",
+                                                    transportUiStr(strings.isHindi, "देरी सूचना स्कूल डेस्क को भेज दी गई।", "Stop delay notice sent to school office."),
                                                     isCritical = true
                                                 )
                                             } else {
                                                 feedback?.showError(
-                                                    if (strings.isHindi) "सूचना भेजने में त्रुटि।" else "Could not send stop delay notice."
+                                                    transportUiStr(strings.isHindi, "सूचना भेजने में त्रुटि।", "Could not send stop delay notice.")
                                                 )
                                             }
                                         }
@@ -406,7 +400,7 @@ fun StudentReadOnlyCard(
                     }
                 } else {
                     Text(
-                        text = if (strings.isHindi) "माता-पिता ऐप लिंक उपलब्ध नहीं" else "Parent app link pending",
+                        text = transportUiStr(strings.isHindi, "माता-पिता ऐप लिंक उपलब्ध नहीं", "Parent app link pending"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,

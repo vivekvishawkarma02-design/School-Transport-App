@@ -116,6 +116,7 @@ import com.example.ui.design.TransportUiPattern
 import com.example.ui.design.UiPreferencesStore
 import com.example.ui.design.performLightHapticIfEnabled
 import kotlinx.coroutines.launch
+import com.example.ui.i18n.transportUiStr
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -247,7 +248,7 @@ fun SettingsScreen(
                             )
                         }
                         Text(
-                            text = if (strings.isHindi) "भाषा (सभी 13 भारतीय भाषाएँ)" else "Language (All 13 Indian Languages)",
+                            text = transportUiStr(strings.isHindi, "भाषा (सभी 13 भारतीय भाषाएँ)", "Language (All 13 Indian Languages)"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.semantics { heading() }
@@ -347,7 +348,7 @@ fun SettingsScreen(
                             mutableStateOf(UiPreferencesStore.isUiPatternOverridden(context))
                         }
                         Text(
-                            text = if (strings.isHindi) "सूट UI स्टाइल पैटर्न" else "Suite UI Pattern",
+                            text = transportUiStr(strings.isHindi, "सूट UI स्टाइल पैटर्न", "Suite UI Pattern"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.semantics { heading() }
@@ -396,38 +397,16 @@ fun SettingsScreen(
                                 )
                             }
                         }
-                        val patternShape = RoundedCornerShape(currentUiPattern.cardRadiusDp.dp)
-                        val patternBorder = BorderStroke(
-                            currentUiPattern.borderWidthDp.dp,
-                            androidx.compose.ui.graphics.Color(currentUiPattern.lightBorderHex)
+                        Text(
+                            text = if (strings.isHindi) currentUiPattern.subtitleHi else currentUiPattern.subtitleEn,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Surface(
-                            shape = patternShape,
-                            border = patternBorder,
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = if (strings.isHindi) {
-                                        "सक्रिय स्टाइल: ${currentUiPattern.labelHi}"
-                                    } else {
-                                        "Active Style: ${currentUiPattern.labelEn}"
-                                    },
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = if (strings.isHindi) currentUiPattern.subtitleHi else currentUiPattern.subtitleEn,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                        com.example.ui.theme.TransportPatternMiniMockup(
+                            pattern = currentUiPattern,
+                            darkMode = com.example.ui.theme.LocalTransportColors.current.isDark,
+                            isHindi = strings.isHindi
+                        )
                     }
                 }
             }
@@ -1332,7 +1311,7 @@ private fun buildFallbackSupportReport(
             sdkInt = Build.VERSION.SDK_INT,
             manufacturer = Build.MANUFACTURER,
             model = Build.MODEL,
-            languageCode = if (isHindi) "hi" else "en",
+            languageCode = transportUiStr(isHindi, "hi", "en"),
             isDemoMode = session.isDemoGuest || !config.useFirestoreDataSource,
             uidTail = session.uidTail,
             busCount = if (selectedBus != null) 1 else 0,

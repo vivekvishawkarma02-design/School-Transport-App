@@ -86,7 +86,14 @@ import com.example.ui.components.appTestTag
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 import com.example.ui.design.UiPreferencesStore
+import com.example.ui.theme.LocalTransportArchPalette
+import com.example.ui.theme.LocalTransportArchSpec
 import com.example.ui.theme.LocalTransportColors
+import com.example.ui.theme.TransportNavChrome
+import com.example.ui.theme.transportCardChrome
+import com.example.ui.theme.transportNavBarShape
+import com.example.ui.theme.transportNavIndicatorShape
+import com.example.ui.i18n.transportUiFmt
 
 enum class MainNavTab {
     HOME,
@@ -137,24 +144,31 @@ fun TransportFiveTabBottomBar(
 ) {
     val strings = LocalAppStrings.current
     val transportColors = LocalTransportColors.current
+    val archSpec = LocalTransportArchSpec.current
+    val archPalette = LocalTransportArchPalette.current
+    val isFloating = archSpec.floatingBottomBarPreferred
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = DesignSpacing.md, vertical = DesignSpacing.sm),
+            .padding(
+                horizontal = if (isFloating) DesignSpacing.md else 0.dp,
+                vertical = if (isFloating) DesignSpacing.sm else 0.dp
+            ),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = DesignTouch.maxContentWidth)
+                .then(if (isFloating) Modifier.transportCardChrome(archSpec, archPalette) else Modifier)
                 .appTestTag("floating_bottom_bar"),
-            shape = RoundedCornerShape(DesignRadius.floatingActionBar),
+            shape = transportNavBarShape(archSpec),
             color = transportColors.floatingBarSurface,
-            border = BorderStroke(1.dp, transportColors.floatingBarBorder),
-            tonalElevation = DesignElevation.level6,
-            shadowElevation = DesignElevation.level6
+            border = BorderStroke(archSpec.borderWidthDp.dp, transportColors.floatingBarBorder),
+            tonalElevation = if (isFloating && archSpec.offsetShadowDp == 0f) DesignElevation.level4 else DesignElevation.level0,
+            shadowElevation = if (isFloating && archSpec.offsetShadowDp == 0f) DesignElevation.level4 else DesignElevation.level0
         ) {
             Row(
                 modifier = Modifier
@@ -225,15 +239,22 @@ private fun FiveTabItem(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val transportColors = LocalTransportColors.current
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        Color.Transparent
+    val archSpec = LocalTransportArchSpec.current
+    val archPalette = LocalTransportArchPalette.current
+    val isUnderlineMode = archSpec.navChrome == TransportNavChrome.LEDGER_DOCK ||
+        archSpec.navChrome == TransportNavChrome.SWISS_RULE_BAR ||
+        archSpec.navChrome == TransportNavChrome.HORIZON_NOTCH_BAR ||
+        archSpec.navChrome == TransportNavChrome.FOLIO_TABS_BAR
+    val itemShape = transportNavIndicatorShape(archSpec)
+    val containerColor = when {
+        selected && isUnderlineMode -> archPalette.primary.copy(alpha = 0.12f)
+        selected -> archPalette.navIndicator
+        else -> Color.Transparent
     }
     val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
+        archPalette.onPrimaryContainer
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+        archPalette.textSecondary
     }
 
     val strings = LocalAppStrings.current
@@ -250,7 +271,7 @@ private fun FiveTabItem(
         modifier = modifier
             .heightIn(min = DesignTouch.minTarget)
             .pressScale(interactionSource)
-            .clip(RoundedCornerShape(DesignRadius.button))
+            .clip(itemShape)
             .selectable(
                 selected = selected,
                 interactionSource = interactionSource,
@@ -262,8 +283,11 @@ private fun FiveTabItem(
                 stateDescription = tabStateDesc
             }
             .appTestTag(testTag),
-        shape = RoundedCornerShape(DesignRadius.button),
-        color = containerColor
+        shape = itemShape,
+        color = containerColor,
+        border = if (selected && (archSpec.navChrome == TransportNavChrome.COMIC_POP_DOCK || archSpec.navChrome == TransportNavChrome.CYBER_HUD_BAR)) {
+            BorderStroke(1.5.dp, archPalette.border)
+        } else null
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp),
@@ -560,7 +584,7 @@ fun TripHubScreen(
                             tone = StatusTone.NEUTRAL
                         )
                         StatusChip(
-                            text = if (strings.isHindi) "GPS: $gpsCount/${allStops.size}" else "GPS: $gpsCount/${allStops.size}",
+                            text = transportUiFmt(strings.isHindi, "GPS: {0}/{1}", "GPS: {0}/{1}", gpsCount, allStops.size),
                             tone = if (gpsCount == allStops.size && allStops.isNotEmpty()) StatusTone.SUCCESS else StatusTone.WARNING
                         )
                     }

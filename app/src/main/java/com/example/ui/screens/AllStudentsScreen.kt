@@ -67,6 +67,8 @@ import com.example.ui.design.SecondaryButton
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 import com.example.ui.mapAllStudentsState
+import com.example.ui.i18n.transportUiStr
+import com.example.ui.i18n.transportUiFmt
 
 private data class StudentWithStopInfo(
     val student: BusStudent,
@@ -349,37 +351,33 @@ fun AllStudentsScreen(
                             verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                         ) {
                             StatusChip(
-                                text = if (strings.isHindi) "अभिभावक जुड़े: $linkedGuardiansCount" else "Parent Linked: $linkedGuardiansCount",
+                                text = transportUiFmt(strings.isHindi, "अभिभावक जुड़े: {0}", "Parent Linked: {0}", linkedGuardiansCount),
                                 tone = StatusTone.SUCCESS,
                                 modifier = Modifier.appTestTag("all_students_linked_count_chip")
                             )
                             StatusChip(
-                                text = if (strings.isHindi) "लिंक लंबित: $pendingGuardiansCount" else "Link Pending: $pendingGuardiansCount",
+                                text = transportUiFmt(strings.isHindi, "लिंक लंबित: {0}", "Link Pending: {0}", pendingGuardiansCount),
                                 tone = if (pendingGuardiansCount == 0) StatusTone.NEUTRAL else StatusTone.WARNING,
                                 modifier = Modifier.appTestTag("all_students_pending_count_chip")
                             )
                             SecondaryButton(
-                                text = if (strings.isHindi) "सूची शेयर करें" else "Share Roster",
+                                text = transportUiStr(strings.isHindi, "सूची शेयर करें", "Share Roster"),
                                 leadingIcon = Icons.Rounded.Share,
                                 onClick = {
                                     val sourceList = if (filtered.isNotEmpty()) filtered else allEntries
                                     val rosterText = buildString {
-                                        val titleLabel = if (strings.isHindi) "बस छात्र सूची" else "Bus Student Roster"
+                                        val titleLabel = transportUiStr(strings.isHindi, "बस छात्र सूची", "Bus Student Roster")
                                         appendLine("${selectedBus.busName.ifBlank { selectedBus.busNumber }} — $titleLabel (${sourceList.size}/${allEntries.size})")
                                         appendLine(
-                                            if (strings.isHindi) {
-                                                "अभिभावक ऐप लिंक: $linkedGuardiansCount | लंबित: $pendingGuardiansCount"
-                                            } else {
-                                                "Parent App Linked: $linkedGuardiansCount | Pending Link: $pendingGuardiansCount"
-                                            }
+                                            transportUiFmt(strings.isHindi, "अभिभावक ऐप लिंक: {0} | लंबित: {1}", "Parent App Linked: {0} | Pending Link: {1}", linkedGuardiansCount, pendingGuardiansCount)
                                         )
                                         appendLine("---")
                                         sourceList.take(120).forEachIndexed { idx, entry ->
                                             val st = entry.student
                                             val linkTag = if ((st.guardianCount ?: 0) > 0) {
-                                                if (strings.isHindi) "लिंक" else "Linked"
+                                                transportUiStr(strings.isHindi, "लिंक", "Linked")
                                             } else {
-                                                if (strings.isHindi) "लंबित" else "Pending"
+                                                transportUiStr(strings.isHindi, "लंबित", "Pending")
                                             }
                                             appendLine("${idx + 1}. ${st.childName} (${st.className}-${st.section}) · ${entry.stopInfo} [$linkTag]")
                                         }
@@ -453,7 +451,7 @@ fun AllStudentsScreen(
                                 onClick = { onlyLinkPending = !onlyLinkPending },
                                 label = {
                                     Text(
-                                        text = if (strings.isHindi) "लिंक लंबित" else "Link Pending",
+                                        text = transportUiStr(strings.isHindi, "लिंक लंबित", "Link Pending"),
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
