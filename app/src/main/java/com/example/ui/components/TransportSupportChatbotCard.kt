@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -313,10 +314,12 @@ fun TransportSupportChatbotCard(
                     .weight(1f)
                     .appTestTag("transport_faq_input")
             )
+            val sendShape = transportShapeFor(arch, arch.cornerButtonDp)
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .background(palette.primary, transportShapeFor(arch, arch.cornerButtonDp)),
+                    .clip(sendShape)
+                    .background(palette.primary, sendShape),
                 contentAlignment = Alignment.Center
             ) {
                 IconButton(

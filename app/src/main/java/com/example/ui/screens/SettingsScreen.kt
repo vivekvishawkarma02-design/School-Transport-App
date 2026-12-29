@@ -261,8 +261,6 @@ fun SettingsScreen(
                                 selected = prefs.language == AppLanguage.SYSTEM,
                                 onClick = {
                                     onSetLanguage(AppLanguage.SYSTEM)
-                                    selectedRegionalCode = "en"
-                                    UiPreferencesStore.setRegionalLangCode(context, "en")
                                 },
                                 label = { Text(strings.str(R.string.lang_system), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                 modifier = Modifier

@@ -219,14 +219,6 @@ fun RoutesSection(
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
         ) {
             StatusChip(
-                text = strings.str(R.string.stops_count_label, currentRoute.stops.size),
-                tone = StatusTone.INFO
-            )
-            StatusChip(
-                text = transportUiFmt(strings.isHindi, "GPS मैप्ड: {0}/{1}", "GPS Mapped: {0}/{1}", gpsReadyCount, currentRoute.stops.size),
-                tone = if (gpsReadyCount == currentRoute.stops.size && currentRoute.stops.isNotEmpty()) StatusTone.SUCCESS else StatusTone.WARNING
-            )
-            StatusChip(
                 text = strings.str(R.string.students_count_label, routeStudentsCount),
                 tone = StatusTone.NEUTRAL
             )
