@@ -682,7 +682,7 @@ fun LinkCheckScreen(
                     sdkInt = Build.VERSION.SDK_INT,
                     manufacturer = Build.MANUFACTURER,
                     model = Build.MODEL,
-                    languageCode = transportUiStr(strings.isHindi, "hi", "en"),
+                    languageCode = if (strings.isHindi) "hi" else "en",
                     isDemoMode = isDemoMode,
                     uidTail = session.uidTail,
                     busCount = dataState.buses.size,

@@ -323,7 +323,7 @@ fun BoardingScreen(
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Text(
-                                    text = if (strings.isHindi) state.activeUndo.labelHi else state.activeUndo.labelEn,
+                                    text = transportUiStr(strings.isHindi, state.activeUndo.labelHi, state.activeUndo.labelEn),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.inverseOnSurface,
                                     modifier = Modifier

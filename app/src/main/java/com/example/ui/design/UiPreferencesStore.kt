@@ -587,6 +587,14 @@ enum class TransportUiPattern(
     );
 
     companion object {
+        val flagshipPatterns: List<TransportUiPattern> = listOf(
+            AURORA_GLASS,
+            CLEAN_PAPER,
+            CLASSIC_SLATE,
+            MIDNIGHT_CYBER,
+            WARM_PARCHMENT
+        )
+
         fun fromWire(raw: String?): TransportUiPattern =
             entries.firstOrNull { it.wireValue.equals(raw?.trim(), ignoreCase = true) } ?: AURORA_GLASS
     }

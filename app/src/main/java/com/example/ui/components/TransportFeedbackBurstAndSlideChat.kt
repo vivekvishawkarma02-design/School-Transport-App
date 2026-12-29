@@ -101,7 +101,7 @@ fun TransportFeedbackBurstOverlay(
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp, start = 24.dp, end = 24.dp)
         ) {
             Text(
-                text = if (isHindi) effect.labelHi else effect.labelEn,
+                text = transportUiStr(isHindi, effect.labelHi, effect.labelEn),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,

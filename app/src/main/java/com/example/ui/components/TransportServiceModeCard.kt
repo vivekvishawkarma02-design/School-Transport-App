@@ -88,7 +88,7 @@ fun TransportServiceModeCard(
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = if (strings.isHindi) mode.labelHi else mode.labelEn,
+                        text = transportUiStr(strings.isHindi, mode.labelHi, mode.labelEn),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -121,7 +121,7 @@ fun TransportServiceModeCard(
                         ) {
                             Column(modifier = Modifier.padding(horizontal = DesignSpacing.sm, vertical = 6.dp)) {
                                 Text(
-                                    text = if (strings.isHindi) slot.slotLabelHi else slot.slotLabelEn,
+                                    text = transportUiStr(strings.isHindi, slot.slotLabelHi, slot.slotLabelEn),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface

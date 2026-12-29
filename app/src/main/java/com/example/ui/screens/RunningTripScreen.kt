@@ -493,7 +493,7 @@ fun RunningTripScreen(
                                         strings.str(R.string.trip_last_sent_pending)
                                     } else {
                                         "${strings.str(R.string.trip_last_sent_label)} ${
-                                            if (strings.isHindi) lastSentDisplay.formattedTextHi else lastSentDisplay.formattedTextEn
+                                            transportUiStr(strings.isHindi, lastSentDisplay.formattedTextHi, lastSentDisplay.formattedTextEn)
                                         }"
                                     },
                                     icon = Icons.Rounded.Schedule,

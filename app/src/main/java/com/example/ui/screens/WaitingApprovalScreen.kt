@@ -71,6 +71,7 @@ import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 import com.example.ui.design.TextActionButton
 import com.example.ui.theme.LocalTransportColors
+import com.example.ui.i18n.transportUiStr
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -217,7 +218,7 @@ fun WaitingApprovalScreen(
                             val submittedText = IstDateClassifier.formatLastUpdated(createdMs, nowMs)
                             InfoLine(
                                 label = strings.str(R.string.waiting_submitted_label),
-                                value = if (strings.isHindi) submittedText.formattedTextHi else submittedText.formattedTextEn
+                                value = transportUiStr(strings.isHindi, submittedText.formattedTextHi, submittedText.formattedTextEn)
                             )
                         }
                         val updatedMs = req.updatedAtMs
@@ -225,7 +226,7 @@ fun WaitingApprovalScreen(
                             val updatedText = IstDateClassifier.formatLastUpdated(updatedMs, nowMs)
                             InfoLine(
                                 label = strings.str(R.string.waiting_updated_label),
-                                value = if (strings.isHindi) updatedText.formattedTextHi else updatedText.formattedTextEn
+                                value = transportUiStr(strings.isHindi, updatedText.formattedTextHi, updatedText.formattedTextEn)
                             )
                         }
                     }

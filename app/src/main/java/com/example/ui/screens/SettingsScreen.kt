@@ -375,7 +375,7 @@ fun SettingsScreen(
                                     .chipA11y(!isUiPatternOverridden, selLabel, notSelLabel)
                                     .appTestTag("transport_ui_pattern_follow_school")
                             )
-                            TransportUiPattern.entries.forEach { pattern ->
+                            TransportUiPattern.flagshipPatterns.forEach { pattern ->
                                 val isSel = isUiPatternOverridden && currentUiPattern == pattern
                                 FilterChip(
                                     selected = isSel,
@@ -385,7 +385,7 @@ fun SettingsScreen(
                                     },
                                     label = {
                                         Text(
-                                            text = if (strings.isHindi) pattern.labelHi else pattern.labelEn,
+                                            text = transportUiStr(strings.isHindi, pattern.labelHi, pattern.labelEn),
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -398,7 +398,7 @@ fun SettingsScreen(
                             }
                         }
                         Text(
-                            text = if (strings.isHindi) currentUiPattern.subtitleHi else currentUiPattern.subtitleEn,
+                            text = transportUiStr(strings.isHindi, currentUiPattern.subtitleHi, currentUiPattern.subtitleEn),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -508,6 +508,11 @@ fun SettingsScreen(
             // 2. Help & Diagnostics
             item {
                 SectionHeader(title = strings.str(R.string.settings_section_help))
+            }
+            item {
+                com.example.ui.components.TransportSupportChatbotCard(
+                    isHindi = strings.isHindi
+                )
             }
             item {
                 InfoCard {
@@ -1159,12 +1164,12 @@ fun SettingsScreen(
             val failure = deletionState.failure
             AppDialog(onDismissRequest = onResetDeletionState) {
                 Text(
-                    text = if (strings.isHindi) failure.titleHi else failure.titleEn,
+                    text = transportUiStr(strings.isHindi, failure.titleHi, failure.titleEn),
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
-                    text = if (strings.isHindi) failure.messageHi else failure.messageEn,
+                    text = transportUiStr(strings.isHindi, failure.messageHi, failure.messageEn),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1311,7 +1316,7 @@ private fun buildFallbackSupportReport(
             sdkInt = Build.VERSION.SDK_INT,
             manufacturer = Build.MANUFACTURER,
             model = Build.MODEL,
-            languageCode = transportUiStr(isHindi, "hi", "en"),
+            languageCode = if (isHindi) "hi" else "en",
             isDemoMode = session.isDemoGuest || !config.useFirestoreDataSource,
             uidTail = session.uidTail,
             busCount = if (selectedBus != null) 1 else 0,

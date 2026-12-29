@@ -134,5 +134,14 @@ class TransportThemeArchitectureAndI18nTest {
             assertTrue("Expected non-blank translation for $lc", translated.isNotBlank())
             assertNotEquals("Expected localized text for $lc", "Close", translated)
         }
+        assertEquals(5, TransportUiPattern.flagshipPatterns.size)
+        all13Langs.forEach { lc ->
+            val reply = com.example.ui.components.TransportSupportChatbotEngine.reply("gps", lc, isHindi = lc == "hi")
+            assertTrue("Expected Transport chatbot reply for $lc", reply.isNotBlank())
+            if (lc != "en") {
+                val enReply = com.example.ui.components.TransportSupportChatbotEngine.reply("gps", "en", isHindi = false)
+                assertNotEquals("Expected localized Transport chatbot reply for $lc", enReply, reply)
+            }
+        }
     }
 }

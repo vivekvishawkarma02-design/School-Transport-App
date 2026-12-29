@@ -664,6 +664,13 @@ fun TransportPatternMiniMockup(
     val frameShape = transportCardShape(spec)
     val tileShape = transportShapeFor(spec, spec.cornerSmallDp)
     val navShape = transportNavIndicatorShape(spec)
+    val badgeLabel = when (spec.pattern) {
+        TransportUiPattern.CLEAN_PAPER -> "LEDGER"
+        TransportUiPattern.CLASSIC_SLATE -> "SWISS"
+        TransportUiPattern.MIDNIGHT_CYBER -> "HUD"
+        TransportUiPattern.WARM_PARCHMENT -> "FOLIO"
+        else -> "GLASS"
+    }
 
     Surface(
         shape = frameShape,
@@ -689,17 +696,18 @@ fun TransportPatternMiniMockup(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = if (isHindi) pattern.labelHi else pattern.labelEn,
+                    text = transportUiStr(isHindi, pattern.labelHi, pattern.labelEn),
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontFamily = if (spec.useSerifHeadings) FontFamily.Serif else DisplayFontFamily,
                         fontWeight = if (spec.heavyDisplayWeight) FontWeight.ExtraBold else FontWeight.Bold
                     ),
                     color = palette.textPrimary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = transportUiStr(isHindi, "सक्रिय", "LIVE"),
+                    text = badgeLabel,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = if (spec.useMonospaceMetrics) FontFamily.Monospace else BodyFontFamily
                     ),

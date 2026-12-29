@@ -325,8 +325,8 @@ fun HomeScreen(
                                     verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                                 ) {
                                     ErrorState(
-                                        title = if (strings.isHindi) failure.titleHi else failure.titleEn,
-                                        message = if (strings.isHindi) failure.messageHi else failure.messageEn,
+                                        title = transportUiStr(strings.isHindi, failure.titleHi, failure.titleEn),
+                                        message = transportUiStr(strings.isHindi, failure.messageHi, failure.messageEn),
                                         technicalCode = (screenState as? ScreenState.Error)?.shortCode
                                             ?: dataState.diagnostics.errorCode,
                                         onRetry = onRetry,

@@ -196,7 +196,7 @@ fun QuickDelayBroadcastCard(
                     },
                     label = {
                         Text(
-                            text = if (strings.isHindi) preset.labelHi else preset.labelEn,
+                            text = transportUiStr(strings.isHindi, preset.labelHi, preset.labelEn),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )

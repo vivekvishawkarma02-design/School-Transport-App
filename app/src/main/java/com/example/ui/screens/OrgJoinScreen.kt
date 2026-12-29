@@ -85,6 +85,7 @@ import com.example.ui.design.PrimaryButton
 import com.example.ui.design.ScreenScaffold
 import com.example.ui.design.SecondaryButton
 import com.example.ui.theme.LocalTransportColors
+import com.example.ui.i18n.transportUiStr
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -659,8 +660,8 @@ internal fun OrgJoinErrorBanner(
 ) {
     val strings = LocalAppStrings.current
     ErrorState(
-        title = if (strings.isHindi) failure.titleHi else failure.titleEn,
-        message = if (strings.isHindi) failure.messageHi else failure.messageEn,
+        title = transportUiStr(strings.isHindi, failure.titleHi, failure.titleEn),
+        message = transportUiStr(strings.isHindi, failure.messageHi, failure.messageEn),
         technicalCode = failure.diagnosticCode,
         modifier = Modifier.appTestTag(tag)
     )

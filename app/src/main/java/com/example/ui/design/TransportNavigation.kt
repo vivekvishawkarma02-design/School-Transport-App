@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
@@ -151,6 +152,7 @@ fun TransportFiveTabBottomBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (!isFloating) Modifier.background(archPalette.navBg) else Modifier)
             .navigationBarsPadding()
             .padding(
                 horizontal = if (isFloating) DesignSpacing.md else 0.dp,

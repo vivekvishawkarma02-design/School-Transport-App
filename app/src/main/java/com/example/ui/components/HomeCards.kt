@@ -73,6 +73,7 @@ import com.example.ui.design.StatCard
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 import com.example.ui.i18n.transportUiFmt
+import com.example.ui.i18n.transportUiStr
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -446,7 +447,7 @@ fun BusSummaryHeaderCard(
             )
             Text(
                 text = "${strings.str(R.string.last_updated_prefix)} ${
-                    if (strings.isHindi) lastUpdated.formattedTextHi else lastUpdated.formattedTextEn
+                    transportUiStr(strings.isHindi, lastUpdated.formattedTextHi, lastUpdated.formattedTextEn)
                 }",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
