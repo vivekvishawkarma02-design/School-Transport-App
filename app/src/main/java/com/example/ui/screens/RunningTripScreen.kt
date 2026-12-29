@@ -177,6 +177,7 @@ fun RunningTripScreen(
     var showEndConfirmDialog by remember { mutableStateOf(false) }
     var showEmergencyConfirmDialog by remember { mutableStateOf(false) }
     var isSendingEmergency by remember { mutableStateOf(false) }
+    var isSendingDelay by remember { mutableStateOf(false) }
 
     val startedAt = tripState.startedAtMs ?: nowMs
     val elapsedSec = ((nowMs - startedAt) / 1000L).coerceAtLeast(0L)
@@ -871,7 +872,7 @@ fun RunningTripScreen(
                     QuickDelayBroadcastCard(
                         stopsRemaining = stopsRemainingCount,
                         distanceKm = distanceKmEst,
-                        isBusy = isSendingEmergency,
+                        isBusy = isSendingDelay,
                         onSendPreset = { preset ->
                             val routeLabel = tripState.busName.ifBlank { tripState.busKey.ifBlank { "Bus" } }
                             val msg = preset.buildDispatchMessage(routeLabel, nextStop?.stopName ?: tripState.nearestStopName)
@@ -880,7 +881,7 @@ fun RunningTripScreen(
                                     transportUiFmt(strings.isHindi, "देरी सूचना तैयार (डेमो): +{0} मि.", "Delay update logged (demo): +{0} min", preset.minutes)
                                 )
                             } else {
-                                isSendingEmergency = true
+                                isSendingDelay = true
                                 coroutineScope.launch {
                                     val result = BusLiveRepository.publishDispatchMessage(
                                         orgId = tripState.orgId,
@@ -888,7 +889,7 @@ fun RunningTripScreen(
                                         driverName = "Driver ${tripState.driverUid.takeLast(5)}".trim(),
                                         message = msg
                                     )
-                                    isSendingEmergency = false
+                                    isSendingDelay = false
                                     if (result.isSuccess) {
                                         feedbackController?.showSuccess(
                                             transportUiFmt(strings.isHindi, "देरी सूचना स्कूल डेस्क को भेजी गई।", "Delay alert (+{0} min) sent to School Office.", preset.minutes)

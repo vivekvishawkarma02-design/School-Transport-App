@@ -302,7 +302,9 @@ fun DriverVehicleLogSheet(
                             runCatching { context.startActivity(Intent.createChooser(intent, strings.str(R.string.vehicle_log_share))) }
                         },
                         leadingIcon = Icons.Rounded.Share,
-                        modifier = Modifier.appTestTag("driver_log_share_button")
+                        modifier = Modifier
+                            .weight(1f)
+                            .appTestTag("driver_log_share_button")
                     )
                 }
             }
@@ -357,21 +359,13 @@ fun DriverVehicleLogSheet(
                 ) {
                     if (analytics.totalFuelLitres > 0.0) {
                         StatusChip(
-                            text = if (strings.isHindi) {
-                                "ईंधन: ${String.format(Locale.US, "%.1f", analytics.totalFuelLitres)} ली"
-                            } else {
-                                "Fuel: ${String.format(Locale.US, "%.1f", analytics.totalFuelLitres)} L"
-                            },
+                            text = transportUiFmt(strings.isHindi, "ईंधन: {0} ली", "Fuel: {0} L", String.format(Locale.US, "%.1f", analytics.totalFuelLitres)),
                             tone = StatusTone.INFO
                         )
                     }
                     if (analytics.totalFuelRupees > 0.0) {
                         StatusChip(
-                            text = if (strings.isHindi) {
-                                "ईंधन खर्च: ₹${String.format(Locale.US, "%.0f", analytics.totalFuelRupees)}"
-                            } else {
-                                "Fuel Cost: ₹${String.format(Locale.US, "%.0f", analytics.totalFuelRupees)}"
-                            },
+                            text = transportUiFmt(strings.isHindi, "ईंधन खर्च: ₹{0}", "Fuel Cost: ₹{0}", String.format(Locale.US, "%.0f", analytics.totalFuelRupees)),
                             tone = StatusTone.INFO
                         )
                     }
@@ -383,31 +377,19 @@ fun DriverVehicleLogSheet(
                     }
                     analytics.estimatedKmPerLitre?.let { eff ->
                         StatusChip(
-                            text = if (strings.isHindi) {
-                                "माइलेज: ${String.format(Locale.US, "%.2f", eff)} किमी/ली"
-                            } else {
-                                "Mileage: ${String.format(Locale.US, "%.2f", eff)} km/L"
-                            },
+                            text = transportUiFmt(strings.isHindi, "माइलेज: {0} किमी/ली", "Mileage: {0} km/L", String.format(Locale.US, "%.2f", eff)),
                             tone = StatusTone.SUCCESS
                         )
                     }
                     if (analytics.maintenanceTotal > 0.0) {
                         StatusChip(
-                            text = if (strings.isHindi) {
-                                "मरम्मत: ₹${String.format(Locale.US, "%.0f", analytics.maintenanceTotal)}"
-                            } else {
-                                "Maint: ₹${String.format(Locale.US, "%.0f", analytics.maintenanceTotal)}"
-                            },
+                            text = transportUiFmt(strings.isHindi, "मरम्मत: ₹{0}", "Maint: ₹{0}", String.format(Locale.US, "%.0f", analytics.maintenanceTotal)),
                             tone = StatusTone.WARNING
                         )
                     }
                     if (analytics.tollTotal > 0.0) {
                         StatusChip(
-                            text = if (strings.isHindi) {
-                                "टोल: ₹${String.format(Locale.US, "%.0f", analytics.tollTotal)}"
-                            } else {
-                                "Toll: ₹${String.format(Locale.US, "%.0f", analytics.tollTotal)}"
-                            },
+                            text = transportUiFmt(strings.isHindi, "टोल: ₹{0}", "Toll: ₹{0}", String.format(Locale.US, "%.0f", analytics.tollTotal)),
                             tone = StatusTone.NEUTRAL
                         )
                     }

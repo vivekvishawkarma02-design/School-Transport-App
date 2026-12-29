@@ -105,9 +105,9 @@ fun TransportBackdrop(
     val tintColor = if (!uiPattern.isGlass && uiPattern == com.example.ui.design.TransportUiPattern.CLEAN_PAPER) {
         Color.Transparent
     } else {
-        androidx.compose.ui.graphics.Color(
-            if (transportColors.isDark) uiPattern.darkPrimaryHex else uiPattern.lightPrimaryHex
-        ).copy(alpha = if (transportColors.isDark) 0.08f else 0.04f)
+        com.example.ui.theme.LocalTransportArchPalette.current.primary.copy(
+            alpha = if (transportColors.isDark) 0.08f else 0.04f
+        )
     }
     Box(
         modifier = modifier
@@ -124,31 +124,13 @@ fun TransportCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val transportColors = LocalTransportColors.current
-    val uiPattern = com.example.ui.theme.LocalTransportUiPattern.current
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(uiPattern.cardRadiusDp.dp)
-    val borderWidth = uiPattern.borderWidthDp.dp
-    val cardModifier = modifier
-        .fillMaxWidth()
-        .widthIn(max = 600.dp)
-        .let { m ->
-            if (onClick != null) m.clip(shape).clickable(role = Role.Button, onClick = onClick) else m
-        }
-
-    Surface(
-        modifier = cardModifier,
-        shape = shape,
-        color = transportColors.cardSurface,
-        border = BorderStroke(borderWidth, transportColors.cardBorder),
-        tonalElevation = if (transportColors.useLiquidGlass) 2.dp else 1.dp,
-        shadowElevation = if (transportColors.useLiquidGlass && uiPattern == com.example.ui.design.TransportUiPattern.AURORA_GLASS) 4.dp else 1.dp
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = content
-        )
-    }
+    com.example.ui.design.InfoCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 600.dp),
+        onClick = onClick,
+        content = content
+    )
 }
 
 @Composable

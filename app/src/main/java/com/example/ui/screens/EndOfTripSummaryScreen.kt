@@ -271,6 +271,16 @@ fun EndOfTripSummaryScreen(
 
             item {
                 InfoCard {
+                    val shiftLabel = if (summary.shift == RouteShift.EVENING) {
+                        strings.str(R.string.shift_evening)
+                    } else {
+                        strings.str(R.string.shift_morning)
+                    }
+                    val endedByLabel = when (summary.endedBy) {
+                        TripEndedBy.DRIVER -> strings.str(R.string.trip_summary_ended_by_driver)
+                        TripEndedBy.AUTO_MAX_TIME -> strings.str(R.string.trip_summary_ended_by_auto)
+                        TripEndedBy.RECOVERY -> strings.str(R.string.trip_summary_ended_by_recovery)
+                    }
                     val shareTripReport = remember(summary, busName, shiftLabel, endedByLabel, stopNamesByOrder, sweepState, strings.isHindi) {
                         buildString {
                             appendLine(

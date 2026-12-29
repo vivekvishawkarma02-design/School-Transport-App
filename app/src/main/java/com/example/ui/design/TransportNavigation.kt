@@ -2,6 +2,7 @@ package com.example.ui.design
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import com.example.ui.i18n.transportUiStr
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -314,14 +315,13 @@ private fun FiveTabItem(
                 }
             }
             Spacer(modifier = Modifier.height(2.dp))
-            val allowTwoLineLabels = LocalDensity.current.fontScale >= 1.3f
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = contentColor,
-                maxLines = if (allowTwoLineLabels) 2 else 1,
-                softWrap = allowTwoLineLabels,
+                maxLines = 2,
+                softWrap = true,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
@@ -465,7 +465,7 @@ fun TripHubScreen(
                     val isOtherTripActive = tripState.isTripActiveOrStarting && tripState.busKey != selectedBus.busKey
                     val isManualMode = planGatingEnabled && resolvedPlan.tripMode == TripMode.MANUAL
                     val disabledReason = when {
-                        !isLinkedDriver -> strings.str(R.string.trip_disabled_inactive)
+                        !isLinkedDriver -> transportUiStr(strings.isHindi, "आप इस बस के लिए असाइन नहीं हैं।", "You are not assigned to this bus.")
                         selectedBus.status != BusStatus.ACTIVE -> strings.str(R.string.trip_disabled_inactive)
                         !selectedBus.hasAnyStops -> strings.str(R.string.trip_disabled_no_stops)
                         !isManualMode && !isDemoSource && !isNetworkOnline -> strings.str(R.string.trip_disabled_offline)
