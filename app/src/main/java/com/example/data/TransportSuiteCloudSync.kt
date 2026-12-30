@@ -69,13 +69,15 @@ object TransportSuiteCloudSync {
         }
     }
 
-    private fun dbOrNull(): FirebaseFirestore? = runCatching {
-        FirebaseFirestore.getInstance()
-    }.getOrNull()
+    private fun dbOrNull(context: android.content.Context?): FirebaseFirestore? = if (context != null) {
+        FirebaseRuntime.firestoreOrNull(context)
+    } else {
+        runCatching { FirebaseFirestore.getInstance() }.getOrNull()
+    }
 
-    suspend fun fetchSuitePolicy(orgId: String): Result<TransportSyncedPolicy> {
+    suspend fun fetchSuitePolicy(orgId: String, context: android.content.Context? = null): Result<TransportSyncedPolicy> {
         if (orgId.isBlank()) return Result.success(TransportSyncedPolicy())
-        val db = dbOrNull() ?: return Result.failure(IllegalStateException("offline"))
+        val db = dbOrNull(context) ?: return Result.failure(IllegalStateException("offline"))
         return suspendCancellableCoroutine { cont ->
             db.collection("organisations").document(orgId)
                 .collection("suitePolicies").document("default")
@@ -102,9 +104,9 @@ object TransportSuiteCloudSync {
         }
     }
 
-    suspend fun fetchDriverChecklists(orgId: String): Result<List<TransportChecklistResource>> {
+    suspend fun fetchDriverChecklists(orgId: String, context: android.content.Context? = null): Result<List<TransportChecklistResource>> {
         if (orgId.isBlank()) return Result.success(emptyList())
-        val db = dbOrNull() ?: return Result.failure(IllegalStateException("offline"))
+        val db = dbOrNull(context) ?: return Result.failure(IllegalStateException("offline"))
         return suspendCancellableCoroutine { cont ->
             db.collection("organisations").document(orgId)
                 .collection("studyResources")
@@ -140,9 +142,9 @@ object TransportSuiteCloudSync {
         }
     }
 
-    suspend fun fetchDispatchMessages(orgId: String): Result<List<TransportDispatchMessage>> {
+    suspend fun fetchDispatchMessages(orgId: String, context: android.content.Context? = null): Result<List<TransportDispatchMessage>> {
         if (orgId.isBlank()) return Result.success(emptyList())
-        val db = dbOrNull() ?: return Result.failure(IllegalStateException("offline"))
+        val db = dbOrNull(context) ?: return Result.failure(IllegalStateException("offline"))
         return suspendCancellableCoroutine { cont ->
             db.collection("organisations").document(orgId)
                 .collection("communityPosts")
@@ -172,9 +174,9 @@ object TransportSuiteCloudSync {
         }
     }
 
-    suspend fun fetchActiveVideoRooms(orgId: String): Result<List<TransportVideoRoom>> {
+    suspend fun fetchActiveVideoRooms(orgId: String, context: android.content.Context? = null): Result<List<TransportVideoRoom>> {
         if (orgId.isBlank()) return Result.success(emptyList())
-        val db = dbOrNull() ?: return Result.failure(IllegalStateException("offline"))
+        val db = dbOrNull(context) ?: return Result.failure(IllegalStateException("offline"))
         return suspendCancellableCoroutine { cont ->
             db.collection("organisations").document(orgId)
                 .collection("videoRooms")
@@ -211,13 +213,14 @@ object TransportSuiteCloudSync {
     suspend fun fetchSyncedServiceMode(
         orgId: String,
         schoolId: String,
-        fallbackBus: BusSummary? = null
+        fallbackBus: BusSummary? = null,
+        context: android.content.Context? = null
     ): Result<TransportServiceMode> {
         val fallbackMode = TransportServiceModeResolver.inferFromBusSummary(fallbackBus)
         if (orgId.isBlank() || schoolId.isBlank()) {
             return Result.success(fallbackMode)
         }
-        val db = dbOrNull() ?: return Result.success(fallbackMode)
+        val db = dbOrNull(context) ?: return Result.success(fallbackMode)
         return suspendCancellableCoroutine { cont ->
             db.collection("organisations").document(orgId)
                 .collection("schools").document(schoolId)

@@ -151,12 +151,12 @@ fun DriverOfflineGameAndCommunitySheet(
     LaunchedEffect(orgId, isDemoMode) {
         if (!isDemoMode && orgId.isNotBlank()) {
             var firstErr: String? = null
-            TransportSuiteCloudSync.fetchSuitePolicy(orgId).onSuccess { remote ->
+            TransportSuiteCloudSync.fetchSuitePolicy(orgId, context).onSuccess { remote ->
                 policy = remote
                 UiPreferencesStore.setSchoolDefaultUiPattern(context, TransportUiPattern.fromWire(remote.uiPattern))
             }.onFailure { if (firstErr == null) firstErr = it.message }
             policyLoaded = true
-            TransportSuiteCloudSync.fetchDriverChecklists(orgId).onSuccess { remoteLists ->
+            TransportSuiteCloudSync.fetchDriverChecklists(orgId, context).onSuccess { remoteLists ->
                 val circulars = remoteLists.filter {
                     it.kind.equals("CIRCULAR", ignoreCase = true) ||
                         it.kind.equals("STUDY_CARD", ignoreCase = true)
@@ -168,10 +168,10 @@ fun DriverOfflineGameAndCommunitySheet(
                 }
                 if (onlyChecklists.isNotEmpty()) checklists = onlyChecklists
             }.onFailure { if (firstErr == null) firstErr = it.message }
-            TransportSuiteCloudSync.fetchDispatchMessages(orgId).onSuccess { remoteMsgs ->
+            TransportSuiteCloudSync.fetchDispatchMessages(orgId, context).onSuccess { remoteMsgs ->
                 dispatchMessages = remoteMsgs
             }.onFailure { if (firstErr == null) firstErr = it.message }
-            TransportSuiteCloudSync.fetchActiveVideoRooms(orgId).onSuccess { remoteRooms ->
+            TransportSuiteCloudSync.fetchActiveVideoRooms(orgId, context).onSuccess { remoteRooms ->
                 videoRooms = remoteRooms
             }.onFailure { if (firstErr == null) firstErr = it.message }
             if (firstErr != null) {
@@ -346,7 +346,7 @@ fun DriverOfflineGameAndCommunitySheet(
                                         )
                                         if (!isDemoMode && orgId.isNotBlank()) {
                                             coroutineScope.launch {
-                                                BusLiveRepository.publishDispatchMessage(orgId, routeLabel, driverDisplayName, quick)
+                                                BusLiveRepository.publishDispatchMessage(orgId, routeLabel, driverDisplayName, quick, context)
                                                     .onSuccess {
                                                         dispatchMessages = listOf(localMsg) + dispatchMessages
                                                         syncNotice = StatusTone.SUCCESS to transportUiStr(strings.isHindi, "अपडेट स्कूल डेस्क को भेजा गया।", "Dispatch alert sent!")
@@ -421,7 +421,7 @@ fun DriverOfflineGameAndCommunitySheet(
                                         isSendingDispatch = true
                                         coroutineScope.launch {
                                             try {
-                                                BusLiveRepository.publishDispatchMessage(orgId, routeLabel, driverDisplayName, body)
+                                                BusLiveRepository.publishDispatchMessage(orgId, routeLabel, driverDisplayName, body, context)
                                                     .onSuccess {
                                                         dispatchMessages = listOf(localMsg) + dispatchMessages
                                                         msgDraft = ""

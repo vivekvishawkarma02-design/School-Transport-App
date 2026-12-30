@@ -18,6 +18,9 @@ concurrency:
   group: release-aab-${{ github.ref }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   release-aab:
     runs-on: ubuntu-latest
@@ -98,7 +101,7 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           echo "wrote_google_services=false" >> "$GITHUB_OUTPUT"
-          printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+          printf '%s' "$UPLOAD_KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
           ALIAS="${KEY_ALIAS:-upload}"
           if [ "$ALIAS" != "upload" ]; then
             keytool -changealias \
@@ -112,7 +115,7 @@ jobs:
             -keystore "$RUNNER_TEMP/upload-keystore.jks" \
             -storepass:env STORE_PASSWORD \
             -alias "upload" | grep -E '^[[:space:]]*(SHA1|SHA256):' | sed 's/^[[:space:]]*//'
-          if printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q '^{'; then
+          if printf '%s' "$GOOGLE_SERVICES_JSON" | grep -Eq '^[[:space:]]*\{'; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           else
             printf '%s' "$GOOGLE_SERVICES_JSON" | base64 -d > app/google-services.json
@@ -155,7 +158,9 @@ jobs:
             echo "::error::Signed AAB not found at $AAB"
             exit 1
           fi
-          verify_out="$(jarsigner -verify -verbose -certs "$AAB")"
+          set +e
+          verify_out="$(jarsigner -verify -verbose -certs "$AAB" 2>&1)"
+          set -e
           if ! printf '%s\n' "$verify_out" | grep -q 'jar verified\.'; then
             printf '%s\n' "$verify_out" | tail -n 30
             echo "::error::jarsigner verification failed for $AAB"

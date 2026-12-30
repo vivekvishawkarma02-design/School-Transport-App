@@ -524,14 +524,18 @@ class BusLiveRepository(
             orgId: String,
             routeTag: String,
             driverName: String,
-            message: String
+            message: String,
+            context: android.content.Context? = null
         ): Result<String> {
             val uid = runCatching { FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }.getOrDefault("")
             if (orgId.isBlank() || uid.isBlank()) {
                 return Result.failure(IllegalStateException("Sign in required"))
             }
-            val db = runCatching { FirebaseFirestore.getInstance() }.getOrNull()
-                ?: return Result.failure(IllegalStateException("offline"))
+            val db = if (context != null) {
+                FirebaseRuntime.firestoreOrNull(context)
+            } else {
+                runCatching { FirebaseFirestore.getInstance() }.getOrNull()
+            } ?: return Result.failure(IllegalStateException("offline"))
             val cleanMsg = message.trim().take(800)
             if (cleanMsg.isBlank()) return Result.failure(IllegalArgumentException("Empty message"))
             val col = db.collection("organisations").document(orgId).collection("communityPosts")

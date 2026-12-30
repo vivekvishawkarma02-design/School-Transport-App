@@ -53,6 +53,7 @@ import com.example.ui.components.appTestTag
 import com.example.ui.design.DesignRadius
 import com.example.ui.design.DesignSpacing
 import com.example.ui.design.DesignTouch
+import com.example.ui.i18n.transportUiStr
 import com.example.ui.design.ErrorState
 import com.example.ui.design.InfoCard
 import com.example.ui.design.PrimaryButton

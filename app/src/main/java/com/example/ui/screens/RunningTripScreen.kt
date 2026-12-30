@@ -888,7 +888,8 @@ fun RunningTripScreen(
                                         orgId = tripState.orgId,
                                         routeTag = routeLabel,
                                         driverName = driverDisplayName.ifBlank { "Driver ${tripState.driverUid.takeLast(5)}".trim() },
-                                        message = msg
+                                        message = msg,
+                                        context = context
                                     )
                                     isSendingDelay = false
                                     if (result.isSuccess) {
@@ -1061,7 +1062,8 @@ fun RunningTripScreen(
                             orgId = tripState.orgId,
                             routeTag = routeLabel,
                             driverName = driverDisplayName.ifBlank { "Driver ${tripState.driverUid.takeLast(5)}".trim() },
-                            message = "URGENT BREAKDOWN / EMERGENCY ALERT on $routeLabel (${tripState.shift.name}).$stopHint Please contact driver or dispatch backup."
+                            message = "URGENT BREAKDOWN / EMERGENCY ALERT on $routeLabel (${tripState.shift.name}).$stopHint Please contact driver or dispatch backup.",
+                            context = context
                         )
                         isSendingEmergency = false
                         if (result.isSuccess) {

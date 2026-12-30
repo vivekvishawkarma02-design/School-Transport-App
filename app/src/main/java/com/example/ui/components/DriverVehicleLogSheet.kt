@@ -558,7 +558,8 @@ fun DriverVehicleLogSheet(
                                         orgId = orgId,
                                         routeTag = busLabel.ifBlank { "Bus" },
                                         driverName = driverDisplayName,
-                                        message = summaryMsg
+                                        message = summaryMsg,
+                                        context = context
                                     ).onSuccess {
                                         dispatchSyncedStatus = StatusTone.SUCCESS to transportUiStr(strings.isHindi, "स्कूल डेस्क को भेजा गया।", "Sent to School Dispatch!")
                                     }.onFailure { err ->

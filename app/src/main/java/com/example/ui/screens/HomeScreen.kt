@@ -161,21 +161,22 @@ fun HomeScreen(
     val showDemo = isDemoSource || dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO
     LaunchedEffect(activeOrgId, selectedBus?.schoolId, isNetworkOnline, showDemo) {
         if (!showDemo && activeOrgId.isNotBlank() && isNetworkOnline) {
-            TransportSuiteCloudSync.fetchSuitePolicy(activeOrgId).onSuccess { remote ->
+            TransportSuiteCloudSync.fetchSuitePolicy(activeOrgId, context).onSuccess { remote ->
                 syncedPolicy = remote
                 UiPreferencesStore.setSchoolDefaultUiPattern(context, TransportUiPattern.fromWire(remote.uiPattern))
             }
             TransportSuiteCloudSync.fetchSyncedServiceMode(
                 orgId = activeOrgId,
                 schoolId = selectedBus?.schoolId.orEmpty(),
-                fallbackBus = selectedBus
+                fallbackBus = selectedBus,
+                context = context
             ).onSuccess { resolvedMode ->
                 UiPreferencesStore.setTransportServiceMode(context, resolvedMode)
             }
-            TransportSuiteCloudSync.fetchDriverChecklists(activeOrgId).onSuccess { list ->
+            TransportSuiteCloudSync.fetchDriverChecklists(activeOrgId, context).onSuccess { list ->
                 syncedChecklists = list
             }
-            TransportSuiteCloudSync.fetchDispatchMessages(activeOrgId).onSuccess { msgs ->
+            TransportSuiteCloudSync.fetchDispatchMessages(activeOrgId, context).onSuccess { msgs ->
                 syncedDispatch = msgs
             }
         }
