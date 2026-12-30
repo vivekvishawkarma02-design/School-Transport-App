@@ -507,12 +507,34 @@ fun DriverVehicleLogSheet(
                         leadingIcon = Icons.Rounded.Share,
                         onClick = {
                             val csv = VehicleLogAnalytics.buildCsvReport(busLabel, entries)
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/csv"
-                                putExtra(Intent.EXTRA_SUBJECT, "$busLabel Vehicle Log CSV")
-                                putExtra(Intent.EXTRA_TEXT, csv)
+                            val intent = runCatching {
+                                val dir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+                                val safeName = busLabel.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').ifBlank { "vehicle" }
+                                val file = java.io.File(dir, "${safeName}_vehicle_log.csv")
+                                file.writeText(csv, Charsets.UTF_8)
+                                val uri = androidx.core.content.FileProvider.getUriForFile(
+                                    context,
+                                    "${context.packageName}.fileprovider",
+                                    file
+                                )
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/csv"
+                                    putExtra(Intent.EXTRA_SUBJECT, "$busLabel Vehicle Log CSV")
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    clipData = android.content.ClipData.newRawUri("Vehicle Log CSV", uri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                            }.getOrElse {
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/csv"
+                                    putExtra(Intent.EXTRA_SUBJECT, "$busLabel Vehicle Log CSV")
+                                    putExtra(Intent.EXTRA_TEXT, csv)
+                                }
                             }
                             runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+                                .onFailure {
+                                    dispatchSyncedStatus = StatusTone.ERROR to transportUiStr(strings.isHindi, "शेयर ऐप उपलब्ध नहीं है।", "No app available to share CSV.")
+                                }
                         },
                         modifier = Modifier
                             .fillMaxWidth()

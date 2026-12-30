@@ -136,6 +136,12 @@ jobs:
             echo "::warning::इस build की signing key स्थायी नहीं है; update-install और Firebase SHA मेल नहीं खाएँगे"
           fi
 
+      - name: Check Kotlin Imports
+        run: |
+          if [ -f scripts/check-kotlin-imports.mjs ]; then
+            node scripts/check-kotlin-imports.mjs
+          fi
+
       - name: Build Debug APK
         env:
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
