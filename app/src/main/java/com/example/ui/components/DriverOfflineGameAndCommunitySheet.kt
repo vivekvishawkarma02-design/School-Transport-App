@@ -76,6 +76,7 @@ fun DriverOfflineGameAndCommunitySheet(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val driverDisplayName = com.example.ui.design.LocalDriverDisplayName.current.ifBlank { "Driver" }
     val coroutineScope = rememberCoroutineScope()
     var policy by remember(orgId) { mutableStateOf(TransportSyncedPolicy()) }
     var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(1, 4)) }
@@ -333,7 +334,7 @@ fun DriverOfflineGameAndCommunitySheet(
                                         val localMsg = com.example.data.TransportDispatchMessage(
                                             id = msgId,
                                             channel = "transport",
-                                            authorName = "Driver",
+                                            authorName = driverDisplayName,
                                             authorRole = "Driver",
                                             groupTag = routeLabel,
                                             message = quick,
@@ -341,7 +342,7 @@ fun DriverOfflineGameAndCommunitySheet(
                                         )
                                         if (!isDemoMode && orgId.isNotBlank()) {
                                             coroutineScope.launch {
-                                                BusLiveRepository.publishDispatchMessage(orgId, routeLabel, "Driver", quick)
+                                                BusLiveRepository.publishDispatchMessage(orgId, routeLabel, driverDisplayName, quick)
                                                     .onSuccess {
                                                         dispatchMessages = listOf(localMsg) + dispatchMessages
                                                         syncNotice = StatusTone.SUCCESS to transportUiStr(strings.isHindi, "अपडेट स्कूल डेस्क को भेजा गया।", "Dispatch alert sent!")
@@ -405,7 +406,7 @@ fun DriverOfflineGameAndCommunitySheet(
                                     val localMsg = com.example.data.TransportDispatchMessage(
                                         id = "d_${System.currentTimeMillis()}",
                                         channel = "transport",
-                                        authorName = "Driver",
+                                        authorName = driverDisplayName,
                                         authorRole = "Driver",
                                         groupTag = routeLabel,
                                         message = body,
@@ -413,7 +414,7 @@ fun DriverOfflineGameAndCommunitySheet(
                                     )
                                     if (!isDemoMode && orgId.isNotBlank()) {
                                         coroutineScope.launch {
-                                            BusLiveRepository.publishDispatchMessage(orgId, routeLabel, "Driver", body)
+                                            BusLiveRepository.publishDispatchMessage(orgId, routeLabel, driverDisplayName, body)
                                                 .onSuccess {
                                                     dispatchMessages = listOf(localMsg) + dispatchMessages
                                                     msgDraft = ""

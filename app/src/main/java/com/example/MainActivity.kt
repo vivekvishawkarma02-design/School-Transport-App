@@ -334,6 +334,7 @@ private fun SchoolTransportRoot(
             CompositionLocalProvider(
                 LocalFeedbackController provides feedbackController,
                 LocalVibrationEnabled provides vibrationEnabled,
+                com.example.ui.design.LocalDriverDisplayName provides session.displayName.orEmpty(),
                 LocalReportProblemOpener provides { showGlobalReportDialog = true }
             ) {
                 val strings = LocalAppStrings.current

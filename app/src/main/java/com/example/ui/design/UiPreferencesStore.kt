@@ -616,6 +616,7 @@ fun rememberVibrationEnabled(context: Context = LocalContext.current.application
     UiPreferencesStore.rememberVibrationEnabled(context)
 
 val LocalVibrationEnabled = staticCompositionLocalOf { true }
+val LocalDriverDisplayName = staticCompositionLocalOf { "" }
 
 fun HapticFeedback.performLightHapticIfEnabled(vibrationEnabled: Boolean) {
     if (vibrationEnabled) {

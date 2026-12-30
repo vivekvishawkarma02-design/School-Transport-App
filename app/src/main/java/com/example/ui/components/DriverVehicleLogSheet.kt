@@ -77,6 +77,7 @@ fun DriverVehicleLogSheet(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val driverDisplayName = com.example.ui.design.LocalDriverDisplayName.current.ifBlank { "Driver" }
     val coroutineScope = rememberCoroutineScope()
     var entries by remember { mutableStateOf(UiPreferencesStore.loadVehicleLogEntries(context)) }
     var category by remember { mutableStateOf("FUEL") }
@@ -555,16 +556,18 @@ fun DriverVehicleLogSheet(
                                     BusLiveRepository.publishDispatchMessage(
                                         orgId = orgId,
                                         routeTag = busLabel.ifBlank { "Bus" },
-                                        driverName = "Driver",
+                                        driverName = driverDisplayName,
                                         message = summaryMsg
                                     ).onSuccess {
                                         dispatchSyncedStatus = StatusTone.SUCCESS to transportUiStr(strings.isHindi, "स्कूल डेस्क को भेजा गया।", "Sent to School Dispatch!")
                                     }.onFailure { err ->
-                                        dispatchSyncedStatus = StatusTone.ERROR to if (strings.isHindi) {
-                                            "भेजा नहीं जा सका: ${err.message ?: "ऑफ़लाइन"}"
-                                        } else {
-                                            "Send failed: ${err.message ?: "Offline"}"
-                                        }
+                                        val reason = err.message ?: transportUiStr(strings.isHindi, "ऑफ़लाइन", "Offline")
+                                        dispatchSyncedStatus = StatusTone.ERROR to transportUiFmt(
+                                            strings.isHindi,
+                                            "भेजा नहीं जा सका: {0}",
+                                            "Send failed: {0}",
+                                            reason
+                                        )
                                     }
                                 }
                             },
