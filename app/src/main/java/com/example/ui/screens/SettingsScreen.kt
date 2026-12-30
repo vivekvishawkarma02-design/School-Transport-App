@@ -417,7 +417,7 @@ fun SettingsScreen(
                         trailing = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null
+                                contentDescription = null /* decorative */
                             )
                         },
                         onClick = { showServiceModeSheet = true },
@@ -527,7 +527,7 @@ fun SettingsScreen(
                         trailing = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null
+                                contentDescription = null /* decorative */
                             )
                         },
                         onClick = { showChatbotSheet = true },
