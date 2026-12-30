@@ -120,6 +120,7 @@ import com.example.ui.design.SecondaryButton
 import com.example.ui.design.performLightHapticIfEnabled
 import com.example.ui.mapBoardingState
 import com.example.ui.theme.LocalTransportColors
+import com.example.ui.i18n.transportUiFmt
 import com.example.ui.i18n.transportUiStr
 
 data class BoardingScreenState(
