@@ -99,7 +99,7 @@ fun AuthScreen(
                         .fillMaxWidth()
                         .widthIn(max = 520.dp)
                         .height(172.dp)
-                        .clip(RoundedCornerShape(DesignRadius.dialog))
+                        .clip(com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 20))
                 ) {
                     val heroPainter = rememberSampledDrawablePainter(
                         resId = R.drawable.img_driver_bus_hero_1797093787000,
@@ -131,7 +131,7 @@ fun AuthScreen(
                     )
 
                     Surface(
-                        shape = RoundedCornerShape(DesignRadius.button),
+                        shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                         color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Column(

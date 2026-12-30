@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.BusLiveRepository
 import com.example.data.TransportChecklistResource
@@ -217,7 +218,7 @@ fun DriverOfflineGameAndCommunitySheet(
                     FilterChip(
                         selected = activeTab == idx,
                         onClick = { activeTab = idx },
-                        label = { Text(label) },
+                        label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = {
                             Icon(
                                 imageVector = when (idx) {
@@ -356,7 +357,7 @@ fun DriverOfflineGameAndCommunitySheet(
                                             syncNotice = StatusTone.INFO to transportUiStr(strings.isHindi, "डेमो मोड — स्थानीय प्रीव्यू, स्कूल को नहीं भेजा गया।", "Demo Mode — local preview only, not sent to school.")
                                         }
                                     },
-                                    label = { Text(quick) },
+                                    label = { Text(quick, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 )
                             }

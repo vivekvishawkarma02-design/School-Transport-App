@@ -252,7 +252,7 @@ fun EmergencyHelplinesPocketCard(
                     },
                     label = {
                         Text(
-                            text = if (strings.isHindi) line.labelHi else "${line.labelEn} (${line.number})",
+                            text = transportUiStr(strings.isHindi, line.labelHi, "${line.labelEn} (${line.number})"),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )

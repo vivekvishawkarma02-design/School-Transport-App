@@ -139,7 +139,7 @@ fun OrgJoinScreen(
         ) {
             if (state.isDemoMode) {
                 Surface(
-                    shape = RoundedCornerShape(DesignRadius.button),
+                    shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -204,13 +204,13 @@ fun OrgJoinScreen(
             )
 
             Surface(
-                shape = RoundedCornerShape(DesignRadius.button),
+                shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = DesignTouch.maxContentWidth)
-                    .clip(RoundedCornerShape(DesignRadius.button))
+                    .clip(com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12))
             ) {
                 PrimaryTabRow(
                     selectedTabIndex = selectedTab,
@@ -384,7 +384,7 @@ fun OrgJoinScreen(
                 if (foundOrg != null && state.isSchoolConfirmed) {
                     InfoCard(modifier = Modifier.appTestTag("org_join_form_card")) {
                         Surface(
-                            shape = RoundedCornerShape(DesignRadius.button),
+                            shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                             color = transportColors.successContainer
                         ) {
                             Row(
@@ -675,7 +675,7 @@ private fun OrgJoinCooldownBanner(
     val strings = LocalAppStrings.current
     val a11yText = strings.str(R.string.join_cooldown_a11y, durationText)
     Surface(
-        shape = RoundedCornerShape(DesignRadius.button),
+        shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
         color = MaterialTheme.colorScheme.errorContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
         modifier = Modifier

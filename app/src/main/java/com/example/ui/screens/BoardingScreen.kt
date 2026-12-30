@@ -310,7 +310,7 @@ fun BoardingScreen(
                 FloatingActionBar {
                     if (state.activeUndo != null) {
                         Surface(
-                            shape = RoundedCornerShape(DesignRadius.button),
+                            shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                             color = MaterialTheme.colorScheme.inverseSurface,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1002,11 +1002,11 @@ private fun BoardingStudentRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(DesignRadius.button))
+            .clip(com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12))
             .clickable(enabled = !isBlocked, role = Role.Button, onClick = onOpenSheet)
             .appTestTag("boarding_student_row_${student.childKey}"),
         color = Color.Transparent,
-        shape = RoundedCornerShape(DesignRadius.button),
+        shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
         border = if (syncState == MarkSyncState.FAILED) {
             BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f))
         } else {
@@ -1036,7 +1036,7 @@ private fun BoardingStudentRow(
                     } else {
                         ButtonDefaults.buttonColors()
                     },
-                    shape = RoundedCornerShape(DesignRadius.button),
+                    shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                     modifier = orderedMod
                         .heightIn(min = 48.dp)
                         .appTestTag("boarding_primary_btn_${student.childKey}")

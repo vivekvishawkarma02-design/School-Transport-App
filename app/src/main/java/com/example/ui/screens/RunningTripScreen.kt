@@ -335,7 +335,7 @@ fun RunningTripScreen(
                     InfoCard(modifier = Modifier.appTestTag("running_status_card")) {
                         val elapsedBadge: @Composable () -> Unit = {
                             Surface(
-                                shape = RoundedCornerShape(DesignRadius.card),
+                                shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 14),
                                 color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Column(
@@ -533,7 +533,7 @@ fun RunningTripScreen(
 
                             if (tripState.budgetLimitNotice) {
                                 Surface(
-                                    shape = RoundedCornerShape(DesignRadius.button),
+                                    shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                                     color = transportColors.warningContainer
                                 ) {
                                     Text(
@@ -973,7 +973,7 @@ fun RunningTripScreen(
                     }
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(DesignRadius.button),
+                        shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                         color = MaterialTheme.colorScheme.errorContainer
                     ) {
                         Text(
@@ -1095,7 +1095,7 @@ private fun RunningStopRow(
     }
     Surface(
         modifier = Modifier.semantics(mergeDescendants = true) {},
-        shape = RoundedCornerShape(DesignRadius.button),
+        shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
         color = bgColor,
         border = if (isNearest) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)) else null
     ) {
@@ -1163,7 +1163,7 @@ private fun ManualStopRow(
 ) {
     val transportColors = LocalTransportColors.current
     Surface(
-        shape = RoundedCornerShape(DesignRadius.button),
+        shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
         color = if (isReached) transportColors.successContainer.copy(alpha = 0.35f) else Color.Transparent
     ) {
         Column(

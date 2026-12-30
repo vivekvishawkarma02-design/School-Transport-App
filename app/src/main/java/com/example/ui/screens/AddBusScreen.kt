@@ -233,7 +233,7 @@ fun AddBusScreen(
 
                 if (liveParse is TokenParseResult.Valid) {
                     Surface(
-                        shape = RoundedCornerShape(DesignRadius.button),
+                        shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                         color = transportColors.successContainer,
                         modifier = Modifier.appTestTag("parsed_token_preview")
                     ) {
@@ -260,7 +260,7 @@ fun AddBusScreen(
                 } else if (liveParse is TokenParseResult.BareCodeWithoutOrg) {
                     val bareFailure = LinkErrorMapper.fromTokenError(liveParse)
                     Surface(
-                        shape = RoundedCornerShape(DesignRadius.button),
+                        shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                         color = transportColors.warningContainer,
                         modifier = Modifier.appTestTag("bare_code_warning")
                     ) {
