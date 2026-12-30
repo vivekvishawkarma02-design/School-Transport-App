@@ -351,12 +351,21 @@ fun Avatar(
         .filter { it.isNotEmpty() }
         .take(2)
         .joinToString("") { word ->
-            val it = java.text.BreakIterator.getCharacterInstance(java.util.Locale.ROOT)
-            it.setText(word)
-            val start = it.first()
-            val end = it.next()
-            val cluster = if (end != java.text.BreakIterator.DONE) word.substring(start, end) else word.take(1)
-            cluster.uppercase(java.util.Locale.ROOT)
+            var i = Character.charCount(word.codePointAt(0))
+            while (i < word.length) {
+                val cp = word.codePointAt(i)
+                val type = Character.getType(cp).toByte()
+                if (type == Character.NON_SPACING_MARK ||
+                    type == Character.COMBINING_SPACING_MARK ||
+                    type == Character.ENCLOSING_MARK ||
+                    cp == 0x200D || cp == 0x200C
+                ) {
+                    i += Character.charCount(cp)
+                } else {
+                    break
+                }
+            }
+            word.substring(0, i).uppercase(java.util.Locale.ROOT)
         }
         .ifEmpty { "S" }
 
