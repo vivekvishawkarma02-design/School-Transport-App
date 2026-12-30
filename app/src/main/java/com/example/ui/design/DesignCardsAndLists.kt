@@ -432,7 +432,7 @@ fun FormField(
         minLines = minLines,
         maxLines = maxLines,
         keyboardOptions = keyboardOptions,
-        shape = RoundedCornerShape(DesignRadius.button),
+        shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer { translationX = shakeOffset.value }
@@ -684,7 +684,7 @@ fun OfflineBanner(
             .fillMaxWidth()
             .widthIn(max = DesignTouch.maxContentWidth)
             .semantics { liveRegion = LiveRegionMode.Polite },
-        shape = RoundedCornerShape(DesignRadius.card),
+        shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 14),
         color = transportColors.warningContainer,
         border = BorderStroke(1.dp, transportColors.warning.copy(alpha = 0.4f))
     ) {

@@ -76,7 +76,7 @@ fun AppDialog(
                 .padding(horizontal = DesignSpacing.screenMargin, vertical = DesignSpacing.lg)
                 .widthIn(max = 540.dp)
                 .fillMaxWidth(),
-            shape = RoundedCornerShape(DesignRadius.dialog),
+            shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 20),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, transportColors.cardBorder),
             tonalElevation = DesignElevation.level6,
@@ -199,7 +199,8 @@ fun AppBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
-        shape = RoundedCornerShape(topStart = DesignRadius.sheet, topEnd = DesignRadius.sheet),
+        shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 20)
+            .copy(bottomStart = androidx.compose.foundation.shape.CornerSize(0.dp), bottomEnd = androidx.compose.foundation.shape.CornerSize(0.dp)),
         dragHandle = { BottomSheetDefaults.DragHandle() }
     ) {
         Column(

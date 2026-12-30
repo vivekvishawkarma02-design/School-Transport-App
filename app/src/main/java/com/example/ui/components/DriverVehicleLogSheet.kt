@@ -194,6 +194,41 @@ fun DriverVehicleLogSheet(
                 .appTestTag("driver_log_note_input")
         )
 
+        val saveLogAction: () -> Unit = {
+            val now = System.currentTimeMillis()
+            val stamp = "${IstDateClassifier.todayIst(now).toIsoString()} ${IstDateClassifier.formatIstTime(now)}"
+            val rec = UiPreferencesStore.DriverVehicleLogEntry(
+                id = UUID.randomUUID().toString().take(8),
+                timestampIso = stamp,
+                category = category,
+                odometerKm = odometerText,
+                fuelOrAmount = amountText,
+                note = noteText
+            )
+            UiPreferencesStore.addVehicleLogEntry(context, rec)
+            entries = UiPreferencesStore.loadVehicleLogEntries(context)
+            odometerText = ""
+            amountText = ""
+            noteText = ""
+        }
+        val shareLogAction: () -> Unit = {
+            val report = buildString {
+                if (busLabel.isNotBlank()) appendLine(busLabel)
+                entries.take(10).forEach { e ->
+                    append("- [${e.category}] ${e.timestampIso}")
+                    if (e.odometerKm.isNotBlank()) append(" | Odo: ${e.odometerKm} km")
+                    if (e.fuelOrAmount.isNotBlank()) append(" | ${e.fuelOrAmount}")
+                    if (e.note.isNotBlank()) append(" | ${e.note}")
+                    appendLine()
+                }
+            }
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, report)
+            }
+            runCatching { context.startActivity(Intent.createChooser(intent, strings.str(R.string.vehicle_log_share))) }
+        }
+        val canSaveLog = odometerText.isNotBlank() || amountText.isNotBlank() || noteText.isNotBlank()
         if (LocalDensity.current.fontScale >= 1.3f) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -201,24 +236,8 @@ fun DriverVehicleLogSheet(
             ) {
                 PrimaryButton(
                     text = strings.str(R.string.vehicle_log_save),
-                    onClick = {
-                        val now = System.currentTimeMillis()
-                        val stamp = "${IstDateClassifier.todayIst(now).toIsoString()} ${IstDateClassifier.formatIstTime(now)}"
-                        val rec = UiPreferencesStore.DriverVehicleLogEntry(
-                            id = UUID.randomUUID().toString().take(8),
-                            timestampIso = stamp,
-                            category = category,
-                            odometerKm = odometerText,
-                            fuelOrAmount = amountText,
-                            note = noteText
-                        )
-                        UiPreferencesStore.addVehicleLogEntry(context, rec)
-                        entries = UiPreferencesStore.loadVehicleLogEntries(context)
-                        odometerText = ""
-                        amountText = ""
-                        noteText = ""
-                    },
-                    enabled = odometerText.isNotBlank() || amountText.isNotBlank() || noteText.isNotBlank(),
+                    onClick = saveLogAction,
+                    enabled = canSaveLog,
                     leadingIcon = Icons.Rounded.Save,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -227,23 +246,7 @@ fun DriverVehicleLogSheet(
                 if (entries.isNotEmpty()) {
                     SecondaryButton(
                         text = strings.str(R.string.vehicle_log_share),
-                        onClick = {
-                            val report = buildString {
-                                if (busLabel.isNotBlank()) appendLine(busLabel)
-                                entries.take(10).forEach { e ->
-                                    append("- [${e.category}] ${e.timestampIso}")
-                                    if (e.odometerKm.isNotBlank()) append(" | Odo: ${e.odometerKm} km")
-                                    if (e.fuelOrAmount.isNotBlank()) append(" | ${e.fuelOrAmount}")
-                                    if (e.note.isNotBlank()) append(" | ${e.note}")
-                                    appendLine()
-                                }
-                            }
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, report)
-                            }
-                            runCatching { context.startActivity(Intent.createChooser(intent, strings.str(R.string.vehicle_log_share))) }
-                        },
+                        onClick = shareLogAction,
                         leadingIcon = Icons.Rounded.Share,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -258,24 +261,8 @@ fun DriverVehicleLogSheet(
             ) {
                 PrimaryButton(
                     text = strings.str(R.string.vehicle_log_save),
-                    onClick = {
-                        val now = System.currentTimeMillis()
-                        val stamp = "${IstDateClassifier.todayIst(now).toIsoString()} ${IstDateClassifier.formatIstTime(now)}"
-                        val rec = UiPreferencesStore.DriverVehicleLogEntry(
-                            id = UUID.randomUUID().toString().take(8),
-                            timestampIso = stamp,
-                            category = category,
-                            odometerKm = odometerText,
-                            fuelOrAmount = amountText,
-                            note = noteText
-                        )
-                        UiPreferencesStore.addVehicleLogEntry(context, rec)
-                        entries = UiPreferencesStore.loadVehicleLogEntries(context)
-                        odometerText = ""
-                        amountText = ""
-                        noteText = ""
-                    },
-                    enabled = odometerText.isNotBlank() || amountText.isNotBlank() || noteText.isNotBlank(),
+                    onClick = saveLogAction,
+                    enabled = canSaveLog,
                     leadingIcon = Icons.Rounded.Save,
                     modifier = Modifier
                         .weight(1f)
@@ -284,23 +271,7 @@ fun DriverVehicleLogSheet(
                 if (entries.isNotEmpty()) {
                     SecondaryButton(
                         text = strings.str(R.string.vehicle_log_share),
-                        onClick = {
-                            val report = buildString {
-                                if (busLabel.isNotBlank()) appendLine(busLabel)
-                                entries.take(10).forEach { e ->
-                                    append("- [${e.category}] ${e.timestampIso}")
-                                    if (e.odometerKm.isNotBlank()) append(" | Odo: ${e.odometerKm} km")
-                                    if (e.fuelOrAmount.isNotBlank()) append(" | ${e.fuelOrAmount}")
-                                    if (e.note.isNotBlank()) append(" | ${e.note}")
-                                    appendLine()
-                                }
-                            }
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, report)
-                            }
-                            runCatching { context.startActivity(Intent.createChooser(intent, strings.str(R.string.vehicle_log_share))) }
-                        },
+                        onClick = shareLogAction,
                         leadingIcon = Icons.Rounded.Share,
                         modifier = Modifier
                             .weight(1f)
@@ -321,31 +292,6 @@ fun DriverVehicleLogSheet(
             val fuelCount = entries.count { it.category == "FUEL" }
             val incidentCount = entries.count { it.category == "INCIDENT" }
             val latestOdo = entries.firstOrNull { it.odometerKm.isNotBlank() }?.odometerKm
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
-                verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
-            ) {
-                StatusChip(
-                    text = transportUiFmt(strings.isHindi, "कुल लॉग: {0}", "Total Logs: {0}", entries.size),
-                    tone = StatusTone.INFO
-                )
-                StatusChip(
-                    text = transportUiFmt(strings.isHindi, "ईंधन: {0}", "Fuel: {0}", fuelCount),
-                    tone = StatusTone.SUCCESS
-                )
-                if (incidentCount > 0) {
-                    StatusChip(
-                        text = transportUiFmt(strings.isHindi, "घटनाएँ: {0}", "Incidents: {0}", incidentCount),
-                        tone = StatusTone.WARNING
-                    )
-                }
-                if (!latestOdo.isNullOrBlank()) {
-                    StatusChip(
-                        text = "Odo: $latestOdo km",
-                        tone = StatusTone.NEUTRAL
-                    )
-                }
-            }
             val analytics = remember(entries) { VehicleLogAnalytics.summarize(entries) }
             InfoCard(modifier = Modifier.appTestTag("driver_log_analytics_card")) {
                 Text(
@@ -357,6 +303,26 @@ fun DriverVehicleLogSheet(
                     horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
                     verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                 ) {
+                    StatusChip(
+                        text = transportUiFmt(strings.isHindi, "कुल लॉग: {0}", "Total Logs: {0}", entries.size),
+                        tone = StatusTone.INFO
+                    )
+                    StatusChip(
+                        text = transportUiFmt(strings.isHindi, "ईंधन: {0}", "Fuel: {0}", fuelCount),
+                        tone = StatusTone.SUCCESS
+                    )
+                    if (incidentCount > 0) {
+                        StatusChip(
+                            text = transportUiFmt(strings.isHindi, "घटनाएँ: {0}", "Incidents: {0}", incidentCount),
+                            tone = StatusTone.WARNING
+                        )
+                    }
+                    if (!latestOdo.isNullOrBlank()) {
+                        StatusChip(
+                            text = "Odo: $latestOdo km",
+                            tone = StatusTone.NEUTRAL
+                        )
+                    }
                     if (analytics.totalFuelLitres > 0.0) {
                         StatusChip(
                             text = transportUiFmt(strings.isHindi, "ईंधन: {0} ली", "Fuel: {0} L", String.format(Locale.US, "%.1f", analytics.totalFuelLitres)),
@@ -394,99 +360,8 @@ fun DriverVehicleLogSheet(
                         )
                     }
                 }
-                SecondaryButton(
-                    text = transportUiStr(strings.isHindi, "खर्च सारांश शेयर करें", "Share Expense Summary"),
-                    leadingIcon = Icons.Rounded.Share,
-                    onClick = {
-                        val report = VehicleLogAnalytics.buildExpenseReport(busLabel, entries, isHindi = strings.isHindi)
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "$busLabel Vehicle Expense Summary")
-                            putExtra(Intent.EXTRA_TEXT, report)
-                        }
-                        runCatching { context.startActivity(Intent.createChooser(intent, null)) }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .appTestTag("driver_log_expense_report_button")
-                )
-                SecondaryButton(
-                    text = transportUiStr(strings.isHindi, "CSV एक्सपोर्ट / शेयर", "Export CSV"),
-                    leadingIcon = Icons.Rounded.Share,
-                    onClick = {
-                        val csv = VehicleLogAnalytics.buildCsvReport(busLabel, entries)
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/csv"
-                            putExtra(Intent.EXTRA_SUBJECT, "$busLabel Vehicle Log CSV")
-                            putExtra(Intent.EXTRA_TEXT, csv)
-                        }
-                        runCatching { context.startActivity(Intent.createChooser(intent, null)) }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .appTestTag("driver_log_csv_button")
-                )
-                SecondaryButton(
-                    text = strings.str(R.string.vehicle_log_shift_handover),
-                    leadingIcon = Icons.Rounded.Share,
-                    onClick = {
-                        val handoverText = VehicleLogAnalytics.buildShiftHandoverReport(
-                            busLabel = busLabel,
-                            mode = UiPreferencesStore.getTransportServiceMode(context),
-                            entries = entries,
-                            startOdometerKm = startOdometerKm,
-                            isHindi = strings.isHindi
-                        )
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "$busLabel Shift Handover")
-                            putExtra(Intent.EXTRA_TEXT, handoverText)
-                        }
-                        runCatching {
-                            context.startActivity(Intent.createChooser(intent, strings.str(R.string.vehicle_log_shift_handover)))
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .appTestTag("driver_log_shift_handover_button")
-                )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-            if (!isDemoMode && orgId.isNotBlank() && entries.isNotEmpty()) {
-                val latest = entries.first()
-                SecondaryButton(
-                    text = transportUiStr(strings.isHindi, "नवीनतम लॉग स्कूल डेस्क को भेजें", "Send Latest Log to School Dispatch"),
-                    onClick = {
-                        val summaryMsg = listOfNotNull(
-                            "[${latest.category}]",
-                            latest.odometerKm.takeIf { it.isNotBlank() }?.let { "Odo ${it}km" },
-                            latest.fuelOrAmount.takeIf { it.isNotBlank() },
-                            latest.note.takeIf { it.isNotBlank() }
-                        ).joinToString(" · ")
-                        coroutineScope.launch {
-                            BusLiveRepository.publishDispatchMessage(
-                                orgId = orgId,
-                                routeTag = busLabel.ifBlank { "Bus" },
-                                driverName = "Driver",
-                                message = summaryMsg
-                            ).onSuccess {
-                                dispatchSyncedStatus = StatusTone.SUCCESS to transportUiStr(strings.isHindi, "स्कूल डेस्क को भेजा गया।", "Sent to School Dispatch!")
-                            }.onFailure { err ->
-                                dispatchSyncedStatus = StatusTone.ERROR to if (strings.isHindi) {
-                                    "भेजा नहीं जा सका: ${err.message ?: "ऑफ़लाइन"}"
-                                } else {
-                                    "Send failed: ${err.message ?: "Offline"}"
-                                }
-                            }
-                        }
-                    },
-                    leadingIcon = Icons.AutoMirrored.Rounded.Send,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            dispatchSyncedStatus?.let { (tone, msg) ->
-                StatusChip(text = msg, tone = tone)
-            }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
                 verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
@@ -595,6 +470,111 @@ fun DriverVehicleLogSheet(
                         onClick = { showAllEntries = !showAllEntries },
                         modifier = Modifier.appTestTag("driver_log_show_all_toggle")
                     )
+                }
+            }
+            var showMoreActions by remember { mutableStateOf(false) }
+            InfoCard(modifier = Modifier.appTestTag("driver_log_export_tools_card")) {
+                TextActionButton(
+                    text = if (showMoreActions) {
+                        transportUiStr(strings.isHindi, "एक्सपोर्ट व हैंडओवर विकल्प छिपाएँ", "Hide Export & Handover Tools")
+                    } else {
+                        transportUiStr(strings.isHindi, "एक्सपोर्ट, CSV व शिफ्ट हैंडओवर", "Export, CSV & Shift Handover")
+                    },
+                    onClick = { showMoreActions = !showMoreActions },
+                    modifier = Modifier.appTestTag("driver_log_more_actions_toggle")
+                )
+                if (showMoreActions) {
+                    SecondaryButton(
+                        text = transportUiStr(strings.isHindi, "खर्च सारांश शेयर करें", "Share Expense Summary"),
+                        leadingIcon = Icons.Rounded.Share,
+                        onClick = {
+                            val report = VehicleLogAnalytics.buildExpenseReport(busLabel, entries, isHindi = strings.isHindi)
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "$busLabel Vehicle Expense Summary")
+                                putExtra(Intent.EXTRA_TEXT, report)
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("driver_log_expense_report_button")
+                    )
+                    SecondaryButton(
+                        text = transportUiStr(strings.isHindi, "CSV एक्सपोर्ट / शेयर", "Export CSV"),
+                        leadingIcon = Icons.Rounded.Share,
+                        onClick = {
+                            val csv = VehicleLogAnalytics.buildCsvReport(busLabel, entries)
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/csv"
+                                putExtra(Intent.EXTRA_SUBJECT, "$busLabel Vehicle Log CSV")
+                                putExtra(Intent.EXTRA_TEXT, csv)
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("driver_log_csv_button")
+                    )
+                    SecondaryButton(
+                        text = strings.str(R.string.vehicle_log_shift_handover),
+                        leadingIcon = Icons.Rounded.Share,
+                        onClick = {
+                            val handoverText = VehicleLogAnalytics.buildShiftHandoverReport(
+                                busLabel = busLabel,
+                                mode = UiPreferencesStore.getTransportServiceMode(context),
+                                entries = entries,
+                                startOdometerKm = startOdometerKm,
+                                isHindi = strings.isHindi
+                            )
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "$busLabel Shift Handover")
+                                putExtra(Intent.EXTRA_TEXT, handoverText)
+                            }
+                            runCatching {
+                                context.startActivity(Intent.createChooser(intent, strings.str(R.string.vehicle_log_shift_handover)))
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .appTestTag("driver_log_shift_handover_button")
+                    )
+                    if (!isDemoMode && orgId.isNotBlank() && entries.isNotEmpty()) {
+                        val latest = entries.first()
+                        SecondaryButton(
+                            text = transportUiStr(strings.isHindi, "नवीनतम लॉग स्कूल डेस्क को भेजें", "Send Latest Log to School Dispatch"),
+                            onClick = {
+                                val summaryMsg = listOfNotNull(
+                                    "[${latest.category}]",
+                                    latest.odometerKm.takeIf { it.isNotBlank() }?.let { "Odo ${it}km" },
+                                    latest.fuelOrAmount.takeIf { it.isNotBlank() },
+                                    latest.note.takeIf { it.isNotBlank() }
+                                ).joinToString(" · ")
+                                coroutineScope.launch {
+                                    BusLiveRepository.publishDispatchMessage(
+                                        orgId = orgId,
+                                        routeTag = busLabel.ifBlank { "Bus" },
+                                        driverName = "Driver",
+                                        message = summaryMsg
+                                    ).onSuccess {
+                                        dispatchSyncedStatus = StatusTone.SUCCESS to transportUiStr(strings.isHindi, "स्कूल डेस्क को भेजा गया।", "Sent to School Dispatch!")
+                                    }.onFailure { err ->
+                                        dispatchSyncedStatus = StatusTone.ERROR to if (strings.isHindi) {
+                                            "भेजा नहीं जा सका: ${err.message ?: "ऑफ़लाइन"}"
+                                        } else {
+                                            "Send failed: ${err.message ?: "Offline"}"
+                                        }
+                                    }
+                                }
+                            },
+                            leadingIcon = Icons.AutoMirrored.Rounded.Send,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    dispatchSyncedStatus?.let { (tone, msg) ->
+                        StatusChip(text = msg, tone = tone)
+                    }
                 }
             }
         }

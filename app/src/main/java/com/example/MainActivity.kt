@@ -25,6 +25,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -324,6 +325,7 @@ private fun SchoolTransportRoot(
     var vibrationEnabled by rememberVibrationEnabled(context)
     val feedbackController = rememberFeedbackController()
     var showGlobalReportDialog by remember { mutableStateOf(false) }
+    var measuredBottomBarHeightPx by remember { mutableStateOf(0) }
 
     @OptIn(ExperimentalComposeUiApi::class)
     SchoolTransportTheme(themeMode = prefs.themeMode, isHindi = isTallScript) {
@@ -497,7 +499,11 @@ private fun SchoolTransportRoot(
                             containerColor = Color.Transparent,
                             bottomBar = {
                                 Column(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .onGloballyPositioned { coords ->
+                                            measuredBottomBarHeightPx = coords.size.height
+                                        },
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     if (isBannerShown) {
@@ -1076,7 +1082,8 @@ private fun SchoolTransportRoot(
                                         boardingCounters = boardingScreenState.counters,
                                         isNetworkOnline = isNetworkOnline,
                                         busContractV11Enabled = config.busContractV11Enabled,
-                                        onSelectLiveStatus = { code, note -> viewModel.updateTripLiveStatus(code, note) }
+                                        onSelectLiveStatus = { code, note -> viewModel.updateTripLiveStatus(code, note) },
+                                        driverDisplayName = session.displayName.orEmpty()
                                     )
                                 }
 
@@ -1213,10 +1220,9 @@ private fun SchoolTransportRoot(
             }
 
             val isRunningRoute = session.uid.isNotBlank() && isAppUnlocked && tripState.isTripActiveOrStarting
-            val feedbackBottomPad = when {
-                isRunningRoute -> 96.dp
-                else -> 92.dp
-            }
+            val measuredBottomBarDp = with(LocalDensity.current) { measuredBottomBarHeightPx.toDp() }
+            val fallbackBottomPad = if (isRunningRoute) 96.dp else 92.dp
+            val feedbackBottomPad = maxOf(fallbackBottomPad, measuredBottomBarDp + 12.dp)
             FeedbackHost(
                 controller = feedbackController,
                 isTripRunning = isRunningRoute,

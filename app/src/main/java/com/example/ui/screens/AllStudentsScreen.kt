@@ -188,13 +188,61 @@ fun AllStudentsScreen(
         hasActiveFilter = query.isNotBlank() || onlyLinkPending || (hasMultipleShifts && selectedShiftFilter != "ALL")
     )
 
+    val shareRosterContext = LocalContext.current
+    val linkedGuardiansCount = remember(allEntries) {
+        allEntries.count { (it.student.guardianCount ?: 0) > 0 }
+    }
+    val pendingGuardiansCount = (allEntries.size - linkedGuardiansCount).coerceAtLeast(0)
+
     ScreenScaffold(
         modifier = modifier,
         useBackdrop = false,
         topBar = {
             AppTopBar(
                 title = strings.str(R.string.all_students_title),
-                showDemoChip = isDemoSource
+                showDemoChip = isDemoSource,
+                actions = {
+                    if (selectedBus != null && allEntries.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                val sourceList = if (filtered.isNotEmpty()) filtered else allEntries
+                                val rosterText = buildString {
+                                    val titleLabel = transportUiStr(strings.isHindi, "बस छात्र सूची", "Bus Student Roster")
+                                    appendLine("${selectedBus.busName.ifBlank { selectedBus.busNumber }} — $titleLabel (${sourceList.size}/${allEntries.size})")
+                                    appendLine(
+                                        transportUiFmt(strings.isHindi, "अभिभावक ऐप लिंक: {0} | लंबित: {1}", "Parent App Linked: {0} | Pending Link: {1}", linkedGuardiansCount, pendingGuardiansCount)
+                                    )
+                                    appendLine("---")
+                                    sourceList.take(120).forEachIndexed { idx, entry ->
+                                        val st = entry.student
+                                        val linkTag = if ((st.guardianCount ?: 0) > 0) {
+                                            transportUiStr(strings.isHindi, "लिंक", "Linked")
+                                        } else {
+                                            transportUiStr(strings.isHindi, "लंबित", "Pending")
+                                        }
+                                        appendLine("${idx + 1}. ${st.childName} (${st.className}-${st.section}) · ${entry.stopInfo} [$linkTag]")
+                                    }
+                                }
+                                runCatching {
+                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, "Bus Roster - ${selectedBus.busName}")
+                                        putExtra(Intent.EXTRA_TEXT, rosterText)
+                                    }
+                                    shareRosterContext.startActivity(Intent.createChooser(sendIntent, null))
+                                }
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .appTestTag("all_students_share_roster_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = transportUiStr(strings.isHindi, "सूची शेयर करें", "Share Roster")
+                            )
+                        }
+                    }
+                }
             )
         }
     ) { innerPadding ->
@@ -341,11 +389,6 @@ fun AllStudentsScreen(
                         }
                     }
                     if (allEntries.isNotEmpty()) {
-                        val rosterContext = LocalContext.current
-                        val linkedGuardiansCount = remember(allEntries) {
-                            allEntries.count { (it.student.guardianCount ?: 0) > 0 }
-                        }
-                        val pendingGuardiansCount = (allEntries.size - linkedGuardiansCount).coerceAtLeast(0)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(DesignSpacing.xs),
                             verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
@@ -359,39 +402,6 @@ fun AllStudentsScreen(
                                 text = transportUiFmt(strings.isHindi, "लिंक लंबित: {0}", "Link Pending: {0}", pendingGuardiansCount),
                                 tone = if (pendingGuardiansCount == 0) StatusTone.NEUTRAL else StatusTone.WARNING,
                                 modifier = Modifier.appTestTag("all_students_pending_count_chip")
-                            )
-                            SecondaryButton(
-                                text = transportUiStr(strings.isHindi, "सूची शेयर करें", "Share Roster"),
-                                leadingIcon = Icons.Rounded.Share,
-                                onClick = {
-                                    val sourceList = if (filtered.isNotEmpty()) filtered else allEntries
-                                    val rosterText = buildString {
-                                        val titleLabel = transportUiStr(strings.isHindi, "बस छात्र सूची", "Bus Student Roster")
-                                        appendLine("${selectedBus.busName.ifBlank { selectedBus.busNumber }} — $titleLabel (${sourceList.size}/${allEntries.size})")
-                                        appendLine(
-                                            transportUiFmt(strings.isHindi, "अभिभावक ऐप लिंक: {0} | लंबित: {1}", "Parent App Linked: {0} | Pending Link: {1}", linkedGuardiansCount, pendingGuardiansCount)
-                                        )
-                                        appendLine("---")
-                                        sourceList.take(120).forEachIndexed { idx, entry ->
-                                            val st = entry.student
-                                            val linkTag = if ((st.guardianCount ?: 0) > 0) {
-                                                transportUiStr(strings.isHindi, "लिंक", "Linked")
-                                            } else {
-                                                transportUiStr(strings.isHindi, "लंबित", "Pending")
-                                            }
-                                            appendLine("${idx + 1}. ${st.childName} (${st.className}-${st.section}) · ${entry.stopInfo} [$linkTag]")
-                                        }
-                                    }
-                                    runCatching {
-                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_SUBJECT, "Bus Roster - ${selectedBus.busName}")
-                                            putExtra(Intent.EXTRA_TEXT, rosterText)
-                                        }
-                                        rosterContext.startActivity(Intent.createChooser(sendIntent, null))
-                                    }
-                                },
-                                modifier = Modifier.appTestTag("all_students_share_roster_button")
                             )
                         }
                     }

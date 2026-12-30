@@ -151,7 +151,7 @@ object TransportSupportChatbotEngine {
                 "ur" to "بیٹری، 5 تھیمز اور 7 زبانیں؟"
             ),
             answerByLang = mapOf(
-                "en" to "Set Battery Optimization to Unrestricted for uninterrupted GPS tracking. Switch any of the 7 languages (Urdu RTL supported) and 5 flagship UI themes right in Settings.",
+                "en" to "Set Battery Optimization to Unrestricted for uninterrupted GPS tracking. Switch any of the 7 featured languages (all 13 packs incl. Urdu RTL supported) and 5 flagship UI themes right in Settings.",
                 "hi" to "लगातार GPS ट्रैकिंग के लिए बैटरी सेटिंग को अनरेस्ट्रिक्टेड रखें। यहीं सेटिंग्स से 7 प्रमुख भारतीय भाषाएँ और 5 अलग UI थीम बदलें।",
                 "mr" to "अखंड GPS साठी बॅटरी अनरेस्ट्रिक्टेड ठेवा. सेटिंग्समधून 7 भाषा व 5 थीम बदला.",
                 "gu" to "સતત GPS માટે બેટરી અનરેસ્ટ્રિક્ટેડ રાખો. સેટિંગ્સમાંથી 7 ભાષા અને 5 થીમ બદલો.",

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -907,7 +908,7 @@ private fun StopBoardingCard(
                     )
                     val stopMeta = listOfNotNull(
                         section.stop.plannedTime?.takeIf { it.isNotBlank() },
-                        "$stopHandledCount/${section.students.size} · $stopLinkedCount linked"
+                        transportUiFmt(strings.isHindi, "{0}/{1} · {2} जुड़े", "{0}/{1} · {2} linked", stopHandledCount, section.students.size, stopLinkedCount)
                     ).joinToString(" · ")
                     Text(
                         text = stopMeta,
@@ -1157,7 +1158,7 @@ private fun BoardingStudentRow(
                     }
                 }
                 if (!stackAction) {
-                    actionControl(Modifier)
+                    actionControl(Modifier.widthIn(max = 132.dp))
                 }
             }
             if (stackAction) {

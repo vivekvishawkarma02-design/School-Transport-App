@@ -390,6 +390,9 @@ fun TripHubScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(DesignSpacing.md)
         ) {
+            if (!isNetworkOnline && !isDemoSource) {
+                OfflineBanner(isVisible = true)
+            }
             if (selectedBus == null) {
                 EmptyState(
                     icon = Icons.Rounded.DirectionsBus,
@@ -545,12 +548,12 @@ fun TripHubScreen(
                     }
                 }
 
-                val nowMs = remember { System.currentTimeMillis() }
-                val todayIso = remember(nowMs) { IstDateClassifier.todayIst(nowMs).toIsoString() }
-                val vehicleChecks = remember(selectedBus.vehicleChecks, nowMs) {
+                val nowMs = System.currentTimeMillis()
+                val todayIso = remember(nowMs / 60_000L) { IstDateClassifier.todayIst(nowMs).toIsoString() }
+                val vehicleChecks = remember(selectedBus.vehicleChecks, todayIso) {
                     VehicleExpiryClassifier.classifyAll(selectedBus.vehicleChecks, nowMs)
                 }
-                val driverChecks = remember(selectedBus.driverChecks, nowMs) {
+                val driverChecks = remember(selectedBus.driverChecks, todayIso) {
                     com.example.domain.DriverChecksClassifier.classifyAll(selectedBus.driverChecks, nowMs)
                 }
                 val validChecks = vehicleChecks.count { it.severity != ExpirySeverity.EXPIRED } +

@@ -712,6 +712,8 @@ fun TransportPatternMiniMockup(
                         fontFamily = if (spec.useMonospaceMetrics) FontFamily.Monospace else BodyFontFamily
                     ),
                     color = palette.onPrimaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .clip(tileShape)
                         .background(palette.primaryContainer)
@@ -723,7 +725,9 @@ fun TransportPatternMiniMockup(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                listOf(palette.primaryContainer to "12 Stops", palette.surface to "28 Kids").forEachIndexed { idx, (bg, v) ->
+                val stopsPreview = transportUiStr(isHindi, "12 स्टॉप", "12 Stops")
+                val kidsPreview = transportUiStr(isHindi, "28 छात्र", "28 Kids")
+                listOf(palette.primaryContainer to stopsPreview, palette.surface to kidsPreview).forEachIndexed { idx, (bg, v) ->
                     Column(
                         modifier = Modifier
                             .weight(if (spec.cardChrome == TransportCardChrome.BENTO_MOSAIC_TILE && idx == 0) 1.4f else 1f)
@@ -738,7 +742,9 @@ fun TransportPatternMiniMockup(
                                 fontFamily = if (spec.useMonospaceMetrics) FontFamily.Monospace else DisplayFontFamily,
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = palette.textPrimary
+                            color = palette.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Box(
                             modifier = Modifier

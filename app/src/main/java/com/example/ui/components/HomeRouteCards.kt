@@ -258,11 +258,11 @@ private fun StopRowItem(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = DesignTouch.minTarget)
-            .clip(RoundedCornerShape(DesignRadius.card))
+            .clip(com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 14))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}
             .appTestTag("stop_row_${stop.order}"),
-        shape = RoundedCornerShape(DesignRadius.card),
+        shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 14),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
     ) {
         Row(

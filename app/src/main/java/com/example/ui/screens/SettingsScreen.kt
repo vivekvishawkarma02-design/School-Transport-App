@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.ScreenshotMonitor
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -97,6 +98,7 @@ import com.example.ui.LocalAppStrings
 import com.example.ui.components.ReportProblemDialog
 import com.example.ui.components.appTestTag
 import com.example.ui.components.openBatteryOptimizationSettings
+import com.example.ui.design.AppBottomSheet
 import com.example.ui.design.AppDialog
 import com.example.ui.design.AppTopBar
 import com.example.ui.design.Avatar
@@ -172,6 +174,8 @@ fun SettingsScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showLicensesDialog by remember { mutableStateOf(false) }
     var showReportDialog by remember { mutableStateOf(false) }
+    var showServiceModeSheet by remember { mutableStateOf(false) }
+    var showChatbotSheet by remember { mutableStateOf(false) }
     var reportSnapshot by remember { mutableStateOf("") }
 
     var flagSecureEnabled by UiPreferencesStore.rememberFlagSecureEnabled(context)
@@ -235,17 +239,11 @@ fun SettingsScreen(
                             .padding(horizontal = DesignSpacing.sm),
                         verticalArrangement = Arrangement.spacedBy(DesignSpacing.sm)
                     ) {
-                        var selectedRegionalCode by remember {
-                            mutableStateOf(
-                                UiPreferencesStore.getRegionalLangCode(context)
-                                    .let {
-                                        when (prefs.language) {
-                                            AppLanguage.HINDI -> "hi"
-                                            AppLanguage.ENGLISH -> if (it == "hi") "en" else it
-                                            AppLanguage.SYSTEM -> it
-                                        }
-                                    }
-                            )
+                        var regionalCodePref by UiPreferencesStore.rememberRegionalLangCode(context)
+                        val selectedRegionalCode = when (prefs.language) {
+                            AppLanguage.HINDI -> "hi"
+                            AppLanguage.ENGLISH -> if (regionalCodePref == "hi") "en" else regionalCodePref
+                            AppLanguage.SYSTEM -> regionalCodePref
                         }
                         Text(
                             text = transportUiStr(strings.isHindi, "भाषा (7 प्रमुख भारतीय भाषाएँ)", "Language (7 Indian Languages)"),
@@ -278,7 +276,7 @@ fun SettingsScreen(
                                 FilterChip(
                                     selected = isSel,
                                     onClick = {
-                                        selectedRegionalCode = lang.code
+                                        regionalCodePref = lang.code
                                         UiPreferencesStore.setRegionalLangCode(context, lang.code)
                                         onSetLanguage(if (lang.code == "hi") AppLanguage.HINDI else AppLanguage.ENGLISH)
                                     },
@@ -410,9 +408,22 @@ fun SettingsScreen(
             }
 
             item {
-                com.example.ui.components.TransportServiceModeCard(
-                    showSlotGrouping = false
-                )
+                val activeServiceMode by UiPreferencesStore.rememberTransportServiceMode(context)
+                InfoCard {
+                    ListItemRow(
+                        title = transportUiStr(strings.isHindi, "वाहन सेवा मोड", "Fleet Service Mode"),
+                        subtitle = transportUiStr(strings.isHindi, activeServiceMode.labelHi, activeServiceMode.labelEn),
+                        leadingIcon = Icons.Rounded.DirectionsBus,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = { showServiceModeSheet = true },
+                        modifier = Modifier.appTestTag("settings_service_mode_row")
+                    )
+                }
             }
 
             item {
@@ -508,9 +519,21 @@ fun SettingsScreen(
                 SectionHeader(title = strings.str(R.string.settings_section_help))
             }
             item {
-                com.example.ui.components.TransportSupportChatbotCard(
-                    isHindi = strings.isHindi
-                )
+                InfoCard {
+                    ListItemRow(
+                        title = transportUiStr(strings.isHindi, "सहायता चैटबॉट (ऑफ़लाइन)", "Instant Help Assistant (Offline)"),
+                        subtitle = transportUiStr(strings.isHindi, "GPS, बोर्डिंग, बैटरी व थीम से जुड़े त्वरित उत्तर", "Quick answers on GPS, boarding, battery & themes"),
+                        leadingIcon = Icons.Rounded.SupportAgent,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = { showChatbotSheet = true },
+                        modifier = Modifier.appTestTag("settings_chatbot_row")
+                    )
+                }
             }
             item {
                 InfoCard {
@@ -1025,6 +1048,28 @@ fun SettingsScreen(
             },
             onDismiss = { showDeleteDialog = false }
         )
+    }
+
+    if (showServiceModeSheet) {
+        AppBottomSheet(
+            onDismissRequest = { showServiceModeSheet = false },
+            title = transportUiStr(strings.isHindi, "वाहन सेवा मोड", "Fleet Service Mode")
+        ) {
+            com.example.ui.components.TransportServiceModeCard(
+                showSlotGrouping = false
+            )
+        }
+    }
+
+    if (showChatbotSheet) {
+        AppBottomSheet(
+            onDismissRequest = { showChatbotSheet = false },
+            title = transportUiStr(strings.isHindi, "सहायता चैटबॉट (ऑफ़लाइन)", "Instant Help Assistant (Offline)")
+        ) {
+            com.example.ui.components.TransportSupportChatbotCard(
+                isHindi = strings.isHindi
+            )
+        }
     }
 
     if (showLicensesDialog) {

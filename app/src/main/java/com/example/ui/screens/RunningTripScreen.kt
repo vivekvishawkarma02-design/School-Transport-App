@@ -140,6 +140,7 @@ fun RunningTripScreen(
     isNetworkOnline: Boolean = true,
     busContractV11Enabled: Boolean = false,
     onSelectLiveStatus: (BusLiveStatusCode, BusLiveStatusNoteCode?) -> Unit = { _, _ -> },
+    driverDisplayName: String = "",
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -886,7 +887,7 @@ fun RunningTripScreen(
                                     val result = BusLiveRepository.publishDispatchMessage(
                                         orgId = tripState.orgId,
                                         routeTag = routeLabel,
-                                        driverName = "Driver ${tripState.driverUid.takeLast(5)}".trim(),
+                                        driverName = driverDisplayName.ifBlank { "Driver ${tripState.driverUid.takeLast(5)}".trim() },
                                         message = msg
                                     )
                                     isSendingDelay = false
@@ -1059,7 +1060,7 @@ fun RunningTripScreen(
                         val result = BusLiveRepository.publishDispatchMessage(
                             orgId = tripState.orgId,
                             routeTag = routeLabel,
-                            driverName = "Driver ${tripState.driverUid.takeLast(5)}".trim(),
+                            driverName = driverDisplayName.ifBlank { "Driver ${tripState.driverUid.takeLast(5)}".trim() },
                             message = "URGENT BREAKDOWN / EMERGENCY ALERT on $routeLabel (${tripState.shift.name}).$stopHint Please contact driver or dispatch backup."
                         )
                         isSendingEmergency = false
