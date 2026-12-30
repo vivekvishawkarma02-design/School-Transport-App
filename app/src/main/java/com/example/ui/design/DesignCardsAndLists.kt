@@ -350,7 +350,14 @@ fun Avatar(
         .split(Regex("\\s+"))
         .filter { it.isNotEmpty() }
         .take(2)
-        .joinToString("") { it.first().uppercaseChar().toString() }
+        .joinToString("") { word ->
+            val it = java.text.BreakIterator.getCharacterInstance(java.util.Locale.ROOT)
+            it.setText(word)
+            val start = it.first()
+            val end = it.next()
+            val cluster = if (end != java.text.BreakIterator.DONE) word.substring(start, end) else word.take(1)
+            cluster.uppercase(java.util.Locale.ROOT)
+        }
         .ifEmpty { "S" }
 
     Box(

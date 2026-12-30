@@ -21,6 +21,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,6 +49,7 @@ import com.example.ui.design.SecondaryButton
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
 import com.example.ui.i18n.transportUiFmt
+import com.example.ui.i18n.transportUiStr
 
 data class ComplianceOverviewCounts(
     val totalDocs: Int = 8,
@@ -225,6 +230,7 @@ fun ComplianceVaultCard(
             }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = com.example.ui.design.DesignSpacing.xs))
+            var shareError by remember { mutableStateOf(false) }
             SecondaryButton(
                 text = strings.str(R.string.compliance_share_report),
                 leadingIcon = Icons.Rounded.Share,
@@ -240,12 +246,20 @@ fun ComplianceVaultCard(
                         putExtra(Intent.EXTRA_SUBJECT, "$busLabel Compliance Vault")
                         putExtra(Intent.EXTRA_TEXT, report)
                     }
-                    runCatching { context.startActivity(Intent.createChooser(intent, strings.str(R.string.compliance_share_report))) }
+                    shareError = runCatching {
+                        context.startActivity(Intent.createChooser(intent, strings.str(R.string.compliance_share_report)))
+                    }.isFailure
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .appTestTag("compliance_share_button")
             )
+            if (shareError) {
+                StatusChip(
+                    text = transportUiStr(strings.isHindi, "शेयर करने के लिए कोई ऐप उपलब्ध नहीं है।", "No app available to share report."),
+                    tone = StatusTone.ERROR
+                )
+            }
         }
     }
 }

@@ -229,6 +229,9 @@ fun DriverVehicleLogSheet(
                 putExtra(Intent.EXTRA_TEXT, report)
             }
             runCatching { context.startActivity(Intent.createChooser(intent, strings.str(R.string.vehicle_log_share))) }
+                .onFailure {
+                    dispatchSyncedStatus = StatusTone.ERROR to transportUiStr(strings.isHindi, "शेयर करने के लिए कोई ऐप उपलब्ध नहीं है।", "No app available to share report.")
+                }
         }
         val canSaveLog = odometerText.isNotBlank() || amountText.isNotBlank() || noteText.isNotBlank()
         if (LocalDensity.current.fontScale >= 1.3f) {
@@ -497,6 +500,9 @@ fun DriverVehicleLogSheet(
                                 putExtra(Intent.EXTRA_TEXT, report)
                             }
                             runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+                                .onFailure {
+                                    dispatchSyncedStatus = StatusTone.ERROR to transportUiStr(strings.isHindi, "शेयर करने के लिए कोई ऐप उपलब्ध नहीं है।", "No app available to share expense summary.")
+                                }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -558,6 +564,8 @@ fun DriverVehicleLogSheet(
                             }
                             runCatching {
                                 context.startActivity(Intent.createChooser(intent, strings.str(R.string.vehicle_log_shift_handover)))
+                            }.onFailure {
+                                dispatchSyncedStatus = StatusTone.ERROR to transportUiStr(strings.isHindi, "शेयर करने के लिए कोई ऐप उपलब्ध नहीं है।", "No app available to share shift handover.")
                             }
                         },
                         modifier = Modifier
