@@ -191,7 +191,7 @@ fun StatusChip(
     icon: ImageVector? = null,
     tone: StatusTone = StatusTone.NEUTRAL,
     maxLines: Int = 3,
-    shape: RoundedCornerShape = RoundedCornerShape(DesignRadius.chip),
+    shape: androidx.compose.ui.graphics.Shape = com.example.ui.theme.transportShapeFor(LocalTransportArchSpec.current, 999),
     stateDescription: String? = null
 ) {
     val transportColors = LocalTransportColors.current
@@ -292,7 +292,7 @@ fun ListItemRow(
     val rowModifier = modifier
         .fillMaxWidth()
         .heightIn(min = DesignTouch.minTarget)
-        .clip(RoundedCornerShape(DesignRadius.button))
+        .clip(com.example.ui.theme.transportShapeFor(LocalTransportArchSpec.current, 12))
         .let { m ->
             if (onClick != null) m.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else m
         }
@@ -605,7 +605,7 @@ fun Skeleton(
     val boxModifier = modifier
         .fillMaxWidth(widthFraction)
         .height(height)
-        .clip(RoundedCornerShape(DesignRadius.button))
+        .clip(com.example.ui.theme.transportShapeFor(LocalTransportArchSpec.current, 12))
 
     val isAnimated = !motion.reduceMotion && motion.allowShimmer
     if (!isAnimated) {

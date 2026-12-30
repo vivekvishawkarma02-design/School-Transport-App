@@ -187,11 +187,10 @@ object VehicleLogAnalytics {
         entries: List<UiPreferencesStore.DriverVehicleLogEntry>
     ): String {
         fun esc(raw: String): String {
-            val safeFormula = if (raw.isNotEmpty() && raw[0] in charArrayOf('=', '+', '-', '@', '\t', '\r')) {
-                "'$raw"
-            } else {
-                raw
-            }
+            val trimmedStart = raw.trimStart()
+            val needsNeutralize = (raw.isNotEmpty() && raw[0] in charArrayOf('=', '+', '-', '@', '\t', '\r', '\n')) ||
+                (trimmedStart.isNotEmpty() && trimmedStart[0] in charArrayOf('=', '+', '-', '@'))
+            val safeFormula = if (needsNeutralize) "'$raw" else raw
             return "\"${safeFormula.replace("\"", "\"\"")}\""
         }
         return buildString {

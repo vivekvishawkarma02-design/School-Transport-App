@@ -43,6 +43,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.example.ui.theme.LocalTransportArchSpec
+import com.example.ui.theme.transportShapeFor
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -234,7 +236,7 @@ fun WaitingApprovalScreen(
                     val rejectReason = req?.rejectionReason
                     if (state.approvalState == JoinApprovalState.REJECTED && !rejectReason.isNullOrBlank()) {
                         Surface(
-                            shape = RoundedCornerShape(DesignRadius.button),
+                            shape = transportShapeFor(LocalTransportArchSpec.current, 12),
                             color = MaterialTheme.colorScheme.errorContainer,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -270,7 +272,7 @@ fun WaitingApprovalScreen(
 
                     if (state.isDemoMode && state.approvalState == JoinApprovalState.PENDING) {
                         Surface(
-                            shape = RoundedCornerShape(DesignRadius.button),
+                            shape = transportShapeFor(LocalTransportArchSpec.current, 12),
                             color = MaterialTheme.colorScheme.secondaryContainer,
                             modifier = Modifier.fillMaxWidth()
                         ) {

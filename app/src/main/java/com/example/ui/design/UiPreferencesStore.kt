@@ -403,15 +403,19 @@ object UiPreferencesStore {
     fun getPostTripSweep(
         context: Context,
         busKey: String,
-        dateIso: String
+        dateIso: String,
+        shiftKey: String = "",
+        orgId: String = ""
     ): com.example.domain.PostTripSweepState {
         val cleanBus = busKey.trim().ifBlank { "default" }
         val cleanDate = dateIso.trim().ifBlank { "today" }
+        val cleanOrg = orgId.trim().takeIf { it.isNotBlank() }?.let { "${it}_" }.orEmpty()
+        val cleanShift = shiftKey.trim().takeIf { it.isNotBlank() }?.let { "_$it" }.orEmpty()
         val prefs = context.applicationContext.getSharedPreferences(
             DriverPreferences.PREFS_NAME,
             Context.MODE_PRIVATE
         )
-        val raw = prefs.getString("${KEY_POST_TRIP_SWEEP_PREFIX}${cleanDate}_$cleanBus", null)
+        val raw = prefs.getString("${KEY_POST_TRIP_SWEEP_PREFIX}${cleanOrg}${cleanDate}_${cleanBus}${cleanShift}", null)
             ?: return com.example.domain.PostTripSweepState()
         val parts = raw.split("|")
         return com.example.domain.PostTripSweepState(
@@ -427,10 +431,14 @@ object UiPreferencesStore {
         context: Context,
         busKey: String,
         dateIso: String,
-        state: com.example.domain.PostTripSweepState
+        state: com.example.domain.PostTripSweepState,
+        shiftKey: String = "",
+        orgId: String = ""
     ) {
         val cleanBus = busKey.trim().ifBlank { "default" }
         val cleanDate = dateIso.trim().ifBlank { "today" }
+        val cleanOrg = orgId.trim().takeIf { it.isNotBlank() }?.let { "${it}_" }.orEmpty()
+        val cleanShift = shiftKey.trim().takeIf { it.isNotBlank() }?.let { "_$it" }.orEmpty()
         val prefs = context.applicationContext.getSharedPreferences(
             DriverPreferences.PREFS_NAME,
             Context.MODE_PRIVATE
@@ -442,7 +450,7 @@ object UiPreferencesStore {
             if (state.doorsWindowsSecured) "1" else "0",
             state.verifiedAtMs.toString()
         ).joinToString("|")
-        prefs.edit().putString("${KEY_POST_TRIP_SWEEP_PREFIX}${cleanDate}_$cleanBus", encoded).apply()
+        prefs.edit().putString("${KEY_POST_TRIP_SWEEP_PREFIX}${cleanOrg}${cleanDate}_${cleanBus}${cleanShift}", encoded).apply()
     }
 
     @Composable

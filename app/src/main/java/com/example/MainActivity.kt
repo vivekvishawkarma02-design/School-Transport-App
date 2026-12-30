@@ -1189,7 +1189,9 @@ private fun SchoolTransportRoot(
                                         },
                                         onBack = null,
                                         hasBottomChromePadding = isBannerShown,
-                                        diagnostics = tripHistoryDiagnostics, accessState = accessState
+                                        diagnostics = tripHistoryDiagnostics,
+                                        accessState = accessState,
+                                        busOrgId = selectedBus?.orgId.orEmpty()
                                     )
                                 }
 

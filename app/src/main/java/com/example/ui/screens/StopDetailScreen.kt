@@ -165,30 +165,32 @@ fun StopDetailScreen(
                         }
                     }
                     val totalAtStop = stop?.students?.size ?: 0
-                    FormField(
-                        value = query,
-                        onValueChange = { query = it },
-                        label = strings.str(R.string.search_students_hint),
-                        supportingText = if (query.isNotBlank() && totalAtStop > 0) {
-                            strings.str(R.string.students_showing_count_fmt, filteredStudents.size, totalAtStop)
-                        } else null,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null /* decorative */) },
-                        trailingIcon = {
-                            if (query.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { query = "" },
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Clear,
-                                        contentDescription = strings.str(R.string.action_clear)
-                                    )
+                    if (stop != null && stop.students.isNotEmpty()) {
+                        FormField(
+                            value = query,
+                            onValueChange = { query = it },
+                            label = strings.str(R.string.search_students_hint),
+                            supportingText = if (query.isNotBlank() && totalAtStop > 0) {
+                                strings.str(R.string.students_showing_count_fmt, filteredStudents.size, totalAtStop)
+                            } else null,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null /* decorative */) },
+                            trailingIcon = {
+                                if (query.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { query = "" },
+                                        modifier = Modifier.minimumInteractiveComponentSize()
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.Clear,
+                                            contentDescription = strings.str(R.string.action_clear)
+                                        )
+                                    }
                                 }
-                            }
-                        },
-                        modifier = Modifier.appTestTag("stop_student_search_input")
-                    )
+                            },
+                            modifier = Modifier.appTestTag("stop_student_search_input")
+                        )
+                    }
                 }
             }
 
@@ -241,8 +243,8 @@ fun StopDetailScreen(
                                 leadingIcon = Icons.Rounded.LocationOn,
                                 onClick = {
                                     val geoUri = if (stop.hasCoordinates) {
-                                        val label = Uri.encode("${stop.lat},${stop.lng} (${stop.stopName.ifBlank { "Stop #${stop.order}" }})")
-                                        Uri.parse("geo:${stop.lat},${stop.lng}?q=$label")
+                                        val label = Uri.encode(stop.stopName.ifBlank { "Stop #${stop.order}" })
+                                        Uri.parse("geo:${stop.lat},${stop.lng}?q=${stop.lat},${stop.lng}($label)")
                                     } else {
                                         Uri.parse("geo:0,0?q=${Uri.encode(stop.stopName.ifBlank { routeName })}")
                                     }

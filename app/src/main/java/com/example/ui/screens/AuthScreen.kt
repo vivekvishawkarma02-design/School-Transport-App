@@ -145,13 +145,15 @@ fun AuthScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            if (!strings.isHindi) {
-                                Text(
-                                    text = "आपका स्कूल आपको आज के बस रूट और छात्रों की सूची देखने के लिए एक लिंक कोड देता है।",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            Text(
+                                text = transportUiStr(
+                                    strings.isHindi,
+                                    "आपका स्कूल आपको आज के बस रूट और छात्रों की सूची देखने के लिए एक लिंक कोड देता है।",
+                                    "Your school provides a link code so you can access today's bus route and student roster."
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
 

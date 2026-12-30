@@ -59,6 +59,9 @@ object TransportSuiteCloudSync {
     fun resolveLaunchUriString(topic: String, joinUrl: String): String {
         val clean = joinUrl.trim()
         if (clean.isBlank()) return ""
+        val parsed = runCatching { android.net.Uri.parse(clean) }.getOrNull() ?: return ""
+        val isHttps = parsed.scheme.equals("https", ignoreCase = true) && !parsed.host.isNullOrBlank()
+        if (!isHttps) return ""
         return if (isAudioRoomTopic(topic) && !clean.contains("#config.")) {
             "$clean#config.startWithVideoMuted=true"
         } else {

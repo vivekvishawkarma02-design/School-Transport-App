@@ -46,7 +46,9 @@ import com.example.ui.design.PrimaryButton
 import com.example.ui.design.SecondaryButton
 import com.example.ui.design.StatusChip
 import com.example.ui.design.StatusTone
+import com.example.ui.theme.LocalTransportArchSpec
 import com.example.ui.theme.LocalTransportColors
+import com.example.ui.theme.transportShapeFor
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -77,7 +79,7 @@ fun VehiclePlanStatusChips(
                     text = strings.str(R.string.plan_badge_over_limit),
                     icon = Icons.Rounded.WarningAmber,
                     tone = StatusTone.WARNING,
-                    shape = RoundedCornerShape(DesignRadius.button),
+                    shape = transportShapeFor(LocalTransportArchSpec.current, 12),
                     modifier = Modifier.appTestTag("plan_chip_over_limit")
                 )
                 StatusChip(

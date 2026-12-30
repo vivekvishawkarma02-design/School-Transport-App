@@ -211,6 +211,7 @@ fun DriverVehicleLogSheet(
             odometerText = ""
             amountText = ""
             noteText = ""
+            dispatchSyncedStatus = StatusTone.SUCCESS to transportUiStr(strings.isHindi, "वाहन लॉग सहेजा गया।", "Vehicle log saved.")
         }
         val shareLogAction: () -> Unit = {
             val report = buildString {
@@ -309,7 +310,7 @@ fun DriverVehicleLogSheet(
                         tone = StatusTone.INFO
                     )
                     StatusChip(
-                        text = transportUiFmt(strings.isHindi, "ईंधन: {0}", "Fuel: {0}", fuelCount),
+                        text = transportUiFmt(strings.isHindi, "ईंधन लॉग: {0}", "Fuel Logs: {0}", fuelCount),
                         tone = StatusTone.SUCCESS
                     )
                     if (incidentCount > 0) {

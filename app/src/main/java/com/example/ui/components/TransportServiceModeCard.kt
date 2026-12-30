@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.TransportSyncedPolicy
 import com.example.domain.TransportServiceMode
@@ -142,7 +143,7 @@ fun TransportServiceModeCard(
                                 hubInitialTab = 3
                                 showHubSheet = true
                             },
-                            label = { Text(transportUiStr(strings.isHindi, "AI व वीडियो", "AI & Video")) },
+                            label = { Text(transportUiStr(strings.isHindi, "AI व वीडियो", "AI & Video"), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }

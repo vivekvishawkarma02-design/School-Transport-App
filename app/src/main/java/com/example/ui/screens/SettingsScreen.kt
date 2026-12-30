@@ -119,6 +119,8 @@ import com.example.ui.design.UiPreferencesStore
 import com.example.ui.design.performLightHapticIfEnabled
 import kotlinx.coroutines.launch
 import com.example.ui.i18n.transportUiStr
+import com.example.ui.theme.LocalTransportArchSpec
+import com.example.ui.theme.transportShapeFor
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -761,7 +763,7 @@ fun SettingsScreen(
                     } else {
                         activeOrAllMemberships.forEach { mem ->
                             Surface(
-                                shape = RoundedCornerShape(DesignRadius.button),
+                                shape = transportShapeFor(LocalTransportArchSpec.current, 12),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -787,13 +789,14 @@ fun SettingsScreen(
                         }
 
                         pendingRequests.forEach { req ->
+                            val pendingRowShape = transportShapeFor(LocalTransportArchSpec.current, 12)
                             Surface(
-                                shape = RoundedCornerShape(DesignRadius.button),
+                                shape = pendingRowShape,
                                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(DesignRadius.button))
+                                    .clip(pendingRowShape)
                                     .clickable(role = Role.Button, onClick = onOpenWaitingStatus)
                                     .semantics(mergeDescendants = true) {}
                                     .appTestTag("settings_pending_request_row")
@@ -1180,6 +1183,21 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                var reauthError by remember { mutableStateOf<String?>(null) }
+                if (!reauthError.isNullOrBlank()) {
+                    Surface(
+                        shape = transportShapeFor(LocalTransportArchSpec.current, 12),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = reauthError.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(DesignSpacing.sm)
+                        )
+                    }
+                }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(DesignSpacing.md, Alignment.End),
@@ -1192,10 +1210,15 @@ fun SettingsScreen(
                     PrimaryButton(
                         text = strings.str(R.string.delete_reauth_button),
                         onClick = {
+                            reauthError = null
                             scope.launch {
                                 val outcome = GoogleAuthHelper.requestInteractiveGoogleIdToken(context)
-                                if (outcome is GoogleSignInOutcome.Success) {
-                                    onCompleteDeletionReauth(outcome.idToken)
+                                when (outcome) {
+                                    is GoogleSignInOutcome.Success -> onCompleteDeletionReauth(outcome.idToken)
+                                    is GoogleSignInOutcome.Error -> reauthError = outcome.message.ifBlank {
+                                        transportUiStr(strings.isHindi, "पुनः सत्यापन विफल हुआ। कृपया फिर प्रयास करें।", "Re-authentication failed. Please try again.")
+                                    }
+                                    is GoogleSignInOutcome.Cancelled -> Unit
                                 }
                             }
                         }
@@ -1278,7 +1301,7 @@ private fun LegalLinkRow(
     val rowMod = modifier
         .fillMaxWidth()
         .heightIn(min = 48.dp)
-        .clip(RoundedCornerShape(DesignRadius.button))
+        .clip(transportShapeFor(LocalTransportArchSpec.current, 12))
         .let { m -> if (hasValidUrl) m.clickable(role = Role.Button) { onOpenUrl(trimmedUrl) } else m }
         .padding(horizontal = DesignSpacing.sm, vertical = DesignSpacing.xs)
     val valueText = if (hasValidUrl) trimmedUrl else notSetLabel

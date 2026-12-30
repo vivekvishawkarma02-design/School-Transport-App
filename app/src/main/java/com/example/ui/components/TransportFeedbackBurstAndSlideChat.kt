@@ -102,7 +102,17 @@ fun TransportFeedbackBurstOverlay(
             }
         }
         val burstArch = LocalTransportArchSpec.current
-        val burstFg = if (c1.luminance() > 0.5f) MaterialTheme.colorScheme.onSurface else Color.White
+        val darkInk = if (MaterialTheme.colorScheme.onSurface.luminance() < 0.35f) {
+            MaterialTheme.colorScheme.onSurface
+        } else {
+            MaterialTheme.colorScheme.surface
+        }
+        val lightInk = if (MaterialTheme.colorScheme.surface.luminance() > 0.65f) {
+            MaterialTheme.colorScheme.surface
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
+        val burstFg = if (c1.luminance() > 0.5f) darkInk else lightInk
         Surface(
             shape = transportShapeFor(burstArch, burstArch.cornerLargeDp),
             color = c1.copy(alpha = 0.95f * fade),

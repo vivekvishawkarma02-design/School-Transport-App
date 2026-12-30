@@ -33,6 +33,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import com.example.ui.theme.LocalTransportArchSpec
+import com.example.ui.theme.transportShapeFor
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -254,7 +256,7 @@ fun ReportProblemDialog(
                 .fillMaxWidth()
                 .weight(1f, fill = false)
                 .heightIn(min = 80.dp, max = 320.dp),
-            shape = RoundedCornerShape(DesignRadius.button),
+            shape = transportShapeFor(LocalTransportArchSpec.current, 12),
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         ) {
             Text(

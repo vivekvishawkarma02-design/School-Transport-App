@@ -52,7 +52,9 @@ import com.example.ui.design.DesignTouch
 import com.example.ui.design.InfoCard
 import com.example.ui.design.LocalVibrationEnabled
 import com.example.ui.design.performLightHapticIfEnabled
+import com.example.ui.theme.LocalTransportArchSpec
 import com.example.ui.theme.LocalTransportColors
+import com.example.ui.theme.transportShapeFor
 
 /**
  * One-handed GPS trip status selector shown on a RUNNING GPS trip when
@@ -333,7 +335,7 @@ private fun TripStatusTile(
     Surface(
         selected = isSelected,
         onClick = onClick,
-        shape = RoundedCornerShape(DesignRadius.button),
+        shape = transportShapeFor(LocalTransportArchSpec.current, 12),
         color = containerColor,
         contentColor = contentColor,
         border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor),
@@ -380,7 +382,7 @@ fun RosterTruncatedInfoRow(
     val transportColors = LocalTransportColors.current
 
     Surface(
-        shape = RoundedCornerShape(DesignRadius.button),
+        shape = transportShapeFor(LocalTransportArchSpec.current, 12),
         color = transportColors.infoContainer,
         border = BorderStroke(1.dp, transportColors.info.copy(alpha = 0.4f)),
         modifier = modifier

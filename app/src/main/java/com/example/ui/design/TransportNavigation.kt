@@ -45,11 +45,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -309,7 +314,7 @@ private fun FiveTabItem(
                         modifier = Modifier
                             .size(8.dp)
                             .align(Alignment.TopEnd),
-                        shape = RoundedCornerShape(DesignRadius.chip),
+                        shape = com.example.ui.theme.transportShapeFor(archSpec, 999),
                         color = transportColors.success
                     ) {}
                 }
@@ -559,8 +564,26 @@ fun TripHubScreen(
                 val validChecks = vehicleChecks.count { it.severity != ExpirySeverity.EXPIRED } +
                     driverChecks.count { it.severity != ExpirySeverity.EXPIRED }
                 val totalChecks = vehicleChecks.size + driverChecks.size
-                val sweepDone = remember(context, selectedBus.busKey, todayIso) {
-                    UiPreferencesStore.getPostTripSweep(context, selectedBus.busKey, todayIso).isComplete
+                val hubLifecycleOwner = LocalLifecycleOwner.current
+                var hubResumeTick by remember { mutableIntStateOf(0) }
+                DisposableEffect(hubLifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            hubResumeTick++
+                        }
+                    }
+                    hubLifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { hubLifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+                val hubShiftKey = selectedBus.routes.firstOrNull()?.shift?.name.orEmpty()
+                val sweepDone = remember(context, selectedBus.busKey, todayIso, hubShiftKey, selectedBus.orgId, hubResumeTick) {
+                    UiPreferencesStore.getPostTripSweep(
+                        context = context,
+                        busKey = selectedBus.busKey,
+                        dateIso = todayIso,
+                        shiftKey = hubShiftKey,
+                        orgId = selectedBus.orgId,
+                    ).isComplete
                 }
                 val readinessSnapshot = remember(validChecks, totalChecks, selectedBus.routes, sweepDone) {
                     StopEtaAndSafetyEngine.computeSafetyReadiness(

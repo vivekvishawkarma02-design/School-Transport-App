@@ -18,11 +18,16 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -447,8 +452,26 @@ fun HomeScreen(
                         val validChecksCount = vehicleChecks.count { it.severity != ExpirySeverity.EXPIRED } +
                             driverChecks.count { it.severity != ExpirySeverity.EXPIRED }
                         val totalChecksCount = vehicleChecks.size + driverChecks.size
-                        val sweepDone = remember(context, selectedBus.busKey, todayIso) {
-                            UiPreferencesStore.getPostTripSweep(context, selectedBus.busKey, todayIso).isComplete
+                        val homeLifecycleOwner = LocalLifecycleOwner.current
+                        var homeResumeTick by remember { mutableIntStateOf(0) }
+                        DisposableEffect(homeLifecycleOwner) {
+                            val observer = LifecycleEventObserver { _, event ->
+                                if (event == Lifecycle.Event.ON_RESUME) {
+                                    homeResumeTick++
+                                }
+                            }
+                            homeLifecycleOwner.lifecycle.addObserver(observer)
+                            onDispose { homeLifecycleOwner.lifecycle.removeObserver(observer) }
+                        }
+                        val homeShiftKey = selectedBus.routes.firstOrNull()?.shift?.name.orEmpty()
+                        val sweepDone = remember(context, selectedBus.busKey, todayIso, homeShiftKey, selectedBus.orgId, homeResumeTick) {
+                            UiPreferencesStore.getPostTripSweep(
+                                context = context,
+                                busKey = selectedBus.busKey,
+                                dateIso = todayIso,
+                                shiftKey = homeShiftKey,
+                                orgId = selectedBus.orgId,
+                            ).isComplete
                         }
                         val readinessSnapshot = remember(
                             validChecksCount,

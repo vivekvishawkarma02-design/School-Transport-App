@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import com.example.R
 import com.example.data.DriverAccessState
 import com.example.data.TripHistoryDiagnostics
@@ -100,6 +101,7 @@ fun TripHistoryScreen(
     hasBottomChromePadding: Boolean = false,
     diagnostics: TripHistoryDiagnostics = TripHistoryDiagnostics(),
     accessState: DriverAccessState = DriverAccessState(),
+    busOrgId: String = "",
     modifier: Modifier = Modifier
 ) {
     if (onBack != null) {
@@ -248,9 +250,9 @@ fun TripHistoryScreen(
                         InfoCard(modifier = Modifier.appTestTag("trip_history_fleet_summary_card")) {
                             Text(
                                 text = if (strings.isHindi) {
-                                    "फ्लीट लॉग रजिस्टर: ${filteredTrips.size} ट्रिप · ${"%.1f".format(totalDistanceKm)} किमी · $totalBoarded बोर्डिंग"
+                                    "फ्लीट लॉग रजिस्टर: ${filteredTrips.size} ट्रिप · ${String.format(Locale.US, "%.1f", totalDistanceKm)} किमी · $totalBoarded बोर्डिंग"
                                 } else {
-                                    "Fleet Register: ${filteredTrips.size} trip(s) · ${"%.1f".format(totalDistanceKm)} km · $totalBoarded boarded"
+                                    "Fleet Register: ${filteredTrips.size} trip(s) · ${String.format(Locale.US, "%.1f", totalDistanceKm)} km · $totalBoarded boarded"
                                 },
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
@@ -296,10 +298,10 @@ fun TripHistoryScreen(
                                         onClick = {
                                             val exportText = buildString {
                                                 appendLine("${busName.ifBlank { "School Bus" }} — Trip Register ($selectedShiftFilter)")
-                                                appendLine("Trips: ${filteredTrips.size} | Distance: ${"%.1f".format(totalDistanceKm)} km | Total Boarded: $totalBoarded")
+                                                appendLine("Trips: ${filteredTrips.size} | Distance: ${String.format(Locale.US, "%.1f", totalDistanceKm)} km | Total Boarded: $totalBoarded")
                                                 appendLine("---")
                                                 filteredTrips.take(30).forEach { t ->
-                                                    appendLine("${t.date} [${t.shift.name}] ${IstDateClassifier.formatIstTime(t.startedAtMs)}–${IstDateClassifier.formatIstTime(t.endedAtMs)} | ${"%.1f".format(t.distanceKm)} km | Boarded ${t.boardedCount}, Dropped ${t.droppedCount}")
+                                                    appendLine("${t.date} [${t.shift.name}] ${IstDateClassifier.formatIstTime(t.startedAtMs)}–${IstDateClassifier.formatIstTime(t.endedAtMs)} | ${String.format(Locale.US, "%.1f", t.distanceKm)} km | Boarded ${t.boardedCount}, Dropped ${t.droppedCount}")
                                                 }
                                             }
                                             runCatching {
@@ -503,7 +505,7 @@ fun TripHistoryScreen(
         DriverVehicleLogSheet(
             onDismiss = { showVehicleLogs = false },
             busLabel = busName,
-            orgId = historyState.trips.firstOrNull()?.orgId.orEmpty(),
+            orgId = historyState.trips.firstOrNull()?.orgId.orEmpty().ifBlank { busOrgId },
             isDemoMode = isDemoMode
         )
     }
@@ -721,7 +723,7 @@ fun TripHistoryDetailScreen(
                                     appendLine("${busName.ifBlank { trip.busKey }} — ट्रिप रिपोर्ट")
                                     appendLine("तिथि: ${trip.date} ($shiftLabelBottom)")
                                     appendLine("समय: ${IstDateClassifier.formatIstTime(trip.startedAtMs)} – ${IstDateClassifier.formatIstTime(trip.endedAtMs)}")
-                                    appendLine("अवधि: ${trip.durationMinutes} मि. | दूरी: ${"%.1f".format(trip.distanceKm)} किमी")
+                                    appendLine("अवधि: ${trip.durationMinutes} मि. | दूरी: ${String.format(Locale.US, "%.1f", trip.distanceKm)} किमी")
                                     appendLine("समाप्ति: $endedText")
                                     appendLine("छात्र: चढ़े ${trip.boardedCount}, उतरे ${trip.droppedCount}, अनुपस्थित ${trip.absentCount}, अचिह्नित ${trip.unmarkedCount}")
                                     if (trip.stopsReached.isNotEmpty()) {
@@ -731,7 +733,7 @@ fun TripHistoryDetailScreen(
                                     appendLine("${busName.ifBlank { trip.busKey }} — Trip Report")
                                     appendLine("Date: ${trip.date} ($shiftLabelBottom)")
                                     appendLine("Time: ${IstDateClassifier.formatIstTime(trip.startedAtMs)} – ${IstDateClassifier.formatIstTime(trip.endedAtMs)}")
-                                    appendLine("Duration: ${trip.durationMinutes} min | Distance: ${"%.1f".format(trip.distanceKm)} km")
+                                    appendLine("Duration: ${trip.durationMinutes} min | Distance: ${String.format(Locale.US, "%.1f", trip.distanceKm)} km")
                                     appendLine("Ended: $endedText")
                                     appendLine("Students: Boarded ${trip.boardedCount}, Dropped ${trip.droppedCount}, Absent ${trip.absentCount}, Unmarked ${trip.unmarkedCount}")
                                     if (trip.stopsReached.isNotEmpty()) {

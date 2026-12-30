@@ -80,7 +80,8 @@ fun DriverOfflineGameAndCommunitySheet(
     val driverDisplayName = com.example.ui.design.LocalDriverDisplayName.current.ifBlank { "Driver" }
     val coroutineScope = rememberCoroutineScope()
     var policy by remember(orgId) { mutableStateOf(TransportSyncedPolicy()) }
-    var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(1, 4)) }
+    var policyLoaded by remember(orgId) { mutableStateOf(orgId.isBlank() || isDemoMode) }
+    var activeTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(1, 3)) }
     val visibleTabIds = remember(policy) {
         buildList {
             add(1)
@@ -88,8 +89,8 @@ fun DriverOfflineGameAndCommunitySheet(
             if (policy.studyToolsEnabled) add(3)
         }
     }
-    LaunchedEffect(visibleTabIds) {
-        if (activeTab !in visibleTabIds) {
+    LaunchedEffect(visibleTabIds, policyLoaded) {
+        if (policyLoaded && activeTab !in visibleTabIds) {
             activeTab = 1
         }
     }
@@ -138,6 +139,7 @@ fun DriverOfflineGameAndCommunitySheet(
         )
     }
     var msgDraft by remember { mutableStateOf("") }
+    var isSendingDispatch by remember { mutableStateOf(false) }
     var aiQuery by remember { mutableStateOf("") }
     var aiReply by remember {
         mutableStateOf(
@@ -153,6 +155,7 @@ fun DriverOfflineGameAndCommunitySheet(
                 policy = remote
                 UiPreferencesStore.setSchoolDefaultUiPattern(context, TransportUiPattern.fromWire(remote.uiPattern))
             }.onFailure { if (firstErr == null) firstErr = it.message }
+            policyLoaded = true
             TransportSuiteCloudSync.fetchDriverChecklists(orgId).onSuccess { remoteLists ->
                 val circulars = remoteLists.filter {
                     it.kind.equals("CIRCULAR", ignoreCase = true) ||
@@ -401,8 +404,9 @@ fun DriverOfflineGameAndCommunitySheet(
                         PrimaryButton(
                             text = transportUiStr(strings.isHindi, "लाइव अपडेट भेजें", "Send Live Update"),
                             leadingIcon = Icons.AutoMirrored.Rounded.Send,
+                            enabled = msgDraft.isNotBlank() && !isSendingDispatch,
                             onClick = {
-                                if (msgDraft.isNotBlank()) {
+                                if (msgDraft.isNotBlank() && !isSendingDispatch) {
                                     val body = msgDraft.trim()
                                     val localMsg = com.example.data.TransportDispatchMessage(
                                         id = "d_${System.currentTimeMillis()}",
@@ -414,16 +418,21 @@ fun DriverOfflineGameAndCommunitySheet(
                                         createdAtMs = System.currentTimeMillis()
                                     )
                                     if (!isDemoMode && orgId.isNotBlank()) {
+                                        isSendingDispatch = true
                                         coroutineScope.launch {
-                                            BusLiveRepository.publishDispatchMessage(orgId, routeLabel, driverDisplayName, body)
-                                                .onSuccess {
-                                                    dispatchMessages = listOf(localMsg) + dispatchMessages
-                                                    msgDraft = ""
-                                                    syncNotice = StatusTone.SUCCESS to transportUiStr(strings.isHindi, "लाइव अपडेट भेजा गया।", "Live update sent!")
-                                                }
-                                                .onFailure {
-                                                    syncNotice = StatusTone.ERROR to transportUiStr(strings.isHindi, "भेजा नहीं जा सका (ऑफ़लाइन)।", "Failed to send update (offline).")
-                                                }
+                                            try {
+                                                BusLiveRepository.publishDispatchMessage(orgId, routeLabel, driverDisplayName, body)
+                                                    .onSuccess {
+                                                        dispatchMessages = listOf(localMsg) + dispatchMessages
+                                                        msgDraft = ""
+                                                        syncNotice = StatusTone.SUCCESS to transportUiStr(strings.isHindi, "लाइव अपडेट भेजा गया।", "Live update sent!")
+                                                    }
+                                                    .onFailure {
+                                                        syncNotice = StatusTone.ERROR to transportUiStr(strings.isHindi, "भेजा नहीं जा सका (ऑफ़लाइन)।", "Failed to send update (offline).")
+                                                    }
+                                            } finally {
+                                                isSendingDispatch = false
+                                            }
                                         }
                                     } else {
                                         dispatchMessages = listOf(localMsg) + dispatchMessages
@@ -485,17 +494,14 @@ fun DriverOfflineGameAndCommunitySheet(
                             )
                         }
                     } else {
-                        SecondaryButton(
-                            text = transportUiStr(strings.isHindi, "ट्रांसपोर्ट डिस्पैच वीडियो डेस्क से जुड़ें", "Join Transport Dispatch Video Desk"),
-                            leadingIcon = Icons.Rounded.VideoCall,
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://meet.jit.si/StudySuite_TransportDispatch"))
-                                    )
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
+                        Text(
+                            text = transportUiStr(
+                                strings.isHindi,
+                                "अभी कोई सक्रिय डिस्पैच वीडियो रूम नहीं है। स्कूल व्यवस्थापक द्वारा रूम बनाए जाने पर वह यहाँ दिखेगा।",
+                                "No active dispatch video room yet. Rooms created by your school admin will appear here."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
