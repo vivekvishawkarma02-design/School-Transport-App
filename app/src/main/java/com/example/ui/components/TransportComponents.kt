@@ -223,7 +223,7 @@ fun TopSuccessBanner(
                 .widthIn(max = 560.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .appTestTag("top_success_banner"),
-            shape = RoundedCornerShape(DesignRadius.floatingActionBar),
+            shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 16),
             color = transportColors.successContainer,
             tonalElevation = 4.dp,
             shadowElevation = 6.dp
@@ -399,7 +399,7 @@ fun FloatingTransportBottomBar(
                 .fillMaxWidth()
                 .widthIn(max = 520.dp)
                 .appTestTag("floating_bottom_bar"),
-            shape = RoundedCornerShape(DesignRadius.dialog),
+            shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 20),
             color = transportColors.floatingBarSurface,
             border = BorderStroke(1.dp, transportColors.floatingBarBorder),
             tonalElevation = if (transportColors.useLiquidGlass) 6.dp else 3.dp,
@@ -469,7 +469,7 @@ private fun FloatingTabItem(
     Surface(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(DesignRadius.floatingActionBar))
+            .clip(com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 16))
             .selectable(
                 selected = selected,
                 role = Role.Tab,
@@ -479,7 +479,7 @@ private fun FloatingTabItem(
                 stateDescription = selectionState
             }
             .appTestTag(testTag),
-        shape = RoundedCornerShape(DesignRadius.floatingActionBar),
+        shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 16),
         color = containerColor
     ) {
         Column(

@@ -127,7 +127,7 @@ fun VehiclePlanNoticesCard(
     InfoCard(modifier = modifier.appTestTag("vehicle_plan_notices_card")) {
         if (resolvedPlan.isOverLimitNoticeVisible) {
             Surface(
-                shape = RoundedCornerShape(DesignRadius.button),
+                shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                 color = transportColors.warningContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -153,7 +153,7 @@ fun VehiclePlanNoticesCard(
 
         if (resolvedPlan.isExpiredNoticeVisible) {
             Surface(
-                shape = RoundedCornerShape(DesignRadius.button),
+                shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                 color = MaterialTheme.colorScheme.errorContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -179,7 +179,7 @@ fun VehiclePlanNoticesCard(
 
         if (resolvedPlan.isClockTamperSuspected) {
             Surface(
-                shape = RoundedCornerShape(DesignRadius.button),
+                shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                 color = transportColors.warningContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -299,7 +299,7 @@ fun RewardedTripGateDialog(
 
             if (isFailOpenReady) {
                 Surface(
-                    shape = RoundedCornerShape(DesignRadius.button),
+                    shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                     color = transportColors.successContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {

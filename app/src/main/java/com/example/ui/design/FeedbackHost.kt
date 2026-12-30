@@ -268,7 +268,7 @@ fun FeedbackHost(
                             }
                         }
                         .appTestTag("feedback_banner_${active.kind.name.lowercase()}"),
-                    shape = RoundedCornerShape(DesignRadius.card),
+                    shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 14),
                     color = bg,
                     border = BorderStroke(1.dp, fg.copy(alpha = 0.25f)),
                     tonalElevation = DesignElevation.level6,
@@ -380,7 +380,7 @@ fun FeedbackHost(
                         .widthIn(max = DesignTouch.maxContentWidth)
                         .semantics { liveRegion = LiveRegionMode.Polite }
                         .appTestTag("feedback_snackbar_undo"),
-                    shape = RoundedCornerShape(DesignRadius.button),
+                    shape = com.example.ui.theme.transportShapeFor(com.example.ui.theme.LocalTransportArchSpec.current, 12),
                     color = MaterialTheme.colorScheme.inverseSurface,
                     tonalElevation = DesignElevation.level6,
                     shadowElevation = DesignElevation.level6
