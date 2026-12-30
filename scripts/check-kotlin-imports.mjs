@@ -370,6 +370,7 @@ function main() {
   console.log(
     `[kotlin-import-check] files=${files.length} packages=${packages.size} symbols=${symbols.size} importsChecked=${allImports.length} broken=${broken.length}`
   );
+  console.log(`files ${files.length}, imports ${allImports.length}, unresolved ${broken.length}`);
 
   if (broken.length > 0) {
     console.error("FAIL: Found unresolved com.example.* Kotlin imports:");
