@@ -125,7 +125,7 @@ fun DriverOfflineGameAndCommunitySheet(
                     authorName = "Admin Desk",
                     authorRole = "Admin",
                     groupTag = routeLabel,
-                    message = "Keep morning boarding logs synced before 8:30 AM."
+                    message = transportUiStr(strings.isHindi, "सुबह 8:30 बजे से पहले बोर्डिंग लॉग सिंक रखें।", "Keep morning boarding logs synced before 8:30 AM.")
                 ),
                 com.example.data.TransportDispatchMessage(
                     id = "seed_2",
@@ -133,7 +133,7 @@ fun DriverOfflineGameAndCommunitySheet(
                     authorName = "Coordinator",
                     authorRole = "Staff",
                     groupTag = routeLabel,
-                    message = "Coaching batch drop timings updated in shuttle view."
+                    message = transportUiStr(strings.isHindi, "शटल व्यू में कोचिंग बैच ड्रॉप समय अपडेट हो गया।", "Coaching batch drop timings updated in shuttle view.")
                 )
             )
         )
@@ -244,7 +244,7 @@ fun DriverOfflineGameAndCommunitySheet(
                 1 -> {
                     if (!policy.studyToolsEnabled) {
                         StatusChip(
-                            text = "Pre-trip checklists paused by School Owner.",
+                            text = transportUiStr(strings.isHindi, "स्कूल मालिक द्वारा प्री-ट्रिप चेकलिस्ट रोकी गई हैं।", "Pre-trip checklists paused by School Owner."),
                             tone = StatusTone.WARNING
                         )
                     } else {
@@ -299,7 +299,7 @@ fun DriverOfflineGameAndCommunitySheet(
                 2 -> {
                     if (!policy.allowTransportCommunityChat) {
                         StatusChip(
-                            text = "Dispatch chat restricted by School Owner.",
+                            text = transportUiStr(strings.isHindi, "स्कूल मालिक द्वारा डिस्पैच चैट प्रतिबंधित है।", "Dispatch chat restricted by School Owner."),
                             tone = StatusTone.WARNING
                         )
                     } else {
@@ -314,7 +314,7 @@ fun DriverOfflineGameAndCommunitySheet(
                                         modifier = Modifier.padding(DesignSpacing.sm),
                                         verticalArrangement = Arrangement.spacedBy(DesignSpacing.xs)
                                     ) {
-                                        StatusChip(text = "School Circular · ${circ.routeTag}", tone = StatusTone.WARNING)
+                                        StatusChip(text = transportUiFmt(strings.isHindi, "स्कूल सूचना · {0}", "School Circular · {0}", circ.routeTag), tone = StatusTone.WARNING)
                                         Text(text = circ.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                                         Text(text = circ.body.ifBlank { circ.steps.joinToString("; ") }, style = MaterialTheme.typography.bodySmall)
                                     }
