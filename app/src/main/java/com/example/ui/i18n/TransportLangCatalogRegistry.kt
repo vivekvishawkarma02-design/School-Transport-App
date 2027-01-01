@@ -43,6 +43,7 @@ object TransportLangCatalogRegistry {
         val clean = langCode.trim().lowercase(Locale.US).ifBlank { "en" }
         if (clean == "en") return english
         if (clean == "hi") return hindi
+        TransportModulesTranslations.lookup(clean, english)?.let { if (it.isNotBlank()) return it }
         ensureLoaded(clean)
         pairMaps[clean]?.get("$english|||$hindi")?.let { if (it.isNotBlank()) return it }
         enMaps[clean]?.get(english)?.let { if (it.isNotBlank()) return it }
