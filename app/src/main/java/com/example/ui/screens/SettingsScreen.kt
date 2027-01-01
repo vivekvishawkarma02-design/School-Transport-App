@@ -249,7 +249,7 @@ fun SettingsScreen(
                             AppLanguage.SYSTEM -> regionalCodePref
                         }
                         Text(
-                            text = transportUiStr(strings.isHindi, "भाषा (7 प्रमुख भारतीय भाषाएँ)", "Language (7 Indian Languages)"),
+                            text = transportUiStr(strings.isHindi, "भाषा (13 प्रमुख भारतीय भाषाएँ)", "Language (13 Indian Languages)"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.semantics { heading() }
