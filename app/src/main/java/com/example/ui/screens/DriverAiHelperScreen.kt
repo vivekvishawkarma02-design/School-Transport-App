@@ -54,7 +54,9 @@ import com.example.ui.design.DesignSpacing
 import com.example.ui.design.FormField
 import com.example.ui.design.InfoCard
 import com.example.ui.design.SecondaryButton
+import com.example.ui.i18n.transportUiFmt
 import com.example.ui.i18n.transportUiStr
+import java.util.Locale
 import java.util.UUID
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -79,7 +81,45 @@ fun DriverAiHelperScreen(
         if (clean.isBlank()) return
         val now = System.currentTimeMillis()
         val u = DriverAiChatMessage(UUID.randomUUID().toString().take(8), true, clean, now)
-        val r = DriverRouteGameAndCommunityEngine.answerRouteAssistant(clean, mode, totalBuses, totalStudents)
+        val q = clean.lowercase(Locale.ROOT)
+        val r = when {
+            listOf("offline", "sync", "queue", "ऑफ़लाइन", "ऑफलाइन", "सिंक", "অফলাইন", "সিঙ্ক", "ઓફલાઇન", "ஆஃப்லைன்", "ఆఫ్‌లైన్", "ಆಫ್‌ಲೈನ್", "ഓഫ്‌ലൈൻ", "ਆਫ਼ਲਾਈਨ", "ଅଫଲାଇନ୍", "آف لائن").any { q.contains(it) } ->
+                transportUiStr(
+                    isHindi,
+                    "ऑफ़लाइन होने पर भी स्टॉप बोर्डिंग/ड्रॉप सुरक्षित रूप से सेव रहते हैं। इंटरनेट लौटते ही कतार अपने-आप सिंक हो जाती है।",
+                    "Stop boarding & drop events save safely offline in the queue and auto-sync once internet returns."
+                )
+            listOf("bus", "student", "count", "बस", "छात्र", "বাস", "ছাত্র", "બસ", "பேருந்து", "బస్సు", "ಬಸ್", "ബസ്", "ਬੱਸ", "ବସ୍", "বাছ", "بس").any { q.contains(it) } ->
+                transportUiFmt(
+                    isHindi,
+                    "सक्रिय मोड: {0}। कुल {1} बसें और {2} छात्र जुड़े हैं।",
+                    "Active mode: {0}. {1} buses and {2} students assigned.",
+                    transportUiStr(isHindi, mode.labelHi, mode.labelEn),
+                    totalBuses,
+                    totalStudents
+                )
+            listOf("batch", "coaching", "slot", "कोचिंग", "बैच", "কোচিং", "ব্যাচ", "કોચિંગ", "பயிற்சி", "కోచింగ్", "ಕೋಚಿಂಗ್", "കോച്ചിംഗ്", "ਕੋਚਿੰਗ", "କୋଚିଂ", "کوچنگ").any { q.contains(it) } ->
+                transportUiStr(
+                    isHindi,
+                    "कोचिंग बैच शटल स्लॉट होम स्क्रीन के मोड कार्ड से अपने-आप सिंक होते हैं।",
+                    "Coaching batch shuttle slots auto-sync from your school's Transport Service Mode card on Home."
+                )
+            listOf("check", "trip", "pre", "safety", "जाँच", "चेक", "সুরক্ষা", "যাচাই", "તપાસ", "சோதனை", "తనిఖీ", "ಪರಿಶೀಲನೆ", "പരിശോധന", "ਜਾਂਚ", "ଯାଞ୍ଚ", "পৰীক্ষা", "چیک").any { q.contains(it) } ->
+                transportUiStr(
+                    isHindi,
+                    "यात्रा से पहले ब्रेक, टायर, फ़र्स्ट-एड बॉक्स, आपातकालीन द्वार और GPS सक्रियता अवश्य जाँचें।",
+                    "Before every trip verify brakes, tyres, first-aid box, clear emergency gate, and active GPS tracking."
+                )
+            else ->
+                transportUiFmt(
+                    isHindi,
+                    "रूट सारांश ({0}): {1} बसें, {2} छात्र। ऑफ़लाइन सिंक, प्री-ट्रिप जाँच या बैच स्लॉट के बारे में पूछें (केवल गाड़ी रोककर)।",
+                    "Route summary ({0}): {1} buses, {2} students. Ask about offline sync, pre-trip checks, or batch slots (use when parked).",
+                    transportUiStr(isHindi, mode.labelHi, mode.labelEn),
+                    totalBuses,
+                    totalStudents
+                )
+        }
         val a = DriverAiChatMessage(UUID.randomUUID().toString().take(8), false, r, now + 1)
         val next = (messages + u + a).takeLast(50)
         messages = next
