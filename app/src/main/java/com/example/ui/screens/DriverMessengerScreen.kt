@@ -89,6 +89,7 @@ import com.example.ui.design.StatusTone
 import com.example.ui.i18n.transportUiFmt
 import com.example.ui.i18n.transportUiStr
 import java.io.ByteArrayOutputStream
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.launch
 import org.json.JSONArray
