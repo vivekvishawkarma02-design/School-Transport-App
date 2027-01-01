@@ -215,8 +215,7 @@ fun DriverOfflineGameAndCommunitySheet(
                     val label = when (idx) {
                         1 -> transportUiStr(strings.isHindi, "चेकलिस्ट", "Checklist")
                         2 -> transportUiStr(strings.isHindi, "डिस्पैच चैट", "Dispatch Chat")
-                        3 -> transportUiStr(strings.isHindi, "AI व वीडियो", "AI & Video")
-                        else -> transportUiStr(strings.isHindi, "भाषाएँ", "Languages")
+                        else -> transportUiStr(strings.isHindi, "AI व वीडियो", "AI & Video")
                     }
                     FilterChip(
                         selected = activeTab == idx,
@@ -227,8 +226,7 @@ fun DriverOfflineGameAndCommunitySheet(
                                 imageVector = when (idx) {
                                     1 -> Icons.Rounded.FactCheck
                                     2 -> Icons.Rounded.Forum
-                                    3 -> Icons.Rounded.AutoAwesome
-                                    else -> Icons.Rounded.Translate
+                                    else -> Icons.Rounded.AutoAwesome
                                 },
                                 contentDescription = null // decorative
                             )
@@ -506,13 +504,7 @@ fun DriverOfflineGameAndCommunitySheet(
                     }
                 }
 
-                else -> {
-                    Text(
-                        text = transportUiStr(strings.isHindi, "भाषा चयन अब Settings में एक ही जगह (13 प्रमुख भारतीय भाषाएँ) उपलब्ध है।", "Language selection is unified in Settings (13 Indian languages)."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                else -> Unit
             }
         }
     }
