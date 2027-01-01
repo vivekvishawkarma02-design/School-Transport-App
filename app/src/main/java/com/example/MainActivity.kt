@@ -147,6 +147,9 @@ object AppRoutes {
     const val TRIP_SUMMARY = "trip_summary"
     const val TRIP_HISTORY = "trip_history"
     const val TRIP_HISTORY_DETAIL = "trip_history_detail"
+    const val MESSENGER = "driver_messenger"
+    const val AI_HELPER = "driver_ai_helper"
+    const val USER_PROFILE = "driver_user_profile"
 
     fun stopDetail(routeIndex: Int, stopOrder: Int): String =
         "stop_detail/$routeIndex/$stopOrder"
@@ -636,6 +639,12 @@ private fun SchoolTransportRoot(
                                             viewModel.openTripHistory()
                                             navController.navigate(AppRoutes.TRIP_HISTORY)
                                         },
+                                        onOpenMessenger = {
+                                            navController.navigate(AppRoutes.MESSENGER) { launchSingleTop = true }
+                                        },
+                                        onOpenAiHelper = {
+                                            navController.navigate(AppRoutes.AI_HELPER) { launchSingleTop = true }
+                                        },
                                         hasActiveOrgMembership = orgJoinState.hasActiveMembership,
                                         pendingOrgName = orgJoinState.activePendingOrRejectedRequest?.orgName
                                             ?.ifBlank { orgJoinState.waitingOrgName },
@@ -785,6 +794,9 @@ private fun SchoolTransportRoot(
                                         onSetVibrationFeedback = { enabled ->
                                             vibrationEnabled = enabled
                                             UiPreferencesStore.saveVibrationEnabled(context, enabled)
+                                        },
+                                        onOpenUserProfile = {
+                                            navController.navigate(AppRoutes.USER_PROFILE) { launchSingleTop = true }
                                         },
                                         onBuildSupportReport = {
                                             buildSupportReportFromApp(
@@ -1175,6 +1187,44 @@ private fun SchoolTransportRoot(
                                             }
                                         )
                                     }
+                                }
+
+                                composable(AppRoutes.MESSENGER) {
+                                    DriverMessengerScreen(
+                                        session = session,
+                                        orgId = selectedBus?.orgId.orEmpty(),
+                                        routeLabel = selectedBus?.busName?.ifBlank { selectedBus.busNumber } ?: "All Bus Routes",
+                                        isOnline = isNetworkOnline,
+                                        isDemoMode = isDemoActive,
+                                        onBack = { navController.popBackStack() },
+                                        onOpenUserProfile = {
+                                            navController.navigate(AppRoutes.USER_PROFILE) { launchSingleTop = true }
+                                        },
+                                        onOpenAiHelper = {
+                                            navController.navigate(AppRoutes.AI_HELPER) { launchSingleTop = true }
+                                        }
+                                    )
+                                }
+
+                                composable(AppRoutes.AI_HELPER) {
+                                    val serviceMode by UiPreferencesStore.rememberTransportServiceMode(context)
+                                    DriverAiHelperScreen(
+                                        session = session,
+                                        mode = serviceMode,
+                                        totalBuses = dataState.buses.size,
+                                        totalStudents = selectedBus?.childKeys?.size ?: 0,
+                                        onBack = { navController.popBackStack() },
+                                        onOpenMessenger = {
+                                            navController.navigate(AppRoutes.MESSENGER) { launchSingleTop = true }
+                                        }
+                                    )
+                                }
+
+                                composable(AppRoutes.USER_PROFILE) {
+                                    DriverUserProfileScreen(
+                                        session = session,
+                                        onBack = { navController.popBackStack() }
+                                    )
                                 }
 
                                 composable(AppRoutes.TRIP_HISTORY) {

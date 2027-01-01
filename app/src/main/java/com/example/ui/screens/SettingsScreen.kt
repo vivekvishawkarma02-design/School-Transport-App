@@ -158,6 +158,7 @@ fun SettingsScreen(
     vibrationFeedbackEnabled: Boolean = true,
     onSetVibrationFeedback: (Boolean) -> Unit = {},
     onBuildSupportReport: (() -> String)? = null,
+    onOpenUserProfile: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -694,6 +695,16 @@ fun SettingsScreen(
                     }
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                    if (onOpenUserProfile != null) {
+                        SecondaryButton(
+                            text = com.example.ui.i18n.transportUiStr(strings.isHindi, "मेरी प्रोफ़ाइल संपादित करें", "Edit My Profile"),
+                            onClick = onOpenUserProfile,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .appTestTag("edit_driver_profile_button")
+                        )
+                    }
 
                     SecondaryButton(
                         text = strings.str(R.string.sign_out_action),

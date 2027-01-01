@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -129,6 +132,8 @@ fun HomeScreen(
     tripHistoryDiagnostics: TripHistoryDiagnostics = TripHistoryDiagnostics(),
     onOpenBoarding: () -> Unit = {},
     onOpenTripHistory: () -> Unit = {},
+    onOpenMessenger: () -> Unit = {},
+    onOpenAiHelper: () -> Unit = {},
     hasActiveOrgMembership: Boolean = true,
     pendingOrgName: String? = null,
     onNavigateJoinOrg: () -> Unit = {},
@@ -195,7 +200,29 @@ fun HomeScreen(
         topBar = {
             AppTopBar(
                 title = strings.str(R.string.app_name),
-                showDemoChip = showDemo
+                showDemoChip = showDemo,
+                actions = {
+                    androidx.compose.material3.IconButton(
+                        onClick = onOpenAiHelper,
+                        modifier = Modifier.appTestTag("transport_home_ai_helper_btn")
+                    ) {
+                        androidx.compose.material3.Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Rounded.AutoAwesome,
+                            contentDescription = transportUiStr(strings.isHindi, "रूट AI सहायक", "Route AI Helper"),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    androidx.compose.material3.IconButton(
+                        onClick = onOpenMessenger,
+                        modifier = Modifier.appTestTag("transport_home_messenger_btn")
+                    ) {
+                        androidx.compose.material3.Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Rounded.Forum,
+                            contentDescription = transportUiStr(strings.isHindi, "ड्राइवर मैसेंजर", "Driver Messenger"),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
             )
         }
     ) { innerPadding ->
@@ -626,7 +653,7 @@ fun HomeScreen(
                 androidx.compose.material3.Button(
                     onClick = {
                         showSlideChatDrawer = false
-                        quickHubTab = 2
+                        onOpenMessenger()
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
