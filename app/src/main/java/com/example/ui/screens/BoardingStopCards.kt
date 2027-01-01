@@ -123,32 +123,6 @@ import com.example.ui.theme.LocalTransportColors
 import com.example.ui.i18n.transportUiFmt
 import com.example.ui.i18n.transportUiStr
 
-data class BoardingScreenState(
-    val busName: String = "",
-    val shift: RouteShift = RouteShift.MORNING,
-    val showShiftToggle: Boolean = false,
-    val sections: List<BoardingStopSection> = emptyList(),
-    val records: Map<String, ChildBusStatusRecord> = emptyMap(),
-    val counters: BoardingCounters = BoardingCounters(),
-    val nearestStopOrder: Int? = null,
-    val isBlockedByOtherDriver: Boolean = false,
-    val isLoading: Boolean = false,
-    val isNetworkOnline: Boolean = true,
-    val isDemoMode: Boolean = false,
-    val syncDiagnostics: BoardingSyncDiagnostics = BoardingSyncDiagnostics(),
-    val activeUndo: BoardingUndoToken? = null,
-    val conflictNotice: BoardingConflictNotice? = null,
-    val isChildKeysTruncated: Boolean = false
-)
-
-private enum class BoardingStatusFilter {
-    ALL,
-    WAITING,
-    BOARDED,
-    ABSENT
-}
-
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StopBoardingCard(

@@ -67,21 +67,6 @@ import com.example.ui.design.PrimaryButton
 import com.example.ui.design.ScreenScaffold
 import com.example.ui.design.SecondaryButton
 
-enum class TripGateStep {
-    CONSENT,
-    LOCATION_RATIONALE,
-    NOTIFICATION_RATIONALE,
-    PERMISSION_DENIED,
-    LOCATION_SERVICES_OFF
-}
-
-enum class PermissionDeniedReason {
-    LOCATION_ALL_DENIED,
-    LOCATION_COARSE_ONLY,
-    NOTIFICATION_DENIED
-}
-
-
 @Composable
 fun TripConsentContent(
     busLabel: String,

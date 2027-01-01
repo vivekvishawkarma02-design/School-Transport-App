@@ -141,7 +141,7 @@ data class BoardingScreenState(
     val isChildKeysTruncated: Boolean = false
 )
 
-private enum class BoardingStatusFilter {
+internal enum class BoardingStatusFilter {
     ALL,
     WAITING,
     BOARDED,
