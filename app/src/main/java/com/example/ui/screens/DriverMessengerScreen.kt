@@ -40,7 +40,6 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.VideoCall
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -77,7 +76,9 @@ import com.example.data.TransportVideoRoom
 import com.example.ui.DriverSessionInfo
 import com.example.ui.LocalAppStrings
 import com.example.ui.components.appTestTag
+import com.example.ui.design.AppDialog
 import com.example.ui.design.AppTopBar
+import com.example.ui.design.DesignRadius
 import com.example.ui.design.DesignSpacing
 import com.example.ui.design.FormField
 import com.example.ui.design.InfoCard
@@ -88,9 +89,6 @@ import com.example.ui.design.StatusTone
 import com.example.ui.i18n.transportUiFmt
 import com.example.ui.i18n.transportUiStr
 import java.io.ByteArrayOutputStream
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -513,20 +511,22 @@ fun DriverMessengerScreen(
         var isChannel by remember { mutableStateOf(false) }
         var title by remember { mutableStateOf("") }
         var desc by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showCreateDialog = false },
-            title = { Text(transportUiStr(isHindi, "नया ग्रुप या चैनल", "New Group or Channel")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !isChannel, onClick = { isChannel = false }, label = { Text(transportUiStr(isHindi, "ग्रुप", "Group")) }, leadingIcon = { Icon(Icons.Rounded.Groups, null, Modifier.size(16.dp)) })
-                        FilterChip(selected = isChannel, onClick = { isChannel = true }, label = { Text(transportUiStr(isHindi, "चैनल", "Channel")) }, leadingIcon = { Icon(Icons.Rounded.Forum, null, Modifier.size(16.dp)) })
-                    }
-                    FormField(value = title, onValueChange = { title = it.take(40) }, label = transportUiStr(isHindi, "नाम", "Name"))
-                    FormField(value = desc, onValueChange = { desc = it.take(120) }, label = transportUiStr(isHindi, "विवरण", "Description"))
+        AppDialog(onDismissRequest = { showCreateDialog = false }) {
+            Text(
+                text = transportUiStr(isHindi, "नया ग्रुप या चैनल", "New Group or Channel"),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !isChannel, onClick = { isChannel = false }, label = { Text(transportUiStr(isHindi, "ग्रुप", "Group")) }, leadingIcon = { Icon(Icons.Rounded.Groups, null, Modifier.size(16.dp)) })
+                    FilterChip(selected = isChannel, onClick = { isChannel = true }, label = { Text(transportUiStr(isHindi, "चैनल", "Channel")) }, leadingIcon = { Icon(Icons.Rounded.Forum, null, Modifier.size(16.dp)) })
                 }
-            },
-            confirmButton = {
+                FormField(value = title, onValueChange = { title = it.take(40) }, label = transportUiStr(isHindi, "नाम", "Name"))
+                FormField(value = desc, onValueChange = { desc = it.take(120) }, label = transportUiStr(isHindi, "विवरण", "Description"))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { showCreateDialog = false }) { Text(transportUiStr(isHindi, "रद्द", "Cancel")) }
                 TextButton(enabled = title.trim().length >= 2, onClick = {
                     val id = UUID.randomUUID().toString().take(8)
                     val entry = Triple("dconv_$id", isChannel, title.trim() to desc.trim())
@@ -536,9 +536,8 @@ fun DriverMessengerScreen(
                     showCreateDialog = false
                     activeConv = DriverConvItem(entry.first, isChannel, title.trim(), desc.trim(), (if (isChannel) "CHN:" else "GRP:") + entry.first.take(8), true)
                 }) { Text(transportUiStr(isHindi, "बनाएँ", "Create")) }
-            },
-            dismissButton = { TextButton(onClick = { showCreateDialog = false }) { Text(transportUiStr(isHindi, "रद्द", "Cancel")) } }
-        )
+            }
+        }
     }
 }
 
@@ -566,7 +565,7 @@ private fun DriverThreadView(
                 val isMine = m.authorName.equals(actorName, ignoreCase = true)
                 val pinned = m.id in pinnedIds
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = if (isMine) Alignment.End else Alignment.Start) {
-                    Surface(color = if (isMine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(14.dp), modifier = Modifier.widthIn(max = 290.dp)) {
+                    Surface(color = if (isMine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(DesignRadius.button), modifier = Modifier.widthIn(max = 290.dp)) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("${m.authorName} · ${m.authorRole}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             Text(m.message, style = MaterialTheme.typography.bodyMedium)
@@ -610,5 +609,5 @@ private fun DriverThreadView(
 
 private fun formatDrvTime(tsMs: Long): String {
     if (tsMs <= 0L) return ""
-    return runCatching { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(tsMs)) }.getOrDefault("")
+    return runCatching { android.text.format.DateFormat.format("HH:mm", tsMs).toString() }.getOrDefault("")
 }

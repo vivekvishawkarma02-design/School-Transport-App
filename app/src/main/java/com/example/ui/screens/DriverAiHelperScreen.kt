@@ -49,6 +49,7 @@ import com.example.ui.DriverSessionInfo
 import com.example.ui.LocalAppStrings
 import com.example.ui.components.appTestTag
 import com.example.ui.design.AppTopBar
+import com.example.ui.design.DesignRadius
 import com.example.ui.design.DesignSpacing
 import com.example.ui.design.FormField
 import com.example.ui.design.InfoCard
@@ -129,7 +130,7 @@ fun DriverAiHelperScreen(
                 }
                 items(messages, key = { it.id }) { m ->
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (m.isUser) Alignment.End else Alignment.Start) {
-                        Surface(color = if (m.isUser) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(16.dp), modifier = Modifier.widthIn(max = 300.dp)) {
+                        Surface(color = if (m.isUser) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(DesignRadius.card), modifier = Modifier.widthIn(max = 300.dp)) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(m.text, style = MaterialTheme.typography.bodyMedium)
                                 if (!m.isUser) {
