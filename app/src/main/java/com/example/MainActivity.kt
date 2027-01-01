@@ -93,6 +93,9 @@ import com.example.ui.screens.AddBusScreen
 import com.example.ui.screens.AllStudentsScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.BoardingScreen
+import com.example.ui.screens.DriverAiHelperScreen
+import com.example.ui.screens.DriverMessengerScreen
+import com.example.ui.screens.DriverUserProfileScreen
 import com.example.ui.screens.EndOfTripSummaryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LinkCheckScreen
@@ -1190,10 +1193,11 @@ private fun SchoolTransportRoot(
                                 }
 
                                 composable(AppRoutes.MESSENGER) {
+                                    val messengerBus = selectedBus
                                     DriverMessengerScreen(
                                         session = session,
-                                        orgId = selectedBus?.orgId.orEmpty(),
-                                        routeLabel = selectedBus?.busName?.ifBlank { selectedBus.busNumber } ?: "All Bus Routes",
+                                        orgId = messengerBus?.orgId.orEmpty(),
+                                        routeLabel = messengerBus?.busName?.ifBlank { messengerBus.busNumber } ?: "All Bus Routes",
                                         isOnline = isNetworkOnline,
                                         isDemoMode = isDemoActive,
                                         onBack = { navController.popBackStack() },

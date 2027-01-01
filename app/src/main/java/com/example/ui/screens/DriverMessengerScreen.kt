@@ -277,7 +277,7 @@ fun DriverMessengerScreen(
         if (!isDemoMode && orgId.isNotBlank() && isOnline) {
             isSyncing = true
             TransportSuiteCloudSync.fetchDispatchMessages(orgId, context).onSuccess { messages = it }
-            TransportSuiteCloudSync.fetchVideoRooms(orgId, context).onSuccess { videoRooms = it }
+            TransportSuiteCloudSync.fetchActiveVideoRooms(orgId, context).onSuccess { videoRooms = it }
             isSyncing = false
         }
     }
