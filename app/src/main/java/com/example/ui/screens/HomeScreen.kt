@@ -581,7 +581,9 @@ fun HomeScreen(
                             orgId = selectedBus.orgId,
                             routeLabel = selectedBus.busName.ifBlank { selectedBus.busNumber },
                             isDemoMode = showDemo,
-                            policy = syncedPolicy
+                            policy = syncedPolicy,
+                            onOpenAiHelper = onOpenAiHelper,
+                            onOpenMessenger = onOpenMessenger
                         )
                     }
                 }

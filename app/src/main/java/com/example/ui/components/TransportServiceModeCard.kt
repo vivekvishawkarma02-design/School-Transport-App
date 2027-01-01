@@ -52,6 +52,8 @@ fun TransportServiceModeCard(
     routeLabel: String = "All Bus Routes",
     isDemoMode: Boolean = false,
     policy: TransportSyncedPolicy = TransportSyncedPolicy(),
+    onOpenAiHelper: (() -> Unit)? = null,
+    onOpenMessenger: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -140,12 +142,24 @@ fun TransportServiceModeCard(
                         FilterChip(
                             selected = false,
                             onClick = {
-                                hubInitialTab = 3
-                                showHubSheet = true
+                                if (onOpenAiHelper != null) {
+                                    onOpenAiHelper()
+                                } else {
+                                    hubInitialTab = 3
+                                    showHubSheet = true
+                                }
                             },
-                            label = { Text(transportUiStr(strings.isHindi, "AI व वीडियो", "AI & Video"), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            label = { Text(transportUiStr(strings.isHindi, "AI सहायक", "AI Helper"), maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
+                        if (onOpenMessenger != null && policy.allowTransportCommunityChat) {
+                            FilterChip(
+                                selected = false,
+                                onClick = onOpenMessenger,
+                                label = { Text(transportUiStr(strings.isHindi, "मैसेंजर व कॉल", "Messenger & Calls"), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            )
+                        }
                     }
                 }
 
