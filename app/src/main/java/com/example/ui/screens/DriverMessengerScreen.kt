@@ -487,7 +487,7 @@ fun DriverMessengerScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 if (avatarBmp != null) {
-                                    Image(bitmap = avatarBmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(56.dp).clip(CircleShape))
+                                    Image(bitmap = avatarBmp.asImageBitmap(), contentDescription = transportUiStr(isHindi, "प्रोफ़ाइल फ़ोटो", "Profile photo"), contentScale = ContentScale.Crop, modifier = Modifier.size(56.dp).clip(CircleShape))
                                 } else {
                                     Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                                         Text(actorName.take(2).uppercase(Locale.ROOT), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

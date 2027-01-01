@@ -94,7 +94,7 @@ fun DriverUserProfileScreen(
             InfoCard {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (bmp != null) {
-                        Image(bitmap = bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(90.dp).clip(CircleShape))
+                        Image(bitmap = bmp.asImageBitmap(), contentDescription = transportUiStr(isHindi, "प्रोफ़ाइल फ़ोटो", "Profile photo"), contentScale = ContentScale.Crop, modifier = Modifier.size(90.dp).clip(CircleShape))
                     } else {
                         Box(Modifier.size(90.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                             Text(displayName.ifBlank { "D" }.take(2).uppercase(Locale.ROOT), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
