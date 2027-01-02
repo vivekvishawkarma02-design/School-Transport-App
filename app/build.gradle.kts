@@ -16,6 +16,8 @@ android {
     applicationId = "com.vivek.schooltransport"
     minSdk = 24
     targetSdk = 36
+    buildConfigField("boolean", "PRE_TRIP_VOICE",
+        (project.findProperty("preTripVoice")?.toString() == "true").toString())
     val versionCodeProp = (project.findProperty("versionCode") as? String)?.toIntOrNull() ?: 1
     val versionNameProp = (project.findProperty("versionName") as? String)?.takeIf { it.isNotBlank() } ?: "1.0.0"
     versionCode = versionCodeProp

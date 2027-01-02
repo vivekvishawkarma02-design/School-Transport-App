@@ -162,6 +162,11 @@ fun HomeScreen(
     var quickHubTab by remember { mutableStateOf<Int?>(null) }
     var showSlideChatDrawer by remember { mutableStateOf(false) }
     var activeFeedbackEffect by remember { mutableStateOf<com.example.domain.TransportFeedbackEffectSpec?>(null) }
+    if (com.example.BuildConfig.PRE_TRIP_VOICE && selectedBus != null &&
+        otherDriverRunningTrip == null && hasActiveOrgMembership
+    ) {
+        PreTripVoiceBinding(tripState, selectedBus, onChecklist = { quickHubTab = 1 })
+    }
     val nowMs = timeProvider.nowMs()
     val showDemo = isDemoSource || dataState.diagnostics.dataSourceKind == DataSourceKind.DEMO
     LaunchedEffect(activeOrgId, selectedBus?.schoolId, isNetworkOnline, showDemo) {
